@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const ANIM_DIR = path.join(ROOT, 'public', 'animations');
+/** `--dir <目录>`:只校验该目录(结构同 public/animations/{初中,高中}/*.html),不写 manifest;供 labs/anim-templates 复用规则 */
+const DIR_ARG = process.argv.indexOf('--dir');
+const CUSTOM_DIR = DIR_ARG >= 0 && process.argv[DIR_ARG + 1] ? path.resolve(process.argv[DIR_ARG + 1]) : null;
+const ANIM_DIR = CUSTOM_DIR ?? path.join(ROOT, 'public', 'animations');
 const MANIFEST = path.join(ANIM_DIR, 'manifest.json');
 
 const MAX_BYTES = 120 * 1024;
@@ -384,11 +387,11 @@ async function main() {
     passed: items.length - failed,
     items,
   };
-  await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  if (!CUSTOM_DIR) await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 
   console.log('');
   console.log(`检查项 ${RULES.length} 条 · 动画 ${items.length} 个 · 通过 ${items.length - failed} 个`);
-  console.log(`manifest → ${path.relative(ROOT, MANIFEST)}`);
+  if (!CUSTOM_DIR) console.log(`manifest → ${path.relative(ROOT, MANIFEST)}`);
   if (failed > 0) {
     console.error(`\n✗ ${failed} 个文件未通过,人审前请先修。`);
     process.exit(1);
