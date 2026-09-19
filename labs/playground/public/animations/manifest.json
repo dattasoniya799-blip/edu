@@ -87,8 +87,8 @@
       "label": "内联脚本可被解析(语法粗检)"
     }
   ],
-  "total": 162,
-  "passed": 162,
+  "total": 179,
+  "passed": 179,
   "items": [
     {
       "path": "animations/初中/一次函数参数实验.html",
@@ -775,6 +775,63 @@
       }
     },
     {
+      "path": "animations/初中/数学-一元二次方程根的判别式.html",
+      "title": "数学-一元二次方程根的判别式",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "一元二次方程根的判别式",
+        "difficulty": "高",
+        "cognitive": "变换",
+        "desc": "拖开口和上下平移,看抛物线与x轴交几个点。",
+        "kpNodeId": "MATH-9A-25-02-07"
+      },
+      "sizeKB": 18.2,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-一次函数.html",
+      "title": "数学-一次函数",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "一次函数",
+        "difficulty": "高",
+        "cognitive": "变换",
+        "desc": "拖k、b,看直线怎样倾斜、怎样上下平移。",
+        "kpNodeId": "MATH-8B-23-01-02"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-一次函数与二元一次方程（组）.html",
+      "title": "数学-一次函数与二元一次方程（组）",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "一次函数与二元一次方程（组）",
+        "difficulty": "中",
+        "cognitive": "比较",
+        "desc": "改斜率和截距,看两直线平行、重合还是相交。",
+        "kpNodeId": "MATH-8B-23-03-03"
+      },
+      "sizeKB": 18.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/数学-三角形三边的垂直平分线的性质.html",
       "title": "数学-三角形三边的垂直平分线的性质",
       "grade": "初中",
@@ -946,6 +1003,44 @@
       }
     },
     {
+      "path": "animations/初中/数学-二次函数的图象与性质.html",
+      "title": "数学-二次函数的图象与性质",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "二次函数的图象与性质",
+        "difficulty": "高",
+        "cognitive": "变换",
+        "desc": "拖开口和上下平移,看抛物线顶点怎么走。",
+        "kpNodeId": "MATH-9A-26-02-01"
+      },
+      "sizeKB": 18.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-位似变换的坐标特征.html",
+      "title": "数学-位似变换的坐标特征",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "位似变换的坐标特征",
+        "difficulty": "中",
+        "cognitive": "变换",
+        "desc": "改相似比k,看对应点坐标怎样成比例缩放。",
+        "kpNodeId": "MATH-9B-32-03-04"
+      },
+      "sizeKB": 18,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/数学-位似图形.html",
       "title": "数学-位似图形",
       "grade": "初中",
@@ -965,6 +1060,25 @@
       }
     },
     {
+      "path": "animations/初中/数学-余角和补角.html",
+      "title": "数学-余角和补角",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "余角和补角",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "拖一个角,看它的余角和补角怎样跟着变。",
+        "kpNodeId": "MATH-7A-06-03-07"
+      },
+      "sizeKB": 18.4,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/数学-全等变换.html",
       "title": "数学-全等变换",
       "grade": "初中",
@@ -977,6 +1091,25 @@
         "kpNodeId": "MATH-8A-14-01-01"
       },
       "sizeKB": 16.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-关于原点对称的点的坐标.html",
+      "title": "数学-关于原点对称的点的坐标",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "关于原点对称的点的坐标",
+        "difficulty": "中",
+        "cognitive": "变换",
+        "desc": "改点的坐标,看关于原点时两个符号都变。",
+        "kpNodeId": "MATH-9A-28-02-06"
+      },
+      "sizeKB": 17.9,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -1053,6 +1186,63 @@
         "kpNodeId": "MATH-8B-20-02-01"
       },
       "sizeKB": 16.6,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-反比例函数(y=dfrac{k}{x})（(kneq0)）中(k)的几何意义.html",
+      "title": "数学-反比例函数(y=dfrac{k}{x})（(kneq0)）中(k)的几何意义",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "反比例函数 \\(y=\\dfrac{k}{x}\\)（\\(k\\neq 0\\)）中 \\(k\\) 的几何意义",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "改k的大小,看过原点的矩形面积怎样变。",
+        "kpNodeId": "MATH-9A-27-02-05"
+      },
+      "sizeKB": 18.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-反比例函数的图象与性质.html",
+      "title": "数学-反比例函数的图象与性质",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "反比例函数的图象与性质",
+        "difficulty": "高",
+        "cognitive": "变换",
+        "desc": "改k的符号,看图象落在一三象限还是二四。",
+        "kpNodeId": "MATH-9A-27-02-02"
+      },
+      "sizeKB": 18.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-同位角、内错角、同旁内角.html",
+      "title": "数学-同位角、内错角、同旁内角",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "同位角、内错角、同旁内角",
+        "difficulty": "高",
+        "cognitive": "分解",
+        "desc": "转动截线,把同位角、内错角、同旁内角认出来。",
+        "kpNodeId": "MATH-7B-07-01-07"
+      },
+      "sizeKB": 18.4,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -1174,6 +1364,44 @@
       }
     },
     {
+      "path": "animations/初中/数学-多边形的外角和.html",
+      "title": "数学-多边形的外角和",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "多边形的外角和",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "改一个外角,看绕边界走一圈外角和是否仍360°。",
+        "kpNodeId": "MATH-8B-21-01-04"
+      },
+      "sizeKB": 18.3,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-对顶角.html",
+      "title": "数学-对顶角",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "对顶角",
+        "difficulty": "中",
+        "cognitive": "守恒",
+        "desc": "转动交角,盯住对着的那一对,读数始终相同。",
+        "kpNodeId": "MATH-7B-07-01-01"
+      },
+      "sizeKB": 18.4,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/数学-常见几何体的三视图.html",
       "title": "数学-常见几何体的三视图",
       "grade": "初中",
@@ -1288,6 +1516,44 @@
       }
     },
     {
+      "path": "animations/初中/数学-平行线的判定.html",
+      "title": "数学-平行线的判定",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "平行线的判定",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "拨到平行,看同位角相等能不能判定两线平行。",
+        "kpNodeId": "MATH-7B-07-02-02"
+      },
+      "sizeKB": 18.4,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-平行线间的距离.html",
+      "title": "数学-平行线间的距离",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "平行线间的距离",
+        "difficulty": "低",
+        "cognitive": "守恒",
+        "desc": "把两线拨平行,看垂距会不会随位置改变。",
+        "kpNodeId": "MATH-8B-21-02-05"
+      },
+      "sizeKB": 18.3,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/数学-平面图形的镶嵌.html",
       "title": "数学-平面图形的镶嵌",
       "grade": "初中",
@@ -1300,6 +1566,25 @@
         "kpNodeId": ""
       },
       "sizeKB": 16.1,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-平面直角坐标系中的轴对称.html",
+      "title": "数学-平面直角坐标系中的轴对称",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "平面直角坐标系中的轴对称",
+        "difficulty": "中",
+        "cognitive": "变换",
+        "desc": "改点的坐标,看关于x轴、y轴怎么变号。",
+        "kpNodeId": "MATH-8A-15-02-02"
+      },
+      "sizeKB": 18,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -1566,6 +1851,44 @@
         "kpNodeId": "MATH-8A-15-01-06"
       },
       "sizeKB": 16.2,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-角的定义.html",
+      "title": "数学-角的定义",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "角的定义",
+        "difficulty": "中",
+        "cognitive": "变换",
+        "desc": "转动一条射线,看锐角直角钝角平角怎样出现。",
+        "kpNodeId": "MATH-7A-06-03-01"
+      },
+      "sizeKB": 18.4,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/数学-角的平分线的性质.html",
+      "title": "数学-角的平分线的性质",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "角的平分线的性质",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "转动角的两边,体会平分线上到两边距离相等。",
+        "kpNodeId": "MATH-8A-14-03-01"
+      },
+      "sizeKB": 18.4,
       "validation": {
         "ok": true,
         "checked": 21,
