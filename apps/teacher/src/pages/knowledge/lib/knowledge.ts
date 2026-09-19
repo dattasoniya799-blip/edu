@@ -18,17 +18,37 @@ export function defaultKnowledgeSubject(graphs: readonly KpGraphDto[], courses: 
   return fromCourse ?? subjects[0] ?? '';
 }
 
+/** 知识点轨道(2026-09-19 双轨):教材同步 / 中考冲刺 */
+export type KpTrack = 'textbook' | 'exam';
+
+/** 图谱轨道:code 后缀 `_zk53_vN` 为中考轨,`_v2` 为教材轨,其余(v1)为旧教材图谱(仍供既有标签使用) */
+export function graphTrack(code: string): KpTrack | 'legacy' {
+  if (/_zk53_v\d+$/.test(code)) return 'exam';
+  if (/_v2$/.test(code)) return 'textbook';
+  return 'legacy';
+}
+
+export function graphTrackLabel(g: { code: string }): string {
+  const t = graphTrack(g.code);
+  return t === 'exam' ? '中考' : t === 'textbook' ? '教材' : '教材(旧)';
+}
+
 /**
- * 选教材知识图谱:给了学科 → 该学科的 curriculum_knowledge 图谱;
- * 没给或该学科没有教材图谱 → 第一张 curriculum_knowledge,再缺省退回第一个图谱。
+ * 选教材知识图谱:同学科的 curriculum_knowledge 里按轨道排序——
+ * 要教材轨时 v2 > v1(旧)> 中考轨;要中考轨时 zk53 > v2 > v1;同序按 id。
+ * 该学科没有 curriculum 图谱 → 全部 curriculum 图谱同样排序;再没有 → 第一个图谱。
  * 树渲染只依赖此图谱的 /kp/nodes,不依赖内容包/资源/卷等次要数据。
  */
-export function pickKnowledgeGraph(graphs: readonly KpGraphDto[], subject = ''): KpGraphDto | undefined {
-  if (subject) {
-    const hit = graphs.find((g) => g.graphType === 'curriculum_knowledge' && g.subject === subject);
-    if (hit) return hit;
-  }
-  return graphs.find((g) => g.graphType === 'curriculum_knowledge') ?? graphs[0];
+export function pickKnowledgeGraph(graphs: readonly KpGraphDto[], subject = '', track: KpTrack = 'textbook'): KpGraphDto | undefined {
+  const cur = graphs.filter((g) => g.graphType === 'curriculum_knowledge');
+  const bySubject = subject ? cur.filter((g) => g.subject === subject) : cur;
+  const pool = bySubject.length ? bySubject : cur;
+  const rank = (g: KpGraphDto): number => {
+    const t = graphTrack(g.code);
+    if (track === 'exam') return t === 'exam' ? 0 : t === 'textbook' ? 1 : 2;
+    return t === 'textbook' ? 0 : t === 'legacy' ? 1 : 2;
+  };
+  return [...pool].sort((a, b) => rank(a) - rank(b) || a.id - b.id)[0] ?? graphs[0];
 }
 
 /** 按名称关键词过滤知识点(空关键词=全部) */

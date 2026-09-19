@@ -11,6 +11,7 @@ import { Button, EmptyState, Modal, Skeleton } from '@qiming/ui';
 import { api } from '../../../api';
 import { GRAPH_LABEL, graphLabel, type TagPick } from '../lib/transform';
 import { filterAndGroupNodes } from '../lib/kpTree';
+import { graphTrackLabel, pickKnowledgeGraph } from '../../knowledge/lib/knowledge';
 
 export interface TagPickerModalProps {
   open: boolean;
@@ -37,6 +38,8 @@ export function TagPickerModal({ open, graphs, subject, value, onClose, onConfir
     return bySubject.length > 0 ? bySubject : graphs;
   }, [graphs, subject]);
   const multiSubject = useMemo(() => new Set(shownGraphs.map((g) => g.subject)).size > 1, [shownGraphs]);
+  /** 同学科多张教材图谱(旧 v1 / 教材同步 v2 / 中考 zk53)并存时,页签名带轨道(2026-09-19 双轨) */
+  const curriculumCount = useMemo(() => shownGraphs.filter((g) => g.graphType === 'curriculum_knowledge').length, [shownGraphs]);
 
   // 打开时重置为当前已选;当前 Tab 不在展示范围(如切换了题目学科)则跳到首个可见图谱
   useEffect(() => {
@@ -45,7 +48,7 @@ export function TagPickerModal({ open, graphs, subject, value, onClose, onConfir
     setKeyword('');
     // 默认落在「教材知识点」页签:入库校验要求 ≥1 个教材知识点,首个可见图谱常是能力/策略(走查 A-5)
     if (shownGraphs.length > 0 && !shownGraphs.some((g) => g.id === activeGraphId))
-      setActiveGraphId((shownGraphs.find((g) => g.graphType === 'curriculum_knowledge') ?? shownGraphs[0]).id);
+      setActiveGraphId((pickKnowledgeGraph(shownGraphs, subject) ?? shownGraphs[0]).id);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 懒加载当前 Tab 的节点
@@ -109,6 +112,7 @@ export function TagPickerModal({ open, graphs, subject, value, onClose, onConfir
             }`}
           >
             {multiSubject ? graphLabel(g) : GRAPH_LABEL[g.graphType]}
+            {g.graphType === 'curriculum_knowledge' && curriculumCount > 1 && ` · ${graphTrackLabel(g)}`}
             {pickedCount(g.id) > 0 && <span className="ml-1 tabular-nums">· {pickedCount(g.id)}</span>}
           </button>
         ))}
