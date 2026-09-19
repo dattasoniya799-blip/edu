@@ -69,7 +69,8 @@ export function listKinds() {
 
 export function buildAll(kinds) {
   const list = kinds.length ? kinds : listKinds();
-  const catalogPath = join(LAB, 'catalog.json');
+  // 种类清单源:根 catalog.json(由 merge-kinds 生成);没有时沿用上次 dist/catalog.json,避免只构建单个模板时丢掉其他条目
+  const catalogPath = existsSync(join(LAB, 'catalog.json')) ? join(LAB, 'catalog.json') : join(LAB, 'dist', 'catalog.json');
   const catalog = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, 'utf8')) : { kinds: [] };
   const built = list.map((k) => buildKind(k).meta);
   for (const m of built) {
