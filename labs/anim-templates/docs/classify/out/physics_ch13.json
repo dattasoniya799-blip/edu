@@ -1,0 +1,10 @@
+[
+ {"zk_code":"PHY-ZK-13-01-K01","name":"比较不同物质吸收热量的情况","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"thermal-graph","kind_name":"温度-时间图像","notes":"质量和初温相同的水与食用油用相同加热器加热，对比升到同一温度所需时间或相同时间内的升温；不变的是供热功率，变的是不同物质吸热本领。"},
+ {"zk_code":"PHY-ZK-13-01-K02","name":"比热容","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"c=Q/(mΔt)及水的比热容较大是13.1-K01对比实验的定量定义，不必另做。"},
+ {"zk_code":"PHY-ZK-13-01-K03","name":"热量的计算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"Q=cmΔt及升高了与升高到的区分是公式代入计算。"},
+ {"zk_code":"PHY-ZK-13-02-K01","name":"物质的构成 分子热运动","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"molecule-motion","kind_name":"分子热运动","notes":"改变温度观察扩散快慢和分子无规则运动剧烈程度；不变的是分子永不停息且0℃仍在运动。与粒子重组最接近，差在没有化学变化、只演示热运动与间隙。"},
+ {"zk_code":"PHY-ZK-13-02-K02","name":"分子间的作用力","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"molecule-motion","kind_name":"分子热运动","notes":"拖动两分子间距，观察引力斥力同时存在、较近显斥较远显引、过大则力可忽略；不变的是两力同时随距离增减。"},
+ {"zk_code":"PHY-ZK-13-02-K03","name":"分子动理论","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三条结论及固液气微观差异已由13.2-K01扩散动画与13.2-K02分子力动画共同呈现。"},
+ {"zk_code":"PHY-ZK-13-03-K01","name":"内能","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"内能与机械能的对象、能否为零等定义辨析用对照表即可。"},
+ {"zk_code":"PHY-ZK-13-03-K02","name":"物体内能的改变","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"切换热传递与做功两种方式，观察内能同样增减；不变的是效果等效，变的是能量转移还是形式转化。"}
+]

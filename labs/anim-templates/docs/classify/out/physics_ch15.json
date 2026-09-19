@@ -1,0 +1,14 @@
+[
+ {"zk_code":"PHY-ZK-15-01-K01","name":"电荷间的相互作用","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"force-diagram","kind_name":"受力分析","notes":"改变两带电体电荷种类与电量，观察同种相斥异种相吸及验电器箔片张角随电量增大；不变的是相互作用通过电荷种类决定方向。"},
+ {"zk_code":"PHY-ZK-15-01-K02","name":"摩擦起电的原因","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电子转移使一物失电子带正、一物得电子带负，可作为15.1-K01验电器与相互作用动画的微观一层，不必单片。"},
+ {"zk_code":"PHY-ZK-15-01-K03","name":"静电的防止和利用","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"油罐车铁链、静电除尘等是应用举例清单，文字即可。"},
+ {"zk_code":"PHY-ZK-15-02-K01","name":"电流","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"同时显示正电荷定向移动与自由电子反向移动，对比规定电流方向与电子流向相反；不变的是电源外部电流由正极经用电器回负极。"},
+ {"zk_code":"PHY-ZK-15-02-K02","name":"导体和绝缘体","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"导体绝缘体分类及导电与带电的区分是事实记忆，列表足够。"},
+ {"zk_code":"PHY-ZK-15-02-K03","name":"电路的组成及电路图","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"四要素和规定符号画法用标注电路图即可，属于识图约定。"},
+ {"zk_code":"PHY-ZK-15-02-K04","name":"通路、断路、短路","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"切换导线接通、某处断开、电源两极直接用导线连通，观察灯亮灭与电流是否过大；不变的是持续电流必须有电源且闭合。"},
+ {"zk_code":"PHY-ZK-15-03-K01","name":"串联和并联","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"切换两灯串联与并联并分别断开一盏，对比电流路径条数及另一灯是否仍亮；不变的是串联互相影响、并联支路独立。"},
+ {"zk_code":"PHY-ZK-15-03-K02","name":"生活中的电路","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"彩灯、路灯、家用电器是15.3-K01串并联动画的生活实例。"},
+ {"zk_code":"PHY-ZK-15-04-K01","name":"电流的强弱","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电流符号、安培及毫安微安换算是单位规定。"},
+ {"zk_code":"PHY-ZK-15-04-K02","name":"电流的测量","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电流表串联、正入负出、选量程试触是接线操作规范，图示更好。"},
+ {"zk_code":"PHY-ZK-15-05-K01","name":"探究串、并联电路中电流的规律","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"把电流表改接到串联各点和并联干支路，并换不同规格灯泡重复，发现串联处处相等、并联干路等于支路之和。"}
+]

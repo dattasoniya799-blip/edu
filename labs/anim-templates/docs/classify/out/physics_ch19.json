@@ -1,0 +1,8 @@
+[
+ {"zk_code":"PHY-ZK-19-01-K01","name":"家庭电路中电流过大的原因","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"增加同时工作的大功率用电器或把相线与中性线直接连通，观察干路电流跃升和导线发热；不变的是电压220V，变的是总功率过大或短路两条路径。"},
+ {"zk_code":"PHY-ZK-19-01-K02","name":"触电事故","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"circuit","kind_name":"电路","notes":"切换双线、单线、跨步电压三种接触方式，显示人体是否构成闭合回路及电流路径；不变的是成为闭合电路一部分才会触电。"},
+ {"zk_code":"PHY-ZK-19-01-K03","name":"安全用电","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"五不两应是安全守则清单，不涉及可交互规律。"},
+ {"zk_code":"PHY-ZK-19-02-K01","name":"家庭电路的防护","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"分别制造过载短路与漏电（相线和中性线电流不等），观察保险丝熔断或空气开关跳闸与漏电保护器跳闸的分工；不变的是保护装置在异常时切断电路。"},
+ {"zk_code":"PHY-ZK-19-02-K02","name":"相线和中性线的辨别","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"测电笔手指按笔卡、笔尖接触、氖管是否发光是操作规范，图示短视频更好。"},
+ {"zk_code":"PHY-ZK-19-02-K03","name":"家庭电路的基本组成","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"进户线到电能表、总开关再分回路的安装顺序用一张标注接线图即可。"}
+]

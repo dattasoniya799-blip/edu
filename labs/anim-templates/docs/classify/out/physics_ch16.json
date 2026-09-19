@@ -1,0 +1,12 @@
+[
+ {"zk_code":"PHY-ZK-16-01-K01","name":"电压","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电压定义、单位换算和水压类比用文字加静态示意图即可。"},
+ {"zk_code":"PHY-ZK-16-01-K02","name":"电压的测量","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电压表并联、正入负出、选量程是接线操作规范，图示更好。"},
+ {"zk_code":"PHY-ZK-16-02-K01","name":"探究串联电路的电压规律","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"用电压表分别测串联各灯和电源两端电压，并换不同规格灯泡，发现电源电压等于各部分电压之和。"},
+ {"zk_code":"PHY-ZK-16-02-K02","name":"探究并联电路的电压规律","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"用电压表分别测并联各支路和电源两端电压，换不同规格灯泡重复，发现各支路与电源电压相等。"},
+ {"zk_code":"PHY-ZK-16-03-K01","name":"电阻","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"电阻定义、单位换算及与电流电压无关是概念记忆。"},
+ {"zk_code":"PHY-ZK-16-03-K02","name":"探究影响导体电阻大小的因素","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"分别改合金丝长度、横截面积、材料和温度，观察电流表示数变化；不变的是控制变量，变的是电阻随长度增大、横截面积减小、温度升高而增大。"},
+ {"zk_code":"PHY-ZK-16-03-K03","name":"半导体与超导现象","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"半导体和超导的定义及应用是事实记忆。"},
+ {"zk_code":"PHY-ZK-16-04-K01","name":"滑动变阻器","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"circuit","kind_name":"电路","notes":"切换一上一下、只接上端、只接下端三种接法并移动滑片，观察接入电阻丝长度和电流是否改变；不变的是只有改变接入长度才能变阻。"},
+ {"zk_code":"PHY-ZK-16-04-K02","name":"变阻器的应用","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"调光台灯、调音量是16.4-K01滑动变阻器改接入长度的应用举例。"},
+ {"zk_code":"PHY-ZK-16-04-K03","name":"电阻箱","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"旋盘读数和插塞拔出接入是读数与操作约定，图示足够。"}
+]

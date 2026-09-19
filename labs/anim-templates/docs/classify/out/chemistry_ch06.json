@@ -1,0 +1,10 @@
+[
+ {"zk_code":"CHE-ZK-06-01-K01","name":"碳的单质","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"金刚石网状、石墨层状、C60足球结构与硬度导电差异用结构对照图即可，截图后概念仍在。"},
+ {"zk_code":"CHE-ZK-06-01-K02","name":"碳单质的化学性质","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"combustion","kind_name":"燃烧与灭火","notes":"改变氧气是否充足，观察碳充分燃烧生成CO2或不充分生成CO；高温下碳夺氧化物中的氧也可作为同一动画的还原分支。不变的是都放热，变的是产物取决于氧量。"},
+ {"zk_code":"CHE-ZK-06-02-K01","name":"二氧化碳的性质和用途","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"ph-neutralize","kind_name":"pH 与中和","notes":"倾倒CO2看蜡烛自下而上熄灭，塑料瓶加水振荡变瘪，三朵石蕊纸花只有喷水后再遇CO2变红；不变的是干燥CO2或水单独都不能使石蕊变红，变的是生成碳酸才显酸性。"},
+ {"zk_code":"CHE-ZK-06-02-K02","name":"二氧化碳对生活和环境的影响","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"碳循环途径、温室效应成因与危害是事实与对策清单，静态循环图足够。"},
+ {"zk_code":"CHE-ZK-06-02-K03","name":"一氧化碳的性质与用途","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"切换先通CO再加热与先加热再通CO，对比能否安全还原CuO（黑变红、石灰水变浑、尾气点燃）；不变的是CO夺氧生成CO2，变的是操作顺序决定是否爆炸。"},
+ {"zk_code":"CHE-ZK-06-02-K04","name":"二氧化碳与一氧化碳的比较","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"溶解性、可燃性、还原性、毒性对照已由06-02-K01与06-02-K03两则性质动画分别呈现。"},
+ {"zk_code":"CHE-ZK-06-03-K01","name":"实验室制取二氧化碳","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"切换稀盐酸+块状石灰石、浓盐酸、稀硫酸、碳酸钠粉末，观察气泡速率及能否持续；再选向上排空气收集。不变的是固液不加热发生，变的是试剂决定速率与纯度。"},
+ {"zk_code":"CHE-ZK-06-03-K02","name":"实验室制取气体的一般思路","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"选原理、选装置、检验验满的流程是06-03-K01制取CO2动画的操作骨架，不必单做。"}
+]

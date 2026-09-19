@@ -1,0 +1,12 @@
+[
+{"zk_code":"MATH-ZK-19-01-K01","name":"三角形及其有关概念","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"边、顶点、内角、外角的定义,一张标注图讲清即可"},
+{"zk_code":"MATH-ZK-19-01-K02","name":"三角形的表示方法","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"符号与对边字母的书写规范,记住即可"},
+{"zk_code":"MATH-ZK-19-01-K03","name":"三角形的分类","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"按角、按边分类的定义,记住即可"},
+{"zk_code":"MATH-ZK-19-01-K04","name":"三角形的角平分线","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三线共点(内心)的现象已由同节K06“三角形的高”的动画演示,这里换一种特殊线段重复相同现象"},
+{"zk_code":"MATH-ZK-19-01-K05","name":"三角形的中线","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三线共点(重心)的现象已由同节K06“三角形的高”的动画演示,不需要重复做"},
+{"zk_code":"MATH-ZK-19-01-K06","name":"三角形的高","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是拖动三角形顶点改变形状,三条高的位置随锐角/直角/钝角三角形而改变(都在内部、两条与直角边重合、两条跑到外部),不变的是三条高所在直线始终交于一点(垂心)"},
+{"zk_code":"MATH-ZK-19-02-K01","name":"三角形的三边关系","need":"yes","reason_type":"需要","cognitive":"逼近","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是固定两边、拖动第三边的长度,当第三边趋近两边之和或之差时三角形逐渐退化成一条线段,不变的是任意两边之和恒大于第三边"},
+{"zk_code":"MATH-ZK-19-02-K02","name":"三角形内角和定理","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是拖动任意一个顶点改变三角形形状,三个内角各自变化,不变的是三角之和恒为180°"},
+{"zk_code":"MATH-ZK-19-02-K03","name":"三角形外角的性质","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"外角等于不相邻两内角之和是同节K02内角和180°动画的直接推论,不需要另做动画"},
+{"zk_code":"MATH-ZK-19-02-K04","name":"三角形的稳定性","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是拖动三角形和四边形木架的一个顶点,不变的是三边长度,三角形形状无法改变(刚性),而四边形即使四边长度不变也能被拉扭变形,对比才能发现三角形的稳定性"}
+]

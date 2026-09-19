@@ -1,0 +1,12 @@
+[
+ {"zk_code":"CHE-ZK-08-01-K01","name":"金属材料","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"纯金属与合金分类及金属之最是事实清单。"},
+ {"zk_code":"CHE-ZK-08-01-K02","name":"金属的物理性质及用途","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"导电导热延展性与用途对应是性质-用途记忆，静态表足够。"},
+ {"zk_code":"CHE-ZK-08-01-K03","name":"合金","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"合金熔点更低、硬度更大、抗腐蚀更强用对照表和硬度刻痕图即可。"},
+ {"zk_code":"CHE-ZK-08-02-K01","name":"金属与氧气的反应","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"镁铝常温、铁铜加热、金高温仍不反应是活动性顺序(08-02-K04)的氧气分支，酸和盐置换实验已能确立顺序。"},
+ {"zk_code":"CHE-ZK-08-02-K02","name":"金属与稀盐酸、稀硫酸的反应","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"metal-activity","kind_name":"金属活动性置换","notes":"镁、锌、铁、铜同时投入稀酸，对比气泡剧烈程度和铁溶液变浅绿、铜无现象；不变的是氢前金属才能置换出氢气。"},
+ {"zk_code":"CHE-ZK-08-02-K03","name":"置换反应","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"单质+化合物→新单质+新化合物的定义与和其他基本类型的区分是分类记忆。"},
+ {"zk_code":"CHE-ZK-08-02-K04","name":"金属活动性顺序","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"metal-activity","kind_name":"金属活动性置换","notes":"铝浸硫酸铜、铜浸硝酸银、铜浸硫酸铝，观察表面析出和溶液颜色是否改变；活动性较强的金属才能把较弱金属从其盐溶液中置换出来。"},
+ {"zk_code":"CHE-ZK-08-03-K01","name":"金属矿物","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"矿石主要成分对照是事实记忆。"},
+ {"zk_code":"CHE-ZK-08-03-K02","name":"铁的冶炼","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"高炉内焦炭燃烧生成CO2再与碳生成CO，CO夺氧化铁中的氧变成铁和CO2；不变的是铁原子守恒，变的是氧从Fe2O3转到CO2。"},
+ {"zk_code":"CHE-ZK-08-03-K03","name":"金属资源保护","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"metal-activity","kind_name":"金属活动性置换","notes":"三支铁钉分别同时接触氧气和水、只接触水、只接触干燥氧气，对比谁生锈；不变的是铁生锈须氧气和水同时存在，防锈只需破坏其一。与置换最接近，差在是缓慢氧化不是置换。"}
+]

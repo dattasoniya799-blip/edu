@@ -1,0 +1,12 @@
+chemistry_ch06: yes=4 no=4
+chemistry_ch07: yes=2 no=3
+chemistry_ch08: yes=4 no=6
+chemistry_ch09: yes=5 no=8
+chemistry_ch10: yes=4 no=7
+chemistry_ch11: yes=2 no=3
+chemistry_ch12: yes=1 no=1
+chemistry_ch13: yes=3 no=1
+chemistry_ch14: yes=0 no=2
+chemistry_ch15: yes=1 no=2
+chemistry_ch16: yes=0 no=1
+SUM: yes=26 no=38 (40.6%)

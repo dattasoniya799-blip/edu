@@ -1,0 +1,6 @@
+[
+ {"zk_code":"PHY-ZK-22-01-K01","name":"能源","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"能源分类与人类利用历程是事实清单，能量守恒而能源不守恒用一句话即可。"},
+ {"zk_code":"PHY-ZK-22-01-K02","name":"能源与可持续发展","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"转化转移有方向性及污染对比是观点与举例记忆。"},
+ {"zk_code":"PHY-ZK-22-01-K03","name":"核能","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"演示重核裂变链式反应并调节控制棒看反应快慢，同时展开核电站核能→内能→机械能→电能的流向；不变的是裂变释放核能再经热机发电。"},
+ {"zk_code":"PHY-ZK-22-01-K04","name":"太阳能","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"切换光热集热器加热工质与光伏电池输出电流，对比太阳能直接变成内能还是电能；源头都是太阳内部氢核聚变。"}
+]

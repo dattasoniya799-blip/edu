@@ -1,0 +1,7 @@
+[
+ {"zk_code":"CHE-ZK-07-01-K01","name":"燃烧的条件","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"combustion","kind_name":"燃烧与灭火","notes":"铜片上白磷与红磷、热水中白磷通氧前后对照，控制变量揭示须有可燃物、与氧气接触且温度达着火点；灭火即破坏其中一条，可在同一动画后半段演示。"},
+ {"zk_code":"CHE-ZK-07-01-K02","name":"燃料燃烧的调控","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"隔绝氧气、清除可燃物、降温到着火点以下是07-01-K01燃烧条件动画的逆操作阶段。"},
+ {"zk_code":"CHE-ZK-07-01-K03","name":"化学反应中的能量变化","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"放热吸热实例分类是需要记住的反应清单，不是可交互规律。"},
+ {"zk_code":"CHE-ZK-07-02-K01","name":"化石能源的利用","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"沿分馏塔高度改变温度，观察石油各馏分按沸点依次分离；对比煤隔绝空气加强热的干馏产物。不变的是分馏是物理变化，变的是馏出物种类随温度区间。"},
+ {"zk_code":"CHE-ZK-07-02-K02","name":"降低化石能源的利用对环境的影响","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"酸雨温室气体来源、脱硫尾气净化及氢能优缺点是对策与事实记忆。"}
+]

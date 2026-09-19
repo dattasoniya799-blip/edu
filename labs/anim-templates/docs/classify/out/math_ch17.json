@@ -1,0 +1,12 @@
+[
+{"zk_code":"MATH-ZK-17-01-K01","name":"直线的位置关系","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"相交与平行两种关系,一句话讲清"},
+{"zk_code":"MATH-ZK-17-01-K02","name":"垂线","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"垂直的定义与过一点只有一条垂线的基本事实,记住即可;三角尺画法是操作规范"},
+{"zk_code":"MATH-ZK-17-01-K03","name":"垂线段","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"垂线段最短的定义,一张图讲清"},
+{"zk_code":"MATH-ZK-17-01-K04","name":"点到直线的距离","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"与两点间距离的区别用一张对比图讲清即可"},
+{"zk_code":"MATH-ZK-17-02-K01","name":"对顶角","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"angle-lines","kind_name":"角与相交线/平行线","notes":"动的是拖动其中一条直线绕交点转动,四个角随之变化,不变的是对顶角始终相等,需要亲手转动才能发现这条规律"},
+{"zk_code":"MATH-ZK-17-02-K02","name":"邻补角","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"邻补角互补已由同节K01“对顶角”的两条相交直线动画同时呈现(看相邻的一对角即可),不需要单独动画"},
+{"zk_code":"MATH-ZK-17-02-K03","name":"同位角、内错角、同旁内角","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"angle-lines","kind_name":"角与相交线/平行线","notes":"动的是拖动截线或两条被截直线,高亮出同位角(F形)、内错角(Z形)、同旁内角(U形)三类角对,不变的是每一类角对的位置结构,需要交互才能在复杂图形中把八个角分解归类"},
+{"zk_code":"MATH-ZK-17-03-K01","name":"平行线","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"平行线定义与过一点只有一条平行线的基本事实,记住即可;画法步骤是操作规范"},
+{"zk_code":"MATH-ZK-17-03-K02","name":"平行线的判定","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"angle-lines","kind_name":"角与相交线/平行线","notes":"动的是拖动第二条直线的方向,比较同位角/内错角/同旁内角是否满足相等或互补,当条件满足的瞬间两直线变得永不相交(变平行),不变的是判定条件与平行结果的对应关系"},
+{"zk_code":"MATH-ZK-17-03-K03","name":"平行线的性质","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是同节K02“平行线的判定”动画的逆向读法(已知平行推角相等/互补),复用同一个两线一截图,不需要另做动画"}
+]
