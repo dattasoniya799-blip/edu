@@ -394,7 +394,33 @@
         "PHY-ZK-08-01-K01",
         "PHY-ZK-15-01-K01"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:先不平衡再调到平衡",
+        "balance": "把两力调相等",
+        "unbalance": "加大右力",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "FL": "左力 N",
+        "FR": "右力 N"
+      },
+      "presets": [
+        {
+          "name": "平衡 4N",
+          "values": {
+            "FL": 4,
+            "FR": 4
+          }
+        },
+        {
+          "name": "右力更大",
+          "values": {
+            "FL": 3,
+            "FR": 6
+          }
+        }
+      ]
     },
     {
       "id": "energy-transfer",
@@ -428,7 +454,30 @@
         "PHY-ZK-22-01-K03",
         "PHY-ZK-22-01-K04"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:从一侧高点荡过最低点再到另一侧",
+        "toBottom": "荡到最低点",
+        "toTop": "荡到最高点",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "phi": "摆角相位"
+      },
+      "presets": [
+        {
+          "name": "最大摆角",
+          "values": {
+            "phi": 0
+          }
+        },
+        {
+          "name": "最低点",
+          "values": {
+            "phi": 90
+          }
+        }
+      ]
     },
     {
       "id": "lab-apparatus",
@@ -528,7 +577,30 @@
         "MATH-ZK-24-04-K04",
         "MATH-ZK-24-04-K05"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:弦从靠近圆心滑到较远,垂径始终平分它",
+        "nearCenter": "弦靠近圆心",
+        "showSplit": "揭示平分读数",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "d": "弦心距"
+      },
+      "presets": [
+        {
+          "name": "弦心距 0.4",
+          "values": {
+            "d": 0.4
+          }
+        },
+        {
+          "name": "接近直径",
+          "values": {
+            "d": 0.15
+          }
+        }
+      ]
     },
     {
       "id": "coord-function",
