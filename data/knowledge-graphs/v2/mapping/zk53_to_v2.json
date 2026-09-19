@@ -3,10 +3,10 @@
  "stats": {
   "math": {
    "kp": 377,
-   "mapped": 354,
-   "enrich": 539,
+   "mapped": 366,
+   "enrich": 601,
    "v2": 617,
-   "unseen_zk": 47
+   "unseen_zk": 0
   },
   "physics": {
    "kp": 206,
@@ -8267,6 +8267,357 @@
   "MATH-ZK-29-02-E06": {
    "v2_codes": [
     "MATH-7B-12-02-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-K01": {
+   "v2_codes": [
+    "MATH-8B-24-01-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-K02": {
+   "v2_codes": [
+    "MATH-8B-24-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-K03": {
+   "v2_codes": [
+    "MATH-8B-24-01-04",
+    "MATH-8B-24-03-01",
+    "MATH-8B-24-03-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-K04": {
+   "v2_codes": [
+    "MATH-8B-24-01-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-K05": {
+   "v2_codes": [
+    "MATH-8B-24-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-M01": {
+   "v2_codes": [
+    "MATH-8B-24-01-01",
+    "MATH-8B-24-05-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-M02": {
+   "v2_codes": [
+    "MATH-8B-24-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-M03": {
+   "v2_codes": [
+    "MATH-8B-24-01-04"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-M04": {
+   "v2_codes": [
+    "MATH-8B-24-01-04"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-F01": {
+   "v2_codes": [
+    "MATH-8B-24-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-F02": {
+   "v2_codes": [
+    "MATH-8B-24-01-01",
+    "MATH-8B-24-01-04",
+    "MATH-8B-24-01-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-F03": {
+   "v2_codes": [
+    "MATH-8B-24-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-F04": {
+   "v2_codes": [
+    "MATH-8B-24-01-06"
+   ],
+   "confidence": "medium",
+   "note": ""
+  },
+  "MATH-ZK-30-01-E01": {
+   "v2_codes": [
+    "MATH-8B-24-01-01",
+    "MATH-8B-24-01-04",
+    "MATH-8B-24-01-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-E02": {
+   "v2_codes": [
+    "MATH-8B-24-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-01-E03": {
+   "v2_codes": [
+    "MATH-8B-24-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-K01": {
+   "v2_codes": [
+    "MATH-8B-24-02-02",
+    "MATH-8B-24-02-03",
+    "MATH-8B-24-02-04"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-K02": {
+   "v2_codes": [
+    "MATH-8B-24-02-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-M01": {
+   "v2_codes": [
+    "MATH-8B-24-02-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-M02": {
+   "v2_codes": [
+    "MATH-8B-24-02-05",
+    "MATH-8B-24-05-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-M03": {
+   "v2_codes": [
+    "MATH-8B-24-02-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-F01": {
+   "v2_codes": [
+    "MATH-8B-24-02-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-30-02-E01": {
+   "v2_codes": [
+    "MATH-8B-24-02-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-K01": {
+   "v2_codes": [
+    "MATH-9B-31-01-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-K02": {
+   "v2_codes": [
+    "MATH-9B-31-01-01",
+    "MATH-9B-31-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-K03": {
+   "v2_codes": [
+    "MATH-9B-31-01-02",
+    "MATH-9B-31-01-03",
+    "MATH-9B-31-01-04",
+    "MATH-9B-31-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-M01": {
+   "v2_codes": [
+    "MATH-9B-31-01-01",
+    "MATH-9B-31-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-M02": {
+   "v2_codes": [
+    "MATH-9B-31-01-03",
+    "MATH-9B-31-01-04",
+    "MATH-9B-31-01-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-F01": {
+   "v2_codes": [
+    "MATH-9B-31-01-01",
+    "MATH-9B-31-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-F02": {
+   "v2_codes": [
+    "MATH-9B-31-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-F03": {
+   "v2_codes": [
+    "MATH-9B-31-01-04"
+   ],
+   "confidence": "medium",
+   "note": ""
+  },
+  "MATH-ZK-31-01-E01": {
+   "v2_codes": [
+    "MATH-9B-31-01-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-E02": {
+   "v2_codes": [
+    "MATH-9B-31-01-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-E03": {
+   "v2_codes": [
+    "MATH-9B-31-01-04"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-01-E04": {
+   "v2_codes": [
+    "MATH-9B-31-01-06"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-K01": {
+   "v2_codes": [
+    "MATH-9B-31-02-01",
+    "MATH-9B-31-02-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-K02": {
+   "v2_codes": [
+    "MATH-9B-31-03-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-M01": {
+   "v2_codes": [
+    "MATH-9B-31-02-03"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-M02": {
+   "v2_codes": [
+    "MATH-9B-31-01-05",
+    "MATH-9B-31-03-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-F01": {
+   "v2_codes": [
+    "MATH-9B-31-02-01",
+    "MATH-9B-31-02-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-F02": {
+   "v2_codes": [
+    "MATH-9B-31-02-03"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-F03": {
+   "v2_codes": [
+    "MATH-9B-31-03-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-F04": {
+   "v2_codes": [
+    "MATH-9B-31-02-04"
+   ],
+   "confidence": "medium",
+   "note": ""
+  },
+  "MATH-ZK-31-02-F05": {
+   "v2_codes": [
+    "MATH-9B-31-02-05"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-E01": {
+   "v2_codes": [
+    "MATH-9B-31-02-01",
+    "MATH-9B-31-02-02"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-E02": {
+   "v2_codes": [
+    "MATH-9B-31-03-01"
+   ],
+   "confidence": "high",
+   "note": ""
+  },
+  "MATH-ZK-31-02-E03": {
+   "v2_codes": [
+    "MATH-9B-31-02-05"
    ],
    "confidence": "high",
    "note": ""
@@ -16933,6 +17284,125 @@
    "MATH-ZK-29-02-K04",
    "MATH-ZK-29-02-F02",
    "MATH-ZK-29-02-E04"
+  ],
+  "MATH-8B-24-01-01": [
+   "MATH-ZK-30-01-K01",
+   "MATH-ZK-30-01-M01",
+   "MATH-ZK-30-01-F02",
+   "MATH-ZK-30-01-E01"
+  ],
+  "MATH-8B-24-01-02": [
+   "MATH-ZK-30-01-K02",
+   "MATH-ZK-30-01-M02",
+   "MATH-ZK-30-01-F01",
+   "MATH-ZK-30-01-E02"
+  ],
+  "MATH-8B-24-01-04": [
+   "MATH-ZK-30-01-K03",
+   "MATH-ZK-30-01-M03",
+   "MATH-ZK-30-01-M04",
+   "MATH-ZK-30-01-F02",
+   "MATH-ZK-30-01-E01"
+  ],
+  "MATH-8B-24-03-01": [
+   "MATH-ZK-30-01-K03"
+  ],
+  "MATH-8B-24-03-02": [
+   "MATH-ZK-30-01-K03"
+  ],
+  "MATH-8B-24-01-05": [
+   "MATH-ZK-30-01-K04",
+   "MATH-ZK-30-01-F02",
+   "MATH-ZK-30-01-E01"
+  ],
+  "MATH-8B-24-01-06": [
+   "MATH-ZK-30-01-K05",
+   "MATH-ZK-30-01-F03",
+   "MATH-ZK-30-01-F04",
+   "MATH-ZK-30-01-E03"
+  ],
+  "MATH-8B-24-05-02": [
+   "MATH-ZK-30-01-M01",
+   "MATH-ZK-30-02-M02"
+  ],
+  "MATH-8B-24-02-02": [
+   "MATH-ZK-30-02-K01",
+   "MATH-ZK-30-02-M01"
+  ],
+  "MATH-8B-24-02-03": [
+   "MATH-ZK-30-02-K01"
+  ],
+  "MATH-8B-24-02-04": [
+   "MATH-ZK-30-02-K01"
+  ],
+  "MATH-8B-24-02-01": [
+   "MATH-ZK-30-02-K02",
+   "MATH-ZK-30-02-M03"
+  ],
+  "MATH-8B-24-02-05": [
+   "MATH-ZK-30-02-M02",
+   "MATH-ZK-30-02-F01",
+   "MATH-ZK-30-02-E01"
+  ],
+  "MATH-9B-31-01-01": [
+   "MATH-ZK-31-01-K01",
+   "MATH-ZK-31-01-K02",
+   "MATH-ZK-31-01-M01",
+   "MATH-ZK-31-01-F01",
+   "MATH-ZK-31-01-E01"
+  ],
+  "MATH-9B-31-01-02": [
+   "MATH-ZK-31-01-K02",
+   "MATH-ZK-31-01-K03",
+   "MATH-ZK-31-01-M01",
+   "MATH-ZK-31-01-F01",
+   "MATH-ZK-31-01-E02"
+  ],
+  "MATH-9B-31-01-03": [
+   "MATH-ZK-31-01-K03",
+   "MATH-ZK-31-01-M02"
+  ],
+  "MATH-9B-31-01-04": [
+   "MATH-ZK-31-01-K03",
+   "MATH-ZK-31-01-M02",
+   "MATH-ZK-31-01-F03",
+   "MATH-ZK-31-01-E03"
+  ],
+  "MATH-9B-31-01-06": [
+   "MATH-ZK-31-01-K03",
+   "MATH-ZK-31-01-F02",
+   "MATH-ZK-31-01-E04"
+  ],
+  "MATH-9B-31-01-05": [
+   "MATH-ZK-31-01-M02",
+   "MATH-ZK-31-02-M02"
+  ],
+  "MATH-9B-31-02-01": [
+   "MATH-ZK-31-02-K01",
+   "MATH-ZK-31-02-F01",
+   "MATH-ZK-31-02-E01"
+  ],
+  "MATH-9B-31-02-02": [
+   "MATH-ZK-31-02-K01",
+   "MATH-ZK-31-02-F01",
+   "MATH-ZK-31-02-E01"
+  ],
+  "MATH-9B-31-03-01": [
+   "MATH-ZK-31-02-K02",
+   "MATH-ZK-31-02-M02",
+   "MATH-ZK-31-02-F03",
+   "MATH-ZK-31-02-E02"
+  ],
+  "MATH-9B-31-02-03": [
+   "MATH-ZK-31-02-M01",
+   "MATH-ZK-31-02-F02"
+  ],
+  "MATH-9B-31-02-04": [
+   "MATH-ZK-31-02-F04"
+  ],
+  "MATH-9B-31-02-05": [
+   "MATH-ZK-31-02-F05",
+   "MATH-ZK-31-02-E03"
   ],
   "PHY-8A-02-01-01": [
    "PHY-ZK-01-01-K01",
