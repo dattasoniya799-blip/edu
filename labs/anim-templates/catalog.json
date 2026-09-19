@@ -54,7 +54,33 @@
         "MATH-ZK-27-02-K03",
         "MATH-ZK-27-02-K05"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+        "makeObtuse": "把 C 拉成钝角",
+        "makeRight": "把 C 拉成直角",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "cx": "C 的横坐标",
+        "cy": "C 的纵坐标"
+      },
+      "presets": [
+        {
+          "name": "锐角",
+          "values": {
+            "cx": 0.55,
+            "cy": 0.22
+          }
+        },
+        {
+          "name": "钝角",
+          "values": {
+            "cx": 0.18,
+            "cy": 0.28
+          }
+        }
+      ]
     },
     {
       "id": "circuit",
@@ -102,7 +128,36 @@
         "PHY-ZK-19-01-K02",
         "PHY-ZK-19-02-K01"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:先串联再过渡到并联,对照电流",
+        "toSeries": "切到串联",
+        "toParallel": "切到并联",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "p": "并联程度",
+        "R1": "灯1电阻",
+        "R2": "灯2电阻"
+      },
+      "presets": [
+        {
+          "name": "串联等阻",
+          "values": {
+            "p": 0,
+            "R1": 10,
+            "R2": 10
+          }
+        },
+        {
+          "name": "并联不同阻",
+          "values": {
+            "p": 1,
+            "R1": 10,
+            "R2": 15
+          }
+        }
+      ]
     },
     {
       "id": "transform",
@@ -148,7 +203,33 @@
         "MATH-ZK-28-01-K06",
         "MATH-ZK-28-02-K02"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:先翻折再平移,最后标对应点",
+        "flip": "翻折到对称位置",
+        "slide": "平移一段",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "u": "翻折进度",
+        "dx": "平移量"
+      },
+      "presets": [
+        {
+          "name": "翻折完成",
+          "values": {
+            "u": 1,
+            "dx": 0
+          }
+        },
+        {
+          "name": "翻折并右移",
+          "values": {
+            "u": 1,
+            "dx": 80
+          }
+        }
+      ]
     },
     {
       "id": "particle-recombine",
@@ -254,7 +335,30 @@
         "PHY-ZK-03-05-K01",
         "PHY-ZK-21-01-K03"
       ],
-      "status": "planned"
+      "status": "built",
+      "actions": {
+        "play": "自动演示:入射角从 20° 扫到 60°,反射角同步",
+        "setAngle": "{type:'do',name:'setAngle',params:{deg}}",
+        "showAngles": "揭示角读数",
+        "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+      },
+      "handles": {
+        "i": "入射角 °"
+      },
+      "presets": [
+        {
+          "name": "入射 35°",
+          "values": {
+            "i": 35
+          }
+        },
+        {
+          "name": "入射 60°",
+          "values": {
+            "i": 60
+          }
+        }
+      ]
     },
     {
       "id": "force-diagram",
