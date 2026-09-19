@@ -1,0 +1,15 @@
+[
+ {"zk_code":"PHY-ZK-01-01-K01","name":"声音的产生","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"sound-wave","kind_name":"声波形","notes":"动画展示音叉/鼓面/声带振动发声,振动停止后已发出的波仍在介质中传播;动的是振动幅度,不变的是振动与发声同步的因果关系。"},
+ {"zk_code":"PHY-ZK-01-01-K02","name":"声音的传播","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"sound-wave","kind_name":"声波形","notes":"对比真空罩抽气前后声音强弱,展示介质分子传递振动、真空不能传声;变化的是有无介质,不变的是声源持续振动。"},
+ {"zk_code":"PHY-ZK-01-01-K03","name":"声速","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"固液气声速大小关系与15℃空气声速数值是记忆性事实,一张对比表格即可讲清。"},
+ {"zk_code":"PHY-ZK-01-01-K04","name":"回声","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"sound-wave","kind_name":"声波形","notes":"拖动障碍物距离,观察声波往返时间与原声/回声是否可分辨(0.1s阈值)及测距公式的对应关系。"},
+ {"zk_code":"PHY-ZK-01-02-K01","name":"音调","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"sound-wave","kind_name":"声波形","notes":"拖动改变振动频率,观察波形疏密变化与音调高低的对应;变的是频率,不变的是振幅代表的响度。"},
+ {"zk_code":"PHY-ZK-01-02-K02","name":"超声波与次声波","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"沿用音调(1.2-K01)动画的频率轴向两端延伸即可展示超声波、次声波区间,由该动画覆盖。"},
+ {"zk_code":"PHY-ZK-01-02-K03","name":"响度","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"sound-wave","kind_name":"声波形","notes":"拖动改变振幅,观察波形高低变化与响度大小的对应,并演示距离增大响度减小;变的是振幅,不变的是频率代表的音调。"},
+ {"zk_code":"PHY-ZK-01-02-K04","name":"音色","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"sound-wave","kind_name":"声波形","notes":"对比小提琴、长笛等在相同音调响度下的波形形状差异,理解音色由波形决定;变的是波形形状,不变的是频率和振幅。"},
+ {"zk_code":"PHY-ZK-01-03-K01","name":"声与信息","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是声呐、B超等应用实例的列举,原理已由回声动画覆盖,静态图文说明即可。"},
+ {"zk_code":"PHY-ZK-01-03-K02","name":"声与能量","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"超声波洁牙、切割等应用实例的列举,一张图配文字说明即可,不涉及需交互发现的规律。"},
+ {"zk_code":"PHY-ZK-01-04-K01","name":"噪声及其来源","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是噪声的定义辨析(物理角度vs环保角度)与来源列举,文字定义即可讲清。"},
+ {"zk_code":"PHY-ZK-01-04-K02","name":"声音强弱的等级和噪声的危害","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是分贝数值与场景对应的记忆表,一张对照表格足够。"},
+ {"zk_code":"PHY-ZK-01-04-K03","name":"噪声的控制","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"用一张标注声源/传播过程/人耳三阶段及对应控制方法的示意图即可,不涉及需要交互发现的规律。"}
+]

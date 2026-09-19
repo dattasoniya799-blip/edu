@@ -1,0 +1,33 @@
+{
+  "id": "circle-angle",
+  "name": "圆与圆周角",
+  "subject": "数学",
+  "grade": "初中",
+  "cognitive": "守恒",
+  "difficulty": "中",
+  "topic": "圆周角定理",
+  "desc": "拖 C 沿圆走,∠ACB 一直是 ∠AOB 的一半。",
+  "kpCodes": ["MATH-9A-29-02-07", "MATH-9A-29-02-06", "MATH-9A-29-01-03", "MATH-9A-29-02-08"],
+  "zkCodes": ["MATH-ZK-24-02-K01"],
+  "fits": ["圆周角与圆心角(同弧 2 倍关系)", "内接三角形 + 半径构造的求角(等腰、外角)", "直径所对的圆周角是直角", "同弧所对圆周角相等"],
+  "prd": {
+    "一句话定位": "同一条弧所对的圆周角,不管顶点 C 在优弧上哪儿,都等于圆心角的一半。",
+    "核心误区": "学生以为 C 动了 ∠ACB 就会变,或把 ∠ACB 与 ∠AOB 当成相等。",
+    "单一认知动作": "守恒 —— C 在圆上滑动,∠ACB 的读数纹丝不动,∠AOB 也不动,两者始终 1:2。",
+    "交互流程": "拖 C 沿圆滑动 → △ABC 形状不断变 → 读数区 ∠ACB 保持不变;拖 A 或 B → 弧 AB 变了,∠AOB 和 ∠ACB 一起变,但比值仍是 2。",
+    "分步揭示": "阶段 1 只有圆、圆心与△ABC;阶段 2 出半径 OA、OB 与 ∠AOB;阶段 3 出两个角的读数与 2 倍关系。",
+    "概念反馈": "「C 从 300° 滑到 350°,∠ACB 一直是 40.0°——同弧所对圆周角相等。」「∠AOB = 80.0°,∠ACB = 40.0°:圆周角是圆心角的一半。」"
+  },
+  "actions": {
+    "play": "自动演示:C 沿圆滑动一段,再出半径与角读数",
+    "moveC": "{type:'do',name:'moveC',params:{to}} 点 C 滑到指定屏幕角度(度)",
+    "showRadii": "揭示到阶段 2,画半径 OA、OB 与圆心角",
+    "showAngles": "揭示到阶段 3,出角读数与关系",
+    "move": "{type:'do',name:'move',params:{param:'thetaA'|'thetaB'|'thetaC'|'tE',to,durationMs}} 参数动画"
+  },
+  "handles": { "thetaA": "A 在圆上的位置(度)", "thetaB": "B 在圆上的位置(度)", "thetaC": "C 在圆上的位置(度)", "tE": "E 在 AC 延长线上的比例" },
+  "presets": [
+    { "name": "一般位置", "values": { "thetaA": 135, "thetaB": 45, "thetaC": 300, "tE": 1.6 } },
+    { "name": "AB 为直径(∠ACB=90°)", "values": { "thetaA": 175, "thetaB": 355, "thetaC": 270, "tE": 1.6 } }
+  ]
+}

@@ -1,0 +1,12 @@
+[
+{"zk_code":"MATH-ZK-06-01-K01","name":"分式的定义","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"形式定义,记住分母含字母即可"},
+{"zk_code":"MATH-ZK-06-01-K02","name":"分式的基本性质","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"分子分母同乘除同一整式,是计算规则"},
+{"zk_code":"MATH-ZK-06-01-K03","name":"约分与最简分式","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"约去公因式的计算步骤"},
+{"zk_code":"MATH-ZK-06-01-K04","name":"通分与最简公分母","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"求最简公分母再通分,是计算步骤"},
+{"zk_code":"MATH-ZK-06-02-K01","name":"分式的乘除","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"分子分母分别相乘或颠倒相乘,是计算规则"},
+{"zk_code":"MATH-ZK-06-02-K02","name":"分式的乘方","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"分子分母分别乘方,是计算规则"},
+{"zk_code":"MATH-ZK-06-02-K03","name":"分式的加减","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"同分母直接加减,异分母先通分,是计算步骤"},
+{"zk_code":"MATH-ZK-06-02-K04","name":"分式的混合运算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"运算顺序规定,记住即可"},
+{"zk_code":"MATH-ZK-06-02-K05","name":"负整数指数幂","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"a^(-n)=1/a^n的规定,记住即可"},
+{"zk_code":"MATH-ZK-06-02-K06","name":"用科学计数法表示小数","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"n取负数时的书写规定,记住即可"}
+]

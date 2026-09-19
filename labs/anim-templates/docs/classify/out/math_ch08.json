@@ -1,0 +1,16 @@
+[
+{"zk_code":"MATH-ZK-08-01-K01","name":"二元一次方程","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三要素定义,记住即可"},
+{"zk_code":"MATH-ZK-08-01-K02","name":"二元一次方程组","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"一般形式的定义,记住即可"},
+{"zk_code":"MATH-ZK-08-01-K03","name":"二元一次方程的解","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"成对解的定义,代入检验是纯计算"},
+{"zk_code":"MATH-ZK-08-01-K04","name":"二元一次方程组的解","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"公共解的定义,记住即可"},
+{"zk_code":"MATH-ZK-08-02-K01","name":"消元思想","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"化多元为一元的思想,一句话讲清,具体操作在代入法、加减法中体现"},
+{"zk_code":"MATH-ZK-08-02-K02","name":"代入消元法","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"变形代入解元求值四步,是计算流程"},
+{"zk_code":"MATH-ZK-08-02-K03","name":"加减消元法","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"化系数相反后相加减,是计算流程"},
+{"zk_code":"MATH-ZK-08-02-K04","name":"整体消元法","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"把部分看整体代入或加减,是计算技巧"},
+{"zk_code":"MATH-ZK-08-02-K05","name":"解二元一次方程组的一般步骤","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"消元求解回代检验的流程,是计算步骤总结"},
+{"zk_code":"MATH-ZK-08-03-K01","name":"列二元一次方程组解应用题的一般步骤","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"审设找列解答口诀,记住即可"},
+{"zk_code":"MATH-ZK-08-03-K02","name":"列二元一次方程组解应用题的常见类型","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"各类应用题等量关系公式总结,记住套用即可"},
+{"zk_code":"MATH-ZK-08-04-K01","name":"三元一次方程组","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"定义,记住即可"},
+{"zk_code":"MATH-ZK-08-04-K02","name":"三元一次方程组的解","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"公共解的定义,记住即可"},
+{"zk_code":"MATH-ZK-08-04-K03","name":"解三元一次方程组的一般步骤","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"逐步消元降为二元、一元,是计算流程"}
+]

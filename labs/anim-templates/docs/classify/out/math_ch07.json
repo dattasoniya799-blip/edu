@@ -1,0 +1,13 @@
+[
+{"zk_code":"MATH-ZK-07-01-K01","name":"等式及其性质","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"balance-equation","kind_name":"天平解方程","notes":"动的是天平两边同时加减乘除同一个数(或式子),不变的是天平始终保持平衡(等式恒成立),据此发现等式性质"},
+{"zk_code":"MATH-ZK-07-01-K02","name":"方程","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"含未知数的等式的定义,记住两个特点即可"},
+{"zk_code":"MATH-ZK-07-01-K03","name":"等式与方程的区别","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"概念辨析,记住方程一定是等式即可"},
+{"zk_code":"MATH-ZK-07-01-K04","name":"方程的解与解方程","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"定义与检验方法,代入验证是纯计算,不需要动画"},
+{"zk_code":"MATH-ZK-07-02-K01","name":"一元一次方程","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"形式定义,记住即可"},
+{"zk_code":"MATH-ZK-07-02-K02","name":"移项与合并同类项","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"移项变号的操作规则已由7.1节等式性质的天平动画说明道理,这里是套用规则的计算步骤"},
+{"zk_code":"MATH-ZK-07-02-K03","name":"去括号与去分母","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"符号处理与乘最简公分母,是计算步骤"},
+{"zk_code":"MATH-ZK-07-02-K04","name":"解一元一次方程的一般步骤","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"五个步骤的表格总结,是计算流程记忆"},
+{"zk_code":"MATH-ZK-07-03-K01","name":"列一元一次方程解应用题的一般步骤","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"审设列解验答口诀,记住即可"},
+{"zk_code":"MATH-ZK-07-03-K02","name":"设未知数的几种方法","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"直接设、间接设、辅助设三种方法,记忆型知识"},
+{"zk_code":"MATH-ZK-07-03-K03","name":"一元一次方程应用题的常见类型","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"行程、工程、配套、利润率等公式总结,记住套用即可"}
+]

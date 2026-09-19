@@ -105,7 +105,7 @@ export async function runtimeIssues(html, shell, actions, shot) {
         await page.waitForTimeout(1500);
         const during = await page.evaluate(() => JSON.stringify(window.__kpProbe()));
         if (before === during) issues.push('点「播放演示」1.5 s 后探针无变化:演示没在动');
-        await page.click('#btnNext');
+        if (await page.$eval('#btnNext', (b) => !b.disabled)) await page.click('#btnNext');
         await page.waitForTimeout(200);
         await page.click('#btnReset');
         await page.waitForTimeout(600);

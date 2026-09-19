@@ -119,9 +119,9 @@ body.lecture.unlocked .ctl{display:block;padding:4px 8px}
     tokens: tokens, params: P, cfg: cfg,
     get cur() { return current; }, get target() { return target; }, get stage() { return stage; },
     stageAlpha: function (i) { return alpha[i] || 0; },
-    set: function (k, v) { if (k in P) target[k] = clamp(v, P[k].min, P[k].max); },
+    set: function (k, v) { if (k in P && isFinite(v)) target[k] = clamp(Number(v), P[k].min, P[k].max); },
     tween: function (k, to, ms) {
-      if (!(k in P)) return;
+      if (!(k in P) || !isFinite(to)) return;
       tweens = tweens.filter(function (t) { return t.k !== k; });
       tweens.push({ k: k, from: target[k], to: clamp(to, P[k].min, P[k].max), t0: performance.now(), ms: ms || 900 });
     },
@@ -152,6 +152,7 @@ body.lecture.unlocked .ctl{display:block;padding:4px 8px}
     var tones = ['a', 'b', 'c'];
     keys.forEach(function (k, i) {
       var p = P[k];
+      if (p.hidden) return; // 内部参数(如时间、相位)不出滑杆
       var row = document.createElement('div'); row.className = 'row'; row.dataset.tone = tones[i % 3]; row.id = 'row-' + k;
       row.hidden = !unlocked[k];
       var name = document.createElement('span'); name.className = 'name'; name.textContent = p.label || k;
