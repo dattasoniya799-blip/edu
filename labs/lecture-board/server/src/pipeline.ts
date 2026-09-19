@@ -254,6 +254,7 @@ async function buildAnimations(state: LessonState, script: BoardScript, port: Ch
         actionNames: usedActionNames(script, anim.id),
         problemText: script.problem.text,
         answerText: script.problem.answer,
+        templateKind: anim.templateKind,
         timeoutMs: TIMEOUT_QWEN_MS,
         onCall: (info) => void logCall(state.id, { kind: info.label, ms: info.ms, ok: true, messages: info.messages, response: info.raw })
       })

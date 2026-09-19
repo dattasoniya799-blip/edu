@@ -122,6 +122,8 @@ export interface Animation {
   /** 一句话说明这张动画演示什么(旁白可引用) */
   purpose: string;
   template?: string;
+  /** 来自 labs/anim-templates/dist/catalog.json 的 kind id;`kind==='html'` 时可选,有则从模板起点生成 */
+  templateKind?: string;
   params?: Record<string, number | string | unknown>;
   html?: string;
   svg?: string;
