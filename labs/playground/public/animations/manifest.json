@@ -87,8 +87,8 @@
       "label": "内联脚本可被解析(语法粗检)"
     }
   ],
-  "total": 146,
-  "passed": 146,
+  "total": 162,
+  "passed": 162,
   "items": [
     {
       "path": "animations/初中/一次函数参数实验.html",
@@ -1896,6 +1896,44 @@
       }
     },
     {
+      "path": "animations/初中/物理-大气压的应用.html",
+      "title": "物理-大气压的应用",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "大气压的应用",
+        "difficulty": "中",
+        "cognitive": "模拟",
+        "desc": "看活塞上下时,大气压怎样把水压上来。",
+        "kpNodeId": "PHY-8B-09-03-03"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-大气压的测量.html",
+      "title": "物理-大气压的测量",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "大气压的测量",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "改管柱高度差,看它是否只由气压定。",
+        "kpNodeId": "PHY-8B-09-03-02"
+      },
+      "sizeKB": 18,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/物理-太阳能.html",
       "title": "物理-太阳能",
       "grade": "初中",
@@ -2124,6 +2162,25 @@
       }
     },
     {
+      "path": "animations/初中/物理-探究导体在磁场中运动时产生感应电流的条件.html",
+      "title": "物理-探究导体在磁场中运动时产生感应电流的条件",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究导体在磁场中运动时产生感应电流的条件",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "对比切割与不切割、闭合与断开。",
+        "kpNodeId": "PHY-9A-20-06-01"
+      },
+      "sizeKB": 19.8,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/物理-探究平面镜成像的特点.html",
       "title": "物理-探究平面镜成像的特点",
       "grade": "初中",
@@ -2219,6 +2276,25 @@
       }
     },
     {
+      "path": "animations/初中/物理-探究影响电磁铁磁性强弱的因素.html",
+      "title": "物理-探究影响电磁铁磁性强弱的因素",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究影响电磁铁磁性强弱的因素",
+        "difficulty": "中",
+        "cognitive": "比较",
+        "desc": "只改电流或只改匝数,比较吸引多少针。",
+        "kpNodeId": "PHY-9A-20-03-01"
+      },
+      "sizeKB": 19.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/物理-探究杠杆的平衡条件.html",
       "title": "物理-探究杠杆的平衡条件",
       "grade": "初中",
@@ -2231,6 +2307,63 @@
         "kpNodeId": "PHY-8B-12-01-03"
       },
       "sizeKB": 17.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-探究浮力大小与排开液体所受重力的关系.html",
+      "title": "物理-探究浮力大小与排开液体所受重力的关系",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究浮力大小与排开液体所受重力的关系",
+        "difficulty": "高",
+        "cognitive": "守恒",
+        "desc": "改V排,核对浮力是否等于排开液重。",
+        "kpNodeId": "PHY-8B-10-02-02"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-探究浮力的大小与哪些因素有关.html",
+      "title": "物理-探究浮力的大小与哪些因素有关",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究浮力的大小与哪些因素有关",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "改V排和密度,看浮力跟深度是否有关。",
+        "kpNodeId": "PHY-8B-10-01-04"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-探究液体压强与哪些因素有关.html",
+      "title": "物理-探究液体压强与哪些因素有关",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究液体压强与哪些因素有关",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "改深度和密度,看压强跟谁变。",
+        "kpNodeId": "PHY-8B-09-02-01"
+      },
+      "sizeKB": 18.1,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -2307,6 +2440,44 @@
         "kpNodeId": "PHY-9A-18-04-02"
       },
       "sizeKB": 16.7,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-探究磁场对通电导线的作用.html",
+      "title": "物理-探究磁场对通电导线的作用",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究磁场对通电导线的作用",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "只改电流或只改磁场,看受力是否反向。",
+        "kpNodeId": "PHY-9A-20-04-01"
+      },
+      "sizeKB": 19.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-探究通电螺线管外部磁场的方向.html",
+      "title": "物理-探究通电螺线管外部磁场的方向",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "探究通电螺线管外部磁场的方向",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "改电流绕向,用小磁针判断两端极性。",
+        "kpNodeId": "PHY-9A-20-02-02"
+      },
+      "sizeKB": 19.5,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -2466,6 +2637,25 @@
       }
     },
     {
+      "path": "animations/初中/物理-流体压强与流速的关系.html",
+      "title": "物理-流体压强与流速的关系",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "流体压强与流速的关系",
+        "difficulty": "中",
+        "cognitive": "比较",
+        "desc": "对比流速大处和流速小处谁压强小。",
+        "kpNodeId": "PHY-8B-09-05-01"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/物理-测量小车运动的速度.html",
       "title": "物理-测量小车运动的速度",
       "grade": "初中",
@@ -2516,6 +2706,25 @@
         "kpNodeId": "PHY-8B-12-04-03"
       },
       "sizeKB": 17.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-浮力的应用.html",
+      "title": "物理-浮力的应用",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "浮力的应用",
+        "difficulty": "中",
+        "cognitive": "模拟",
+        "desc": "改自重或V排,看轮船潜艇怎样浮沉。",
+        "kpNodeId": "PHY-8B-10-03-03"
+      },
+      "sizeKB": 17.9,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -2580,6 +2789,44 @@
       }
     },
     {
+      "path": "animations/初中/物理-物体的浮沉条件.html",
+      "title": "物理-物体的浮沉条件",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "物体的浮沉条件",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "比较浮力和重力,判断上浮还是下沉。",
+        "kpNodeId": "PHY-8B-10-03-01"
+      },
+      "sizeKB": 17.9,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-电动机.html",
+      "title": "物理-电动机",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "电动机",
+        "difficulty": "高",
+        "cognitive": "模拟",
+        "desc": "改电流方向,看换向器怎样让线圈持续转。",
+        "kpNodeId": "PHY-9A-20-04-02"
+      },
+      "sizeKB": 19.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
       "path": "animations/初中/物理-电流.html",
       "title": "物理-电流",
       "grade": "初中",
@@ -2592,6 +2839,25 @@
         "kpNodeId": "PHY-9A-15-02-01"
       },
       "sizeKB": 16.5,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-电流的磁效应.html",
+      "title": "物理-电流的磁效应",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "电流的磁效应",
+        "difficulty": "高",
+        "cognitive": "比较",
+        "desc": "通断电并反向,看小磁针何时偏转。",
+        "kpNodeId": "PHY-9A-20-02-01"
+      },
+      "sizeKB": 19.5,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -2630,6 +2896,25 @@
         "kpNodeId": "PHY-8A-05-04-01"
       },
       "sizeKB": 15.8,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-磁场和磁感线.html",
+      "title": "物理-磁场和磁感线",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "磁场和磁感线",
+        "difficulty": "中",
+        "cognitive": "模拟",
+        "desc": "看磁感线从N回S,确认它只是假想线。",
+        "kpNodeId": "PHY-9A-20-01-02"
+      },
+      "sizeKB": 19.4,
       "validation": {
         "ok": true,
         "checked": 21,
@@ -2725,6 +3010,25 @@
         "kpNodeId": "PHY-8A-05-04-02"
       },
       "sizeKB": 15.8,
+      "validation": {
+        "ok": true,
+        "checked": 21,
+        "issues": []
+      }
+    },
+    {
+      "path": "animations/初中/物理-连通器.html",
+      "title": "物理-连通器",
+      "grade": "初中",
+      "meta": {
+        "grade": "初中",
+        "topic": "连通器",
+        "difficulty": "低",
+        "cognitive": "守恒",
+        "desc": "改液面高度,看各支是否仍相平。",
+        "kpNodeId": "PHY-8B-09-02-03"
+      },
+      "sizeKB": 17.9,
       "validation": {
         "ok": true,
         "checked": 21,
