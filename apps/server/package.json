@@ -10,6 +10,7 @@
     "db:apply-sql": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f prisma/migrations/0001_init/migration.sql",
     "db:seed:base": "tsx prisma/seed.ts --phase base",
     "db:import-kp": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs",
+    "db:import-kp:v2": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs/v2 --dir ../../data/knowledge-graphs/zk53 --mode upsert --report IMPORT_REPORT-v2.md",
     "db:seed:business": "tsx prisma/seed.ts --phase business",
     "loadtest": "tsx tools/loadtest/run-loadtest.ts",
     "init:prod": "tsx tools/init-prod.ts",

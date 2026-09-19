@@ -26,7 +26,7 @@ npm install                                              # 仓库根,npm workspa
 docker compose -f docker-compose.dev.yml up -d          # Postgres 5432 + Redis 6379
 cd apps/server && cp .env.example .env
 npx prisma generate                                      # 生成 Prisma Client(nest build 依赖)
-npm run db:apply-sql && npm run db:seed:base && npm run db:import-kp && npm run db:seed:business
+npm run db:apply-sql && npm run db:seed:base && npm run db:import-kp && npm run db:import-kp:v2 && npm run db:seed:business
 npm run start:dev                                        # 后端 :3000
 
 cd ../teacher
