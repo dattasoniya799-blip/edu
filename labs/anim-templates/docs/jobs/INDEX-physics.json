@@ -175,6 +175,69 @@
   "out": "labs/playground/public/animations/初中/物理-探究影响压力作用效果的因素.html"
  },
  {
+  "zk_code": "PHY-ZK-08-02-K02",
+  "name": "探究液体压强与哪些因素有关",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-08-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究液体压强与哪些因素有关.html"
+ },
+ {
+  "zk_code": "PHY-ZK-08-02-K04",
+  "name": "连通器",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-08-02-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-连通器.html"
+ },
+ {
+  "zk_code": "PHY-ZK-08-03-K02",
+  "name": "大气压的测量",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-08-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-大气压的测量.html"
+ },
+ {
+  "zk_code": "PHY-ZK-08-03-K04",
+  "name": "大气压的应用",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-08-03-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-大气压的应用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-08-04-K01",
+  "name": "流体压强与流速的关系",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-08-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-流体压强与流速的关系.html"
+ },
+ {
+  "zk_code": "PHY-ZK-09-01-K02",
+  "name": "探究浮力的大小与哪些因素有关",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-09-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究浮力的大小与哪些因素有关.html"
+ },
+ {
+  "zk_code": "PHY-ZK-09-02-K01",
+  "name": "探究浮力大小与排开液体所受重力的关系",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-09-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究浮力大小与排开液体所受重力的关系.html"
+ },
+ {
+  "zk_code": "PHY-ZK-09-03-K01",
+  "name": "物体的浮沉条件",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-09-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-物体的浮沉条件.html"
+ },
+ {
+  "zk_code": "PHY-ZK-09-03-K02",
+  "name": "浮力的应用",
+  "kind": "fluid-tank",
+  "job": "docs/jobs/physics/PHY-ZK-09-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-浮力的应用.html"
+ },
+ {
   "zk_code": "PHY-ZK-10-01-K01",
   "name": "功",
   "kind": "energy-transfer",
@@ -397,6 +460,55 @@
   "kind": "circuit",
   "job": "docs/jobs/physics/PHY-ZK-19-02-K01.json",
   "out": "labs/playground/public/animations/初中/物理-家庭电路的防护.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-01-K02",
+  "name": "磁场和磁感线",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-磁场和磁感线.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-02-K01",
+  "name": "电流的磁效应",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-电流的磁效应.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-02-K02",
+  "name": "探究通电螺线管外部磁场的方向",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究通电螺线管外部磁场的方向.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-03-K02",
+  "name": "探究影响电磁铁磁性强弱的因素",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究影响电磁铁磁性强弱的因素.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-04-K01",
+  "name": "探究磁场对通电导线的作用",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究磁场对通电导线的作用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-04-K02",
+  "name": "电动机",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-04-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-电动机.html"
+ },
+ {
+  "zk_code": "PHY-ZK-20-05-K01",
+  "name": "探究导体在磁场中运动时产生感应电流的条件",
+  "kind": "electromagnet",
+  "job": "docs/jobs/physics/PHY-ZK-20-05-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究导体在磁场中运动时产生感应电流的条件.html"
  },
  {
   "zk_code": "PHY-ZK-21-01-K03",

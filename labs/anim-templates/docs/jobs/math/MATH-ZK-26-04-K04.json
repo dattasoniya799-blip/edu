@@ -1,0 +1,46 @@
+{
+ "zk_code": "MATH-ZK-26-04-K04",
+ "kind": "coord-function",
+ "kind_name": "坐标系函数族",
+ "cognitive": "变换",
+ "notes": "动的是以原点为位似中心拖动相似比k,点(x,y)飞到(kx,ky)或(-kx,-ky),需要改k才看见坐标成比例缩放",
+ "template": "labs/anim-templates/dist/playground/coord-function.html",
+ "out": "labs/playground/public/animations/初中/数学-位似变换的坐标特征.html",
+ "kp": {
+  "name": "位似变换的坐标特征",
+  "zk_code": "MATH-ZK-26-04-K04",
+  "v2_codes": [
+   "MATH-9B-32-03-04"
+  ],
+  "stars": 0.7,
+  "chapter": "第26章 相似",
+  "section": "26.4",
+  "body": "一般地，在平面直角坐标系中，如果以原点为位似中心，画出一个与原图形相似的图形，使它与原图形的相似比为 \\(k\\)，那么与原图形上的点 \\((x,y)\\) 对应的位似图形上的点的坐标为 \\((kx,ky)\\) 或 \\((-kx,-ky)\\)。\n\n以原点为位似中心时：两图形在原点同侧，对应点的横、纵坐标符号分别相同；在原点异侧，对应点的横、纵坐标符号分别相反。",
+  "summary": "以原点为位似中心时，对应点坐标等于原坐标乘以位似比，横纵坐标都要乘。比为负时，点会出现在原点的另一侧。",
+  "typical_tasks": [
+   "能以原点为位似中心、相似比为 k，写出对应点的两种可能坐标",
+   "能根据题目指定的象限，从同侧、异侧两种坐标里选出一种"
+  ],
+  "common_mistakes": [
+   "题目未指明同侧还是异侧时，只写 (kx,ky) 一种，漏掉 (-kx,-ky)"
+  ]
+ },
+ "preset": {
+  "name": "一次函数变陡",
+  "values": {
+   "k": 2.5,
+   "b": 1,
+   "family": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:一次函数变陡,再切到二次函数改开口,最后平移并出解析式",
+  "switchFamily": "{type:'do',name:'switchFamily',params:{family}} 切换一次/二次(缺省切到二次)",
+  "showFormula": "揭示到阶段 3,出解析式与变换规律"
+ },
+ "handles": {
+  "k": "斜率或开口",
+  "b": "上下平移",
+  "family": "0=一次,1=二次"
+ }
+}

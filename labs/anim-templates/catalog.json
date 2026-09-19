@@ -832,7 +832,7 @@
         "MATH-ZK-25-04-K05",
         "MATH-ZK-26-04-K04"
       ],
-      "status": "planned"
+      "status": "built"
     },
     {
       "id": "fluid-tank",
@@ -875,7 +875,7 @@
         "PHY-ZK-09-03-K01",
         "PHY-ZK-09-03-K02"
       ],
-      "status": "planned"
+      "status": "built"
     },
     {
       "id": "angle-lines",
@@ -921,7 +921,7 @@
         "MATH-ZK-23-01-K04",
         "MATH-ZK-23-02-K03"
       ],
-      "status": "planned"
+      "status": "built"
     },
     {
       "id": "sound-wave",
@@ -992,7 +992,7 @@
         "PHY-ZK-20-04-K02",
         "PHY-ZK-20-05-K01"
       ],
-      "status": "planned"
+      "status": "built"
     },
     {
       "id": "stats-chart",

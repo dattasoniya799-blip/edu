@@ -1,5 +1,12 @@
 [
  {
+  "zk_code": "MATH-ZK-09-02-K03",
+  "name": "一元二次方程根的判别式",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-09-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-一元二次方程根的判别式.html"
+ },
+ {
   "zk_code": "MATH-ZK-12-02-K06",
   "name": "平面直角坐标系内的平移变换",
   "kind": "transform",
@@ -12,6 +19,76 @@
   "kind": "transform",
   "job": "docs/jobs/math/MATH-ZK-12-02-K07.json",
   "out": "labs/playground/public/animations/初中/数学-点的对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-13-02-K02",
+  "name": "一次函数",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-13-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-一次函数.html"
+ },
+ {
+  "zk_code": "MATH-ZK-13-03-K02",
+  "name": "一次函数与二元一次方程（组）",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-13-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-一次函数与二元一次方程（组）.html"
+ },
+ {
+  "zk_code": "MATH-ZK-14-02-K02",
+  "name": "二次函数的图象与性质",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-14-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-二次函数的图象与性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-15-02-K02",
+  "name": "反比例函数的图象与性质",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-15-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-反比例函数的图象与性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-15-02-K03",
+  "name": "反比例函数 \\(y=\\dfrac{k}{x}\\)（\\(k\\neq 0\\)）中 \\(k\\) 的几何意义",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-15-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-反比例函数(y=dfrac{k}{x})（(kneq0)）中(k)的几何意义.html"
+ },
+ {
+  "zk_code": "MATH-ZK-16-03-K01",
+  "name": "角的定义",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-16-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-角的定义.html"
+ },
+ {
+  "zk_code": "MATH-ZK-16-03-K05",
+  "name": "余角和补角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-16-03-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-余角和补角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-02-K01",
+  "name": "对顶角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-02-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-对顶角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-02-K03",
+  "name": "同位角、内错角、同旁内角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-同位角、内错角、同旁内角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-03-K02",
+  "name": "平行线的判定",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-平行线的判定.html"
  },
  {
   "zk_code": "MATH-ZK-19-01-K06",
@@ -54,6 +131,13 @@
   "kind": "triangle-congruent-similar",
   "job": "docs/jobs/math/MATH-ZK-20-02-K01.json",
   "out": "labs/playground/public/animations/初中/数学-“边边边”判定法.html"
+ },
+ {
+  "zk_code": "MATH-ZK-20-03-K01",
+  "name": "角的平分线的性质",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-20-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-角的平分线的性质.html"
  },
  {
   "zk_code": "MATH-ZK-21-01-K02",
@@ -105,11 +189,25 @@
   "out": "labs/playground/public/animations/初中/数学-多边形的内角和.html"
  },
  {
+  "zk_code": "MATH-ZK-23-01-K04",
+  "name": "多边形的外角和",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-23-01-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-多边形的外角和.html"
+ },
+ {
   "zk_code": "MATH-ZK-23-01-K05",
   "name": "平面图形的镶嵌",
   "kind": "transform",
   "job": "docs/jobs/math/MATH-ZK-23-01-K05.json",
   "out": "labs/playground/public/animations/初中/数学-平面图形的镶嵌.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-02-K03",
+  "name": "平行线间的距离",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-23-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-平行线间的距离.html"
  },
  {
   "zk_code": "MATH-ZK-23-03-K02",
@@ -210,6 +308,13 @@
   "out": "labs/playground/public/animations/初中/数学-轴对称的性质.html"
  },
  {
+  "zk_code": "MATH-ZK-25-01-K06",
+  "name": "平面直角坐标系中的轴对称",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-25-01-K06.json",
+  "out": "labs/playground/public/animations/初中/数学-平面直角坐标系中的轴对称.html"
+ },
+ {
   "zk_code": "MATH-ZK-25-02-K01",
   "name": "平移",
   "kind": "transform",
@@ -236,6 +341,13 @@
   "kind": "transform",
   "job": "docs/jobs/math/MATH-ZK-25-04-K01.json",
   "out": "labs/playground/public/animations/初中/数学-中心对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-04-K05",
+  "name": "关于原点对称的点的坐标",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-25-04-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-关于原点对称的点的坐标.html"
  },
  {
   "zk_code": "MATH-ZK-26-01-K05",
@@ -271,6 +383,13 @@
   "kind": "triangle-congruent-similar",
   "job": "docs/jobs/math/MATH-ZK-26-04-K01.json",
   "out": "labs/playground/public/animations/初中/数学-位似图形.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-04-K04",
+  "name": "位似变换的坐标特征",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-26-04-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-位似变换的坐标特征.html"
  },
  {
   "zk_code": "MATH-ZK-27-01-K01",
