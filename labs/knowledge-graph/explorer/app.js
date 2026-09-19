@@ -150,6 +150,7 @@ let P = new Float32Array(0);
 const order = [];
 const active = new Set(GROUPS.map((_, i) => i));
 let stage = 'junior';
+let track = 'textbook';
 let hover = -1, selected = -1, lineage = null;
 const hist = [];
 let rotY = 0.6, tilt = -0.32, zoom = 1, spin = reduce ? 0 : 0.00018;
@@ -317,6 +318,33 @@ function fillRows(container, idxs) {
   });
 }
 
+/** 跨轨对应(教材 ↔ 中考):点一条切到另一轨并选中它 */
+function fillCounterparts(items) {
+  const sec = card.querySelector('.sec-cp');
+  const rows = card.querySelector('.rows-cp');
+  rows.innerHTML = '';
+  if (!items.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  sec.querySelector('.k').textContent = items.length;
+  for (const c of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'row';
+    b.innerHTML = `<span class="rt">${esc(c.name)}</span><span class="ra">${esc(c.category || c.track === 'exam' ? '中考' : '教材')}${c.grade ? ' · ' + esc(c.grade) : ''}</span>`;
+    b.addEventListener('click', async () => {
+      const nextTrack = c.track || (track === 'exam' ? 'textbook' : 'exam');
+      if (nextTrack !== track) {
+        track = nextTrack;
+        document.querySelectorAll('#tracks .btn').forEach((x) => x.classList.toggle('is-on', x.dataset.track === track));
+        await loadStage(stage);
+      }
+      const idx = N.findIndex((n) => n.id === c.id);
+      if (idx >= 0) selectNode(idx, true);
+    });
+    rows.appendChild(b);
+  }
+}
+
 function fillEvidence(items) {
   const canBox = card.querySelector('.intro.can');
   const pitBox = card.querySelector('.intro.pit');
@@ -378,6 +406,7 @@ async function showCard(i) {
       card.querySelector('.cq').textContent = topic.description;
     }
     if (topic.evidence && topic.evidence.length) fillEvidence(topic.evidence);
+    fillCounterparts(topic.counterparts || []);
   } catch {
     /* keep the summary already on the card */
   }
@@ -579,7 +608,7 @@ async function loadStage(next) {
   stage = next;
   document.querySelectorAll('#ctas .btn').forEach((b) => b.classList.toggle('is-on', b.dataset.stage === stage));
   clearSel();
-  const data = await api('/api/graph?stage=' + encodeURIComponent(stage));
+  const data = await api('/api/graph?stage=' + encodeURIComponent(stage) + '&track=' + encodeURIComponent(track));
   document.getElementById('nCount').textContent = data.nodes.length;
   document.getElementById('eCount').textContent = data.links.length;
   renderChips(data.nodes);
@@ -616,6 +645,13 @@ async function loadStage(next) {
 
 document.querySelectorAll('#ctas .btn').forEach((b) => {
   b.addEventListener('click', () => loadStage(b.dataset.stage));
+});
+document.querySelectorAll('#tracks .btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    track = b.dataset.track;
+    document.querySelectorAll('#tracks .btn').forEach((x) => x.classList.toggle('is-on', x.dataset.track === track));
+    loadStage(stage);
+  });
 });
 
 bindInput();

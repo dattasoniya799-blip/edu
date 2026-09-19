@@ -228,3 +228,40 @@ test('buildTaxonomy: 缺失的学科文件被跳过,不报错', () => {
   assert.equal(built.dependencies.edgeCount, 0);
   assert.equal(built.clusters.clusterCount, 0);
 });
+
+test('zk53 中考轨(2026-09-19):topic 带 track=exam 与 category,type 由 category 决定;描述回退到 content 正文', () => {
+  const zk = {
+    metadata: { code: 'math_junior_zk53_v1' },
+    nodes: [
+      { code: 'MATH-ZK-01', name: '第1章 有理数', subject: '数学', level: 1, parent_code: '', grade: '初一', chapter: '第1章 有理数' },
+      { code: 'MATH-ZK-01-01', name: '1.1 有理数的有关概念', subject: '数学', level: 2, parent_code: 'MATH-ZK-01', grade: '初一', chapter: '第1章 有理数', section: '1.1' },
+      { code: 'MATH-ZK-01-01-K01', name: '正数、负数、0', subject: '数学', level: 3, parent_code: 'MATH-ZK-01-01', grade: '初一', chapter: '第1章 有理数', section: '1.1', category: '知识点', content: '正文' },
+      { code: 'MATH-ZK-01-01-F01', name: '数轴的几何意义', subject: '数学', level: 3, parent_code: 'MATH-ZK-01-01', grade: '初一', chapter: '第1章 有理数', section: '1.1', category: '方法', content: '正文' },
+    ],
+    edges: [],
+  };
+  const built = buildTaxonomy({ 'math_junior_zk53_v1.json': zk });
+  const t = built.topics.topics;
+  assert.equal(t.length, 2);
+  assert.equal(t[0].track, 'exam');
+  assert.equal(t[0].category, '知识点');
+  assert.equal(t[0].type, 'CONCEPTUAL');
+  assert.equal(t[1].category, '方法');
+  assert.equal(t[1].type, 'PROCEDURAL');
+  assert.equal(t[0].description, '正文');
+});
+
+test('教材轨 v2 topic 带 track=textbook,category 为 null', () => {
+  const v2 = {
+    metadata: { code: 'physics_junior_pep_v2' },
+    nodes: [
+      { code: 'PHY-8A-01', name: '第一章 机械运动', subject: '物理', level: 1, parent_code: '', grade: '初二', chapter: '第一章 机械运动' },
+      { code: 'PHY-8A-01-01', name: '1.1 长度和时间的测量', subject: '物理', level: 2, parent_code: 'PHY-8A-01', grade: '初二', chapter: '第一章 机械运动', section: '1.1' },
+      { code: 'PHY-8A-01-01-01', name: '长度的单位与换算', subject: '物理', level: 3, parent_code: 'PHY-8A-01-01', grade: '初二', chapter: '第一章 机械运动', section: '1.1', kp_type: '概念', summary: '米是国际单位。' },
+    ],
+    edges: [],
+  };
+  const t = buildTaxonomy({ 'physics_junior_pep_v2.json': v2 }).topics.topics;
+  assert.equal(t[0].track, 'textbook');
+  assert.equal(t[0].category, null);
+});
