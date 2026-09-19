@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-21-02-K05",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "守恒",
+ "notes": "动的是把等腰的底边拉到与腰相等,不变的是三个内角都变成60°,外心内心重心垂心重合为一点,三条对称轴同时出现",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-等边三角形及其性质.html",
+ "kp": {
+  "name": "等边三角形及其性质",
+  "zk_code": "MATH-ZK-21-02-K05",
+  "v2_codes": [
+   "MATH-8A-15-03-03"
+  ],
+  "stars": 1,
+  "chapter": "第21章 等腰三角形",
+  "section": "21.2",
+  "body": "三条边都相等的三角形叫作等边三角形，又称正三角形。等边三角形三边相等、三个内角都相等，并且每一个内角都等于 \\(60^\\circ\\)。\n\n等边三角形是特殊的等腰三角形，具有等腰三角形的一切性质；它是轴对称图形，有三条对称轴；三条中线、三条高、三条角平分线以及外心、内心、重心、垂心都重合。",
+  "summary": "等边三角形三条边都相等,三个内角也都相等,每个角都是 60 度。遇到等边三角形背景的题目,可以直接把这些特殊的边角关系拿来用。",
+  "typical_tasks": [
+   "能说出等边三角形每个内角都是 60 度,并在计算中直接使用这个结论",
+   "能在含有等边三角形的图形中,利用它的特殊边角关系推出其他角或线段的关系"
+  ],
+  "common_mistakes": [
+   "只看到三角形中有一个角是 60 度,就直接判断它是等边三角形,而没有检查其他边或角是否也满足条件"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

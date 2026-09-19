@@ -1,0 +1,47 @@
+{
+ "zk_code": "PHY-ZK-15-02-K04",
+ "kind": "circuit",
+ "kind_name": "电路",
+ "cognitive": "比较",
+ "notes": "切换导线接通、某处断开、电源两极直接用导线连通，观察灯亮灭与电流是否过大；不变的是持续电流必须有电源且闭合。",
+ "template": "labs/anim-templates/dist/playground/circuit.html",
+ "out": "labs/playground/public/animations/初中/物理-通路、断路、短路.html",
+ "kp": {
+  "name": "通路、断路、短路",
+  "zk_code": "PHY-ZK-15-02-K04",
+  "v2_codes": [
+   "PHY-9A-15-02-02"
+  ],
+  "stars": 0.7,
+  "chapter": "第15章 电流和电路",
+  "section": "15.2",
+  "body": "- **通路**：正常接通的电路，有电流通过，用电器能工作。\n- **断路**：某处断开的电路，无电流通过，用电器不能工作。\n- **电源被短路**：电源正、负极被导线直接连通，电流很大，可能烧坏电源。\n- **用电器被短路**：用电器两端被导线连通，被短路的用电器不工作。",
+  "summary": "电路通常由电源、用电器、开关、导线组成。有电源还要形成通路才有持续电流，开路断开，短路会损坏电源。",
+  "typical_tasks": [
+   "能说出电路四部分的作用，并指出持续电流必须同时有电源和闭合回路",
+   "能区分通路、断路、电源被短路和用电器被短路"
+  ],
+  "common_mistakes": [
+   "把用电器被短路当成会损坏该用电器，忽略它只是没有电流通过"
+  ]
+ },
+ "preset": {
+  "name": "串联等阻",
+  "values": {
+   "p": 0,
+   "R1": 10,
+   "R2": 10
+  }
+ },
+ "actions": {
+  "play": "自动演示:先串联再过渡到并联,对照电流",
+  "toSeries": "切到串联",
+  "toParallel": "切到并联",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "p": "并联程度",
+  "R1": "灯1电阻",
+  "R2": "灯2电阻"
+ }
+}

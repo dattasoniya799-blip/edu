@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-28-01-K03",
+ "kind": "transform",
+ "kind_name": "变换",
+ "cognitive": "变换",
+ "notes": "动的是太阳从东到西的方位,人影方向西→北→东、长度长→短→长,需要看一天中光线方向连续转过才理解这条规律",
+ "template": "labs/anim-templates/dist/playground/transform.html",
+ "out": "labs/playground/public/animations/初中/数学-平行投影的变化规律.html",
+ "kp": {
+  "name": "平行投影的变化规律",
+  "zk_code": "MATH-ZK-28-01-K03",
+  "v2_codes": [
+   "MATH-9B-34-01-03"
+  ],
+  "stars": 0.4,
+  "chapter": "第28章 投影与视图",
+  "section": "28.1",
+  "body": "太阳光线下物体影子的长短不仅与物体的高度有关，而且与时间有关。北半球一天之中，由于太阳东升西落，早晨人的影子正西，傍晚人的影子正东。一天之中影子的方向变化为正西→西北→正北→东北→正东；一天之中影子的长度变化为长→短→长。",
+  "summary": "平行光线形成的投影叫平行投影，太阳光下的影子通常按这个来处理。同一时刻光线方向近似平行，影子的方向也就一致。",
+  "typical_tasks": [
+   "能说明同一时刻同一地点，竖直等高物体的影长相等，物高与影长成比例",
+   "能过另一杆顶端作已知光线的平行线，与地面的交点就是影端"
+  ],
+  "common_mistakes": [
+   "把台灯、手电筒下的影子也按平行投影来处理"
+  ]
+ },
+ "preset": {
+  "name": "翻折完成",
+  "values": {
+   "u": 1,
+   "dx": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先翻折再平移,最后标对应点",
+  "flip": "翻折到对称位置",
+  "slide": "平移一段",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "u": "翻折进度",
+  "dx": "平移量"
+ }
+}

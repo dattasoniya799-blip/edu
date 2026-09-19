@@ -1,0 +1,43 @@
+{
+ "zk_code": "PHY-ZK-03-01-K02",
+ "kind": "light-ray",
+ "kind_name": "光路",
+ "cognitive": "比较",
+ "notes": "对比同一束光分别穿过凸透镜与凹透镜后折射光线靠近/远离主光轴的不同走向;不变的是入射光线本身。",
+ "template": "labs/anim-templates/dist/playground/light-ray.html",
+ "out": "labs/playground/public/animations/初中/物理-透镜对光的作用.html",
+ "kp": {
+  "name": "透镜对光的作用",
+  "zk_code": "PHY-ZK-03-01-K02",
+  "v2_codes": [
+   "PHY-8A-05-01-01"
+  ],
+  "stars": 1,
+  "chapter": "第3章 透镜及其应用",
+  "section": "3.1",
+  "body": "凸透镜对光有会聚作用：折射光线相比于入射光线更靠近主光轴。凹透镜对光有发散作用：折射光线相比于入射光线更远离主光轴。通过凸透镜的光线不一定会聚于一点；通过凹透镜的光线也可能会聚于一点。看光路时，以折射光线相对入射光线是靠近还是远离主光轴来判断会聚还是发散。",
+  "summary": "凸透镜中间厚、边缘薄，对光起会聚作用；凹透镜中间薄、边缘厚，对光起发散作用。分清厚薄而不是表面凹凸，才能判断透镜种类。",
+  "typical_tasks": [
+   "能根据中间和边缘的厚薄关系，判断一个透镜是凸透镜还是凹透镜",
+   "能根据折射光线相对入射光线是靠近还是远离主光轴，判断透镜对光是会聚还是发散作用"
+  ],
+  "common_mistakes": [
+   "只看透镜表面画成凸的还是凹的就下判断，而不是比较中间与边缘的厚薄关系；也容易把“会聚发散”和“光线最终是否交于一点”混为一谈"
+  ]
+ },
+ "preset": {
+  "name": "入射 35°",
+  "values": {
+   "i": 35
+  }
+ },
+ "actions": {
+  "play": "自动演示:入射角从 20° 扫到 60°,反射角同步",
+  "setAngle": "{type:'do',name:'setAngle',params:{deg}}",
+  "showAngles": "揭示角读数",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "i": "入射角 °"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-19-02-K04",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "比较",
+ "notes": "动的是拖动三角形和四边形木架的一个顶点,不变的是三边长度,三角形形状无法改变(刚性),而四边形即使四边长度不变也能被拉扭变形,对比才能发现三角形的稳定性",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-三角形的稳定性.html",
+ "kp": {
+  "name": "三角形的稳定性",
+  "zk_code": "MATH-ZK-19-02-K04",
+  "v2_codes": [
+   "MATH-8A-13-02-08"
+  ],
+  "stars": 0.4,
+  "chapter": "第19章 三角形",
+  "section": "19.2",
+  "body": "如果三角形的三条边固定，那么它的形状和大小就完全确定，这个特征叫作三角形的稳定性。四边形等图形不具备稳定性。生产建设中常把构件做成三角形结构。",
+  "summary": "三角形三条边的长度一旦固定,它的形状和大小就完全确定了,这个特征叫三角形的稳定性。生产生活中支架、车架常做成三角形结构,用的就是这条性质。",
+  "typical_tasks": [
+   "能说明为什么三条边长度固定后,三角形的形状就不能再改变",
+   "能举出生活中利用三角形稳定性的实际例子,并说明道理"
+  ],
+  "common_mistakes": [
+   "把『三边固定』和『三个角固定』混成一件事,以为四边形只要边长固定,形状也会跟着固定"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

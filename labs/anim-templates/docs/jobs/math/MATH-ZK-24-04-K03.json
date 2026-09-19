@@ -1,0 +1,43 @@
+{
+ "zk_code": "MATH-ZK-24-04-K03",
+ "kind": "circle",
+ "kind_name": "圆",
+ "cognitive": "守恒",
+ "notes": "动的是圆外一点P的位置,两条切线长跟着变,不变的是两条切线长始终相等,且OP始终平分夹角",
+ "template": "labs/anim-templates/dist/playground/circle.html",
+ "out": "labs/playground/public/animations/初中/数学-切线长定理.html",
+ "kp": {
+  "name": "切线长定理",
+  "zk_code": "MATH-ZK-24-04-K03",
+  "v2_codes": [
+   "MATH-9A-30-02-01"
+  ],
+  "stars": 0.7,
+  "chapter": "第24章 圆",
+  "section": "24.4",
+  "body": "经过圆外一点的圆的切线上，这点和切点之间的线段的长，叫作这点到圆的切线长。切线是图形，切线长是数量。\n\n**切线长定理**：从圆外一点可以引圆的两条切线，它们的切线长相等，这一点和圆心的连线平分这两条切线的夹角。\n\n由此常得：两条切线关于这点和圆心的连线对称；切点弦被这点与圆心的连线垂直平分；出现等弧、等角，以及切线垂直于过切点的半径。\n\n过圆内一点无法作圆的切线；过圆上一点作圆的切线，只能作一条。",
+  "summary": "从圆外一点引两条切线，切线长相等，这点与圆心的连线平分两条切线的夹角。必须是同一个圆外点引出的两条切线。",
+  "typical_tasks": [
+   "能利用从圆外一点所引两条切线长相等，证明两条线段相等",
+   "能说明过圆内一点、圆上一点、圆外一点分别能作几条切线"
+  ],
+  "common_mistakes": [
+   "过圆内一点仍去作切线，或过圆上一点作出两条切线"
+  ]
+ },
+ "preset": {
+  "name": "弦心距 0.4",
+  "values": {
+   "d": 0.4
+  }
+ },
+ "actions": {
+  "play": "自动演示:弦从靠近圆心滑到较远,垂径始终平分它",
+  "nearCenter": "弦靠近圆心",
+  "showSplit": "揭示平分读数",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "d": "弦心距"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "zk_code": "PHY-ZK-06-01-K04",
+ "kind": "force-diagram",
+ "kind_name": "受力分析",
+ "cognitive": "守恒",
+ "notes": "演示两物体相互施力,拖动改变一方力的大小,另一方作用力同步等大反向变化;不变的是二力大小相等、方向相反、同时产生消失。",
+ "template": "labs/anim-templates/dist/playground/force-diagram.html",
+ "out": "labs/playground/public/animations/初中/物理-力的作用是相互的.html",
+ "kp": {
+  "name": "力的作用是相互的",
+  "zk_code": "PHY-ZK-06-01-K04",
+  "v2_codes": [
+   "PHY-8B-07-01-04"
+  ],
+  "stars": 0.7,
+  "chapter": "第6章 力",
+  "section": "6.1",
+  "body": "一个物体对另一个物体施力的同时，也受到对方的力。施力物体同时是受力物体。手往后拨水，人才能向前。\n\n作用力与反作用力：大小相等、方向相反、在同一直线上，但分别作用在两个物体上；同时产生、同时消失、同时增大、同时减小，没有先后。鸡蛋碰石头碎了，说明力能改变形状；不是“石头不受力”或“鸡蛋对石头没有力”。",
+  "summary": "物体对另一个物体施力的同时，也会受到对方给它的力，这两个力大小相等、方向相反、分别作用在两个物体上。",
+  "typical_tasks": [
+   "能举例说明力的作用是相互的（比如手拨水才能使人前进、脚踢球时球也会给脚一个力）",
+   "能说出作用力与反作用力在大小、方向及作用对象上的关系"
+  ],
+  "common_mistakes": [
+   "以为踢球时先有脚对球的力，后才有球对脚的力，忽略两个力其实是同时产生、同时变化、同时消失的"
+  ]
+ },
+ "preset": {
+  "name": "平衡 4N",
+  "values": {
+   "FL": 4,
+   "FR": 4
+  }
+ },
+ "actions": {
+  "play": "自动演示:先不平衡再调到平衡",
+  "balance": "把两力调相等",
+  "unbalance": "加大右力",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "FL": "左力 N",
+  "FR": "右力 N"
+ }
+}

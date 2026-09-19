@@ -1,0 +1,46 @@
+{
+ "zk_code": "MATH-ZK-27-02-K05",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "模拟",
+ "notes": "动的是两个观测点的间距或仰角俯角,由tan建立的两段水平距离跟着变,不变的是它们与物高的正切关系能唯一确定高度",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-测量物体的高度的常见模型.html",
+ "kp": {
+  "name": "测量物体的高度的常见模型",
+  "zk_code": "MATH-ZK-27-02-K05",
+  "v2_codes": [
+   "MATH-9B-33-02-09",
+   "MATH-9B-33-02-11"
+  ],
+  "stars": 0.7,
+  "chapter": "第27章 锐角三角函数",
+  "section": "27.2",
+  "body": "**利用水平距离测量物体的高度**（两观测点的水平距离为 \\(a\\)，物体高为 \\(h\\)）：\n\n- 两侧观测，仰角（或俯角）为 \\(\\alpha,\\beta\\)：\\(\\tan\\alpha=\\dfrac{h}{x_1}\\)，\\(\\tan\\beta=\\dfrac{h}{x_2}\\)，且 \\(x_1+x_2=a\\)，故 \\(\\dfrac{h}{\\tan\\alpha}+\\dfrac{h}{\\tan\\beta}=a\\)。\n- 同侧观测：\\(\\tan\\alpha=\\dfrac{h}{a+x}\\)，\\(\\tan\\beta=\\dfrac{h}{x}\\)，故 \\(\\dfrac{h}{\\tan\\beta}-\\dfrac{h}{\\tan\\alpha}=a\\)。\n\n**测量底部不到达的物体的高度**：\n\n- 仰角 \\(\\alpha\\)、俯角 \\(\\beta\\)、观测点到地面（或到底部）的高度 \\(a\\)：\\(\\tan\\alpha=\\dfrac{h}{x}\\)，\\(\\tan\\beta=\\dfrac{a}{x}\\)，\\(h=a\\cdot\\dfrac{\\tan\\alpha}{\\tan\\beta}\\)。\n- 两处仰角 \\(\\alpha,\\beta\\)，测高仪高 \\(a_2\\)，两测点水平距离 \\(a_1\\)：先由两仰角求出仪器以上的高度 \\(h_1\\)，再加 \\(a_2\\) 得总高。\n- 同点（或同侧）看顶部与物体上某点：一组为仰角看顶，一组为仰角看高为 \\(a\\) 的位置，用 \\(\\tan\\alpha=\\dfrac{h}{x}\\)，\\(\\tan\\beta=\\dfrac{h-a}{x}\\) 消去 \\(x\\)。\n- 仰角看底部以上某段再看顶：\\(\\tan\\alpha=\\dfrac{h}{x}\\)，\\(\\tan\\beta=\\dfrac{a+h}{x}\\)。\n\n测量底部不到达的物体的高度，关键是要找到一个“中间量”，通过这个“中间量”可以把题目中所给数据的关系联系起来，并据此进行计算，得到所求的高度。“中间量”往往是观测点到物体底部的距离；在解某些题时，有时不必求出这个“中间量”，只需利用它列出关于所求高度的方程即可。以上测高模型也常见于方向角问题，要举一反三。",
+  "summary": "两个观测点测高、两个仰角测距离，会拆成共享一条边的两个直角三角形。公共边要用同一个字母表示，再列方程联立。",
+  "typical_tasks": [
+   "能把两侧或同侧两个观测点的测高问题拆成双直角三角形，并用公共边列方程",
+   "能在已知三角函数值的那个直角三角形中先求出公共边，再代入另一个"
+  ],
+  "common_mistakes": [
+   "两个直角三角形里的水平距离用了不同的字母，却当成同一段来加减"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

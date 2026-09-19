@@ -1,0 +1,422 @@
+[
+ {
+  "zk_code": "PHY-ZK-02-01-K02",
+  "name": "光的直线传播",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-光的直线传播.html"
+ },
+ {
+  "zk_code": "PHY-ZK-02-02-K02",
+  "name": "探究光的反射定律",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究光的反射定律.html"
+ },
+ {
+  "zk_code": "PHY-ZK-02-03-K01",
+  "name": "探究平面镜成像的特点",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究平面镜成像的特点.html"
+ },
+ {
+  "zk_code": "PHY-ZK-02-04-K01",
+  "name": "光的折射",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-光的折射.html"
+ },
+ {
+  "zk_code": "PHY-ZK-02-05-K01",
+  "name": "光的色散",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-05-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-光的色散.html"
+ },
+ {
+  "zk_code": "PHY-ZK-02-05-K02",
+  "name": "色光的三原色及色光的混合",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-02-05-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-色光的三原色及色光的混合.html"
+ },
+ {
+  "zk_code": "PHY-ZK-03-01-K02",
+  "name": "透镜对光的作用",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-03-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-透镜对光的作用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-03-03-K01",
+  "name": "探究凸透镜成像的规律",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-03-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究凸透镜成像的规律.html"
+ },
+ {
+  "zk_code": "PHY-ZK-03-04-K01",
+  "name": "眼睛",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-03-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-眼睛.html"
+ },
+ {
+  "zk_code": "PHY-ZK-03-04-K02",
+  "name": "近视眼和远视眼及其矫正",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-03-04-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-近视眼和远视眼及其矫正.html"
+ },
+ {
+  "zk_code": "PHY-ZK-03-05-K01",
+  "name": "显微镜和望远镜",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-03-05-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-显微镜和望远镜.html"
+ },
+ {
+  "zk_code": "PHY-ZK-04-03-K03",
+  "name": "匀速直线运动和变速直线运动",
+  "kind": "motion-graph",
+  "job": "docs/jobs/physics/PHY-ZK-04-03-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-匀速直线运动和变速直线运动.html"
+ },
+ {
+  "zk_code": "PHY-ZK-04-03-K04",
+  "name": "平均速度与瞬时速度",
+  "kind": "motion-graph",
+  "job": "docs/jobs/physics/PHY-ZK-04-03-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-平均速度与瞬时速度.html"
+ },
+ {
+  "zk_code": "PHY-ZK-04-04-K01",
+  "name": "测量小车运动的速度",
+  "kind": "motion-graph",
+  "job": "docs/jobs/physics/PHY-ZK-04-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-测量小车运动的速度.html"
+ },
+ {
+  "zk_code": "PHY-ZK-06-01-K02",
+  "name": "力的作用效果",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-06-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-力的作用效果.html"
+ },
+ {
+  "zk_code": "PHY-ZK-06-01-K04",
+  "name": "力的作用是相互的",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-06-01-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-力的作用是相互的.html"
+ },
+ {
+  "zk_code": "PHY-ZK-06-02-K02",
+  "name": "弹力",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-06-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-弹力.html"
+ },
+ {
+  "zk_code": "PHY-ZK-06-03-K04",
+  "name": "重心",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-06-03-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-重心.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-01-K01",
+  "name": "探究阻力对物体运动的影响",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究阻力对物体运动的影响.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-01-K03",
+  "name": "惯性",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-01-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-惯性.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-02-K02",
+  "name": "探究二力平衡的条件",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究二力平衡的条件.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-03-K01",
+  "name": "摩擦力",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-摩擦力.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-03-K02",
+  "name": "探究影响滑动摩擦力大小的因素",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究影响滑动摩擦力大小的因素.html"
+ },
+ {
+  "zk_code": "PHY-ZK-07-04-K02",
+  "name": "同一直线上二力的合成",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-07-04-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-同一直线上二力的合成.html"
+ },
+ {
+  "zk_code": "PHY-ZK-08-01-K01",
+  "name": "探究影响压力作用效果的因素",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-08-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究影响压力作用效果的因素.html"
+ },
+ {
+  "zk_code": "PHY-ZK-10-01-K01",
+  "name": "功",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-10-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-功.html"
+ },
+ {
+  "zk_code": "PHY-ZK-10-03-K03",
+  "name": "探究物体的动能跟哪些因素有关",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-10-03-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-探究物体的动能跟哪些因素有关.html"
+ },
+ {
+  "zk_code": "PHY-ZK-10-03-K04",
+  "name": "探究物体的重力势能跟哪些因素有关",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-10-03-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-探究物体的重力势能跟哪些因素有关.html"
+ },
+ {
+  "zk_code": "PHY-ZK-10-04-K01",
+  "name": "机械能及其转化",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-10-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-机械能及其转化.html"
+ },
+ {
+  "zk_code": "PHY-ZK-11-01-K02",
+  "name": "探究杠杆的平衡条件",
+  "kind": "lever-pulley",
+  "job": "docs/jobs/physics/PHY-ZK-11-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究杠杆的平衡条件.html"
+ },
+ {
+  "zk_code": "PHY-ZK-11-02-K01",
+  "name": "定滑轮、动滑轮和滑轮组",
+  "kind": "lever-pulley",
+  "job": "docs/jobs/physics/PHY-ZK-11-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-定滑轮、动滑轮和滑轮组.html"
+ },
+ {
+  "zk_code": "PHY-ZK-11-03-K03",
+  "name": "测量滑轮组的机械效率",
+  "kind": "lever-pulley",
+  "job": "docs/jobs/physics/PHY-ZK-11-03-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-测量滑轮组的机械效率.html"
+ },
+ {
+  "zk_code": "PHY-ZK-11-03-K04",
+  "name": "测量斜面的机械效率",
+  "kind": "lever-pulley",
+  "job": "docs/jobs/physics/PHY-ZK-11-03-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-测量斜面的机械效率.html"
+ },
+ {
+  "zk_code": "PHY-ZK-12-04-K02",
+  "name": "自然界的水循环",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-12-04-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-自然界的水循环.html"
+ },
+ {
+  "zk_code": "PHY-ZK-13-03-K02",
+  "name": "物体内能的改变",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-13-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-物体内能的改变.html"
+ },
+ {
+  "zk_code": "PHY-ZK-14-01-K01",
+  "name": "能量的转化和转移",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-14-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-能量的转化和转移.html"
+ },
+ {
+  "zk_code": "PHY-ZK-14-02-K02",
+  "name": "汽油机和柴油机",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-14-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-汽油机和柴油机.html"
+ },
+ {
+  "zk_code": "PHY-ZK-14-03-K02",
+  "name": "热机的效率",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-14-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-热机的效率.html"
+ },
+ {
+  "zk_code": "PHY-ZK-15-01-K01",
+  "name": "电荷间的相互作用",
+  "kind": "force-diagram",
+  "job": "docs/jobs/physics/PHY-ZK-15-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-电荷间的相互作用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-15-02-K01",
+  "name": "电流",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-15-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-电流.html"
+ },
+ {
+  "zk_code": "PHY-ZK-15-02-K04",
+  "name": "通路、断路、短路",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-15-02-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-通路、断路、短路.html"
+ },
+ {
+  "zk_code": "PHY-ZK-15-03-K01",
+  "name": "串联和并联",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-15-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-串联和并联.html"
+ },
+ {
+  "zk_code": "PHY-ZK-15-05-K01",
+  "name": "探究串、并联电路中电流的规律",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-15-05-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究串、并联电路中电流的规律.html"
+ },
+ {
+  "zk_code": "PHY-ZK-16-02-K01",
+  "name": "探究串联电路的电压规律",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-16-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究串联电路的电压规律.html"
+ },
+ {
+  "zk_code": "PHY-ZK-16-02-K02",
+  "name": "探究并联电路的电压规律",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-16-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究并联电路的电压规律.html"
+ },
+ {
+  "zk_code": "PHY-ZK-16-03-K02",
+  "name": "探究影响导体电阻大小的因素",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-16-03-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-探究影响导体电阻大小的因素.html"
+ },
+ {
+  "zk_code": "PHY-ZK-16-04-K01",
+  "name": "滑动变阻器",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-16-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-滑动变阻器.html"
+ },
+ {
+  "zk_code": "PHY-ZK-17-01-K01",
+  "name": "探究电流与电压、电阻的关系",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-17-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-探究电流与电压、电阻的关系.html"
+ },
+ {
+  "zk_code": "PHY-ZK-17-03-K01",
+  "name": "伏安法测电阻",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-17-03-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-伏安法测电阻.html"
+ },
+ {
+  "zk_code": "PHY-ZK-17-04-K01",
+  "name": "欧姆定律在串联电路中的应用",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-17-04-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-欧姆定律在串联电路中的应用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-17-04-K02",
+  "name": "欧姆定律在并联电路中的应用",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-17-04-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-欧姆定律在并联电路中的应用.html"
+ },
+ {
+  "zk_code": "PHY-ZK-18-02-K02",
+  "name": "额定电压 额定功率",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-18-02-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-额定电压额定功率.html"
+ },
+ {
+  "zk_code": "PHY-ZK-18-02-K03",
+  "name": "伏安法测小灯泡的电功率",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-18-02-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-伏安法测小灯泡的电功率.html"
+ },
+ {
+  "zk_code": "PHY-ZK-18-03-K03",
+  "name": "探究电流产生的热量与哪些因素有关",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-18-03-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-探究电流产生的热量与哪些因素有关.html"
+ },
+ {
+  "zk_code": "PHY-ZK-19-01-K01",
+  "name": "家庭电路中电流过大的原因",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-19-01-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-家庭电路中电流过大的原因.html"
+ },
+ {
+  "zk_code": "PHY-ZK-19-01-K02",
+  "name": "触电事故",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-19-01-K02.json",
+  "out": "labs/playground/public/animations/初中/物理-触电事故.html"
+ },
+ {
+  "zk_code": "PHY-ZK-19-02-K01",
+  "name": "家庭电路的防护",
+  "kind": "circuit",
+  "job": "docs/jobs/physics/PHY-ZK-19-02-K01.json",
+  "out": "labs/playground/public/animations/初中/物理-家庭电路的防护.html"
+ },
+ {
+  "zk_code": "PHY-ZK-21-01-K03",
+  "name": "卫星通信和光纤通信",
+  "kind": "light-ray",
+  "job": "docs/jobs/physics/PHY-ZK-21-01-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-卫星通信和光纤通信.html"
+ },
+ {
+  "zk_code": "PHY-ZK-22-01-K03",
+  "name": "核能",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-22-01-K03.json",
+  "out": "labs/playground/public/animations/初中/物理-核能.html"
+ },
+ {
+  "zk_code": "PHY-ZK-22-01-K04",
+  "name": "太阳能",
+  "kind": "energy-transfer",
+  "job": "docs/jobs/physics/PHY-ZK-22-01-K04.json",
+  "out": "labs/playground/public/animations/初中/物理-太阳能.html"
+ }
+]

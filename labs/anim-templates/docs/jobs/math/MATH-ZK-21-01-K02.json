@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-21-01-K02",
+ "kind": "transform",
+ "kind_name": "变换",
+ "cognitive": "守恒",
+ "notes": "动的是点P沿AB的垂直平分线滑动,不变的是PA始终等于PB,需要亲手拖动才能确信线上任意点到两端距离相等",
+ "template": "labs/anim-templates/dist/playground/transform.html",
+ "out": "labs/playground/public/animations/初中/数学-线段的垂直平分线的性质.html",
+ "kp": {
+  "name": "线段的垂直平分线的性质",
+  "zk_code": "MATH-ZK-21-01-K02",
+  "v2_codes": [
+   "MATH-8A-15-01-06"
+  ],
+  "stars": 1,
+  "chapter": "第21章 等腰三角形",
+  "section": "21.1",
+  "body": "线段垂直平分线上的点到这条线段两个端点的距离相等。直线 \\(l\\) 垂直平分 \\(AB\\)、点 \\(P\\) 在 \\(l\\) 上，则 \\(PA=PB\\)。",
+  "summary": "线段垂直平分线上的点,到这条线段两个端点的距离相等。求线段长度时,可以把这条性质当成桥梁,把未知的一段转化成已知的一段。",
+  "typical_tasks": [
+   "能利用垂直平分线上的点到两端点距离相等,求出图中某条未知线段的长度",
+   "能利用这条性质,把分散的线段之间的等量关系找出来,进而推出等腰三角形或者证明其他线段相等"
+  ],
+  "common_mistakes": [
+   "把『到线段两端点距离相等』误用到不在垂直平分线上的点身上,或者把经过线段中点、但不与线段垂直的直线也当成垂直平分线"
+  ]
+ },
+ "preset": {
+  "name": "翻折完成",
+  "values": {
+   "u": 1,
+   "dx": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先翻折再平移,最后标对应点",
+  "flip": "翻折到对称位置",
+  "slide": "平移一段",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "u": "翻折进度",
+  "dx": "平移量"
+ }
+}

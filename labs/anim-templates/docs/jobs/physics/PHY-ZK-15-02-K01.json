@@ -1,0 +1,47 @@
+{
+ "zk_code": "PHY-ZK-15-02-K01",
+ "kind": "circuit",
+ "kind_name": "电路",
+ "cognitive": "比较",
+ "notes": "同时显示正电荷定向移动与自由电子反向移动，对比规定电流方向与电子流向相反；不变的是电源外部电流由正极经用电器回负极。",
+ "template": "labs/anim-templates/dist/playground/circuit.html",
+ "out": "labs/playground/public/animations/初中/物理-电流.html",
+ "kp": {
+  "name": "电流",
+  "zk_code": "PHY-ZK-15-02-K01",
+  "v2_codes": [
+   "PHY-9A-15-02-01"
+  ],
+  "stars": 0.4,
+  "chapter": "第15章 电流和电路",
+  "section": "15.2",
+  "body": "电荷的定向移动形成电流。物理学规定：正电荷定向移动的方向为电流方向，与负电荷定向移动的方向相反。金属中电流方向与自由电子定向移动方向相反。电源外部，电流从电源正极出发，经过用电器流回电源负极。",
+  "summary": "电荷定向移动形成电流。规定正电荷定向移动的方向为电流方向，金属里实际移动的是电子，方向与电流相反。",
+  "typical_tasks": [
+   "能说出电流方向的规定，并指出金属中电流方向与自由电子定向移动方向相反",
+   "能说明电源外部电流从正极出发，经过用电器流回负极"
+  ],
+  "common_mistakes": [
+   "以为只有正电荷移动才能形成电流"
+  ]
+ },
+ "preset": {
+  "name": "串联等阻",
+  "values": {
+   "p": 0,
+   "R1": 10,
+   "R2": 10
+  }
+ },
+ "actions": {
+  "play": "自动演示:先串联再过渡到并联,对照电流",
+  "toSeries": "切到串联",
+  "toParallel": "切到并联",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "p": "并联程度",
+  "R1": "灯1电阻",
+  "R2": "灯2电阻"
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "zk_code": "MATH-ZK-23-01-K05",
+ "kind": "transform",
+ "kind_name": "变换",
+ "cognitive": "累积",
+ "notes": "动的是把若干正多边形绕一点拼接,角一块块累加,不变的是只有和恰好360°时才能无缝密铺,需要亲手试才知道正三、正四、正六能铺",
+ "template": "labs/anim-templates/dist/playground/transform.html",
+ "out": "labs/playground/public/animations/初中/数学-平面图形的镶嵌.html",
+ "kp": {
+  "name": "平面图形的镶嵌",
+  "zk_code": "MATH-ZK-23-01-K05",
+  "v2_codes": [],
+  "stars": 0.4,
+  "chapter": "第23章 平行四边形",
+  "section": "23.1",
+  "body": "用形状、大小完全相同的一种或几种平面图形进行拼接，使彼此之间不留空隙、不重叠地铺成一片，叫作平面图形的镶嵌，又称平面图形的密铺。\n\n镶嵌成立的首要条件：围绕一点拼在一起的几个多边形的内角的和等于 \\(360^\\circ\\)。\n\n能用来镶嵌的正多边形有正三角形、正方形和正六边形。一般凸多边形：同一顶点处不重叠、无缝隙地镶嵌，一般用 6 个同一种三角形，或 4 个同一种四边形。",
+  "summary": null,
+  "typical_tasks": [],
+  "common_mistakes": []
+ },
+ "preset": {
+  "name": "翻折完成",
+  "values": {
+   "u": 1,
+   "dx": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先翻折再平移,最后标对应点",
+  "flip": "翻折到对称位置",
+  "slide": "平移一段",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "u": "翻折进度",
+  "dx": "平移量"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-12-02-K07",
+ "kind": "transform",
+ "kind_name": "变换",
+ "cognitive": "变换",
+ "notes": "动的是拖动点P时其关于x轴、y轴、原点的对称点同步翻转,不变的是三种对称分别只变符号的规律((x,-y)/(−x,y)/(−x,−y)),需要交互观察才能发现",
+ "template": "labs/anim-templates/dist/playground/transform.html",
+ "out": "labs/playground/public/animations/初中/数学-点的对称.html",
+ "kp": {
+  "name": "点的对称",
+  "zk_code": "MATH-ZK-12-02-K07",
+  "v2_codes": [
+   "MATH-7B-09-01-08"
+  ],
+  "stars": 0.7,
+  "chapter": "第12章 平面直角坐标系",
+  "section": "12.2",
+  "body": "| 原坐标 | 关于 \\(x\\) 轴对称 | 关于 \\(y\\) 轴对称 | 关于原点对称 |\n| --- | --- | --- | --- |\n| \\(P(x,y)\\) | \\(P_1(x,-y)\\) | \\(P_2(-x,y)\\) | \\(P_3(-x,-y)\\) |",
+  "summary": "关于横轴、纵轴或原点对称的点,坐标会按固定规则改变正负。特征记清,做平移才不会和对称搅在一起。",
+  "typical_tasks": [
+   "能写出一个点关于x轴、y轴和原点的对称点坐标",
+   "能根据象限角平分线或平行于坐标轴的直线说出点的坐标特征"
+  ],
+  "common_mistakes": [
+   "关于谁对称就把谁的坐标变号,把横轴对称和纵轴对称的变号对象搞反"
+  ]
+ },
+ "preset": {
+  "name": "翻折完成",
+  "values": {
+   "u": 1,
+   "dx": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先翻折再平移,最后标对应点",
+  "flip": "翻折到对称位置",
+  "slide": "平移一段",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "u": "翻折进度",
+  "dx": "平移量"
+ }
+}
