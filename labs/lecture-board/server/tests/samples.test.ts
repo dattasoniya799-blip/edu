@@ -69,9 +69,9 @@ describe('listSamples(真实 题目/ 目录)', () => {
     expect(existsSync(SAMPLES_ROOT)).toBe(true)
   })
 
-  it('扫出 7 道题,每道都有 dir/title/subject/imageUrl/answerPreview', async () => {
+  it('扫出 8 道题,每道都有 dir/title/subject/imageUrl/answerPreview', async () => {
     const samples = await listSamples()
-    expect(samples.length).toBe(7)
+    expect(samples.length).toBe(8)
     for (const s of samples) {
       expect(s.dir).toMatch(/^\d+-/)
       expect(s.title.length).toBeGreaterThan(0)

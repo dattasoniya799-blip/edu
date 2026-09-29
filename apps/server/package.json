@@ -15,7 +15,8 @@
     "loadtest": "tsx tools/loadtest/run-loadtest.ts",
     "init:prod": "tsx tools/init-prod.ts",
     "import:exams": "tsx tools/import-exams.ts",
-    "smoke:bailian": "tsx tools/smoke-bailian.ts"
+    "smoke:bailian": "tsx tools/smoke-bailian.ts",
+    "coverage:pilot": "tsx tools/pilot-coverage.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

@@ -38,7 +38,30 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
-## 2026-09-29 · 文档清理与闭环总计划(`task/docs-cleanup`)
+## 2026-09-29 · M0 收口与地基(`task/m0-foundation`,未合并)
+
+- **M0-1 合并**:`task/kg-dual-track`、`task/anim-templates`、`task/docs-cleanup` 经批准进 `main`(`7d9e063` / `df49c83` / `593d53b`),每次合并后门禁全绿。
+- **M0-2 v2 标签**(`06a9591`):`tools/import-exams.ts` 支持 `kpCodes`,在该学科全部教材类图谱(v1 / v2 / zk53)里按 code 精确挂,查不到即失败。
+  - `kpKeywords` 改为只匹配 v1 教材图谱。
+  - 已入库的题只增不减地补标签。
+  - 试点相关 6 道题补 v2 标签。
+  - `data/knowledge-graphs/v2/mapping/pilot_v1_v2.json` 核对 39 个试点 KP。
+- **M0-3 网关**(`d9d61bd`):
+  - 服务端内部类型 `Msg.content` 支持 `string | ContentPart[]`。
+  - 新 provider:`qwen`(百炼 OpenAI 兼容 SSE)、`bailian_cosyvoice`(语音合成,WebSocket)、`mock_speech`。
+  - `LlmGatewayService.speech()`;`npm run smoke:bailian` 真 key 冒烟(识图 2.5 s、合成 0.7 s);e2e `ai-multimodal` 9 测。
+- **M0-4 课堂分环节课件**:不改契约修不了,并入第一批契约申请第 7 项。
+- **M0-6 讲题白板验收样例**:新增 `labs/lecture-board/题目/08-二次函数综合-包头2023-21`,题图按方程重绘,答案逐步核算。连同 `03-浮力潜艇`、`01-圆与圆周角` 三道生成完毕,均 ready(无错误;警告 1 / 1 / 5 条,见总计划 M0 执行情况),待用户看。
+  - 样例数 7 → 8,`server/tests/samples.test.ts` 同步(讲题白板 server 226 测 / web 124 测绿)。
+  - 顺带修 `labs/lecture-board/server/.gitignore`:`data/` 误伤 `src/data/`,`templates-manifest.json` 从没入库,鲜克隆的讲题白板服务端起不来;改为 `/data/`,并补入该文件。
+- **M0-7**:`docs/需求文档/2026-09-29-契约变更申请-第一批.md`(7 项 + 3 处二选一),**待批**,批准前不动契约与 schema。
+- **M0-8**:`docs/需求文档/2026-09-29-试点内容生产-开工单.md`(第一批 7 个 KP 约 41 题次、收题口径、课剧本模板 + 阿基米德原理金标样例、动画缺口、题图导入缺口)。
+  - 新工具 `npm run coverage:pilot`(只读 JSON):39 KP 里 28 个零题,补到每 KP 5 道还差 183 题次。
+- 总计划补「M0 执行情况」、§七 第一批差异、§十 第 9 项;`docs/01`、`docs/README.md` 同步。
+- M0-5 学习时段口径待用户拍板,代码未动。不改契约、不改 schema。
+- 门禁:`check:all`(契约 85 paths / ui 84 / admin 76 / teacher 336 / student 146 / server build)+ `test:mock` + 鲜库全量 e2e 34 套件 363 测 + `check:labs`(`validate:anim` 179/179)全绿。
+
+## 2026-09-29 · 文档清理与闭环总计划(`task/docs-cleanup`,09-29 合并 `593d53b`)
 
 - **新增** `docs/需求文档/2026-09-29-讲课讲题回顾闭环-总计划.md`:"完全版"= 讲课 → 讲题 → 回顾闭环;范围为现有知识点,试点二次函数(`MATH-9A-26`,27 KP)+ 浮力(`PHY-8B-10`,12 KP);M0–M4 任务与验收、内容生产、契约变更清单、待拍板。
 - **迁入** `docs/需求文档/2026-09-17-讲题白板-整体方案.md`(原在工作区 `_lab/讲题PPT/`,文首加 09-29 状态更新),作为 M1 技术底稿。
@@ -257,12 +280,14 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 | 09-17 | `task/lecture-polish` | **讲题白板三轮打磨**:① 审题改为老师式分析(读懂题 → 考点定位 → 抓 2–3 处关键条件 → 求什么/怎么串,数据不逐条念;识题 ideas[0] 固定考点;校验器识别「逐条念条件」反模式);② 首页改鲸云AI品牌(Hero / 上传区 / 7 道示例题一键试讲 `GET /api/samples`+`POST /api/lessons/from-sample/:dir` / 已生成课程库);③ 运行问题复查:HTML 动画按容器自适应、动画卡去动作名、朗读成语白名单,修 4 个真 bug(重启半成品课清理、from-sample 路径穿越、上传魔数校验、SSE 终态关闭)。server 219 测 / web 124 测 |
 | 09-17 | `task/walk-4` | **教师端走查修复**:试卷库点开崩溃(`PaperDto.questions/kpNodes` 直读 `.length` 零防守 → `paperQuestions()/paperKpNodes()` 统一兜底,四处替换 + `QuestionDto.*` 同类清扫,msw 坏记录回归 + e2e 数组不变式断言);挂载课件弹窗按「学科›年级›章节」+ 类型筛选、选随堂练/课后作业弹窗按「学科›类型」+ 年级推断分组(共用 `GroupedPicker`,全部用现有 `/kp/*` 字段拼目录,不改契约;+41 测)。课程「年级」字段的契约变更申请已写好待批 |
 | 09-17 | `task/lab-kg-lecture` | **实验区两项进仓**:`labs/knowledge-graph`(初中数理化知识图谱动态服务 + 浏览器,读 `data/knowledge-graphs/v2` 实时构图、热重建,与 Python 导出对拍一致,18 测)+ `data/knowledge-graphs/v2` 三张图谱数据入库;`labs/lecture-board`(讲题白板原型:Qwen 识题/规划/剧本 → Excalidraw 白板讲题,server 149 测 / web 86 测,七道题零干预跑通);管理员实验室新增「实验服务」卡片(地址 `VITE_LAB_*` 可覆盖);`labs/*` 两个新 workspace 进根 lockfile。不改契约、不改 schema |
-| 09-19 | `task/kg-dual-track`(未合并) | **初中数理化双轨知识图谱**:53 清单 → 中考轨 `data/knowledge-graphs/zk53` 三张图;用 53 文案改造教材轨 v2(`body/methods/exam_points/zk_refs`);跨轨映射 `v2/mapping/zk53_to_v2.json`;`import-kp` 多目录 upsert + `db:import-kp:v2` + kp-v2 e2e;教师端「教材同步 / 中考冲刺」按 code 后缀选图(不动契约);图谱浏览器双轨过滤与 counterparts。`check:all` + `test:mock` 本机绿。待用户批准合并 |
-| 09-19 | `task/anim-templates` | **初中动画模板体系**:锁壳改场景区——`labs/anim-templates` 的 `shell` + 两种桥(讲题白板 / playground),`build` 一份源出两壳 + `catalog.json`,`check` 做壳 diff / 静态红线 / playground 机械规则 / Playwright 双壳;23 种模板;三科知识点「要不要动画」分类(要 230 / 不要 466);按模板批量生成 174 个知识点动画实例(数学 65 + 物理 76 + 化学 33,`meta.kpNodeId` 挂教材轨 v2),连同旧文件 5 个 `validate:anim` 179/179;讲题白板动画改为从模板起点生成、壳 diff 只许改四区。不改契约、不改 schema |
+| 09-19 | `task/kg-dual-track` → `7d9e063` | **初中数理化双轨知识图谱**:53 清单 → 中考轨 `data/knowledge-graphs/zk53` 三张图;用 53 文案改造教材轨 v2(`body/methods/exam_points/zk_refs`);跨轨映射 `v2/mapping/zk53_to_v2.json`;`import-kp` 多目录 upsert + `db:import-kp:v2` + kp-v2 e2e;教师端「教材同步 / 中考冲刺」按 code 后缀选图(不动契约);图谱浏览器双轨过滤与 counterparts。`check:all` + `test:mock` 本机绿;09-29 经批准合并 |
+| 09-19 | `task/anim-templates` → `df49c83` | **初中动画模板体系**:锁壳改场景区——`labs/anim-templates` 的 `shell` + 两种桥(讲题白板 / playground),`build` 一份源出两壳 + `catalog.json`,`check` 做壳 diff / 静态红线 / playground 机械规则 / Playwright 双壳;23 种模板;三科知识点「要不要动画」分类(要 230 / 不要 466);按模板批量生成 174 个知识点动画实例(数学 65 + 物理 76 + 化学 33,`meta.kpNodeId` 挂教材轨 v2),连同旧文件 5 个 `validate:anim` 179/179;讲题白板动画改为从模板起点生成、壳 diff 只许改四区。不改契约、不改 schema;09-29 经批准合并 |
+| 09-29 | `task/docs-cleanup` → `593d53b` | **闭环总计划 + 文档清理**:讲课 → 讲题 → 回顾「完全版」总计划(试点二次函数 + 浮力,M0–M4);删 6 份已执行完的需求文档 |
+| 09-29 | `task/m0-foundation`(未合并) | **M0 收口与地基**:import-exams `kpCodes` + 试点题 v2 标签;网关多模态 + `qwen` + `bailian_cosyvoice`;讲题白板验收样例 3 道;第一批契约申请;内容开工单 + `coverage:pilot`。不改契约、不改 schema |
 
 ---
 
-# 2026-09-19 · 双轨知识图谱(`task/kg-dual-track`,未合并)
+# 2026-09-19 · 双轨知识图谱(`task/kg-dual-track`,09-29 合并 `7d9e063`)
 
 方案 / 计划:`docs/需求文档/2026-09-19-双轨知识图谱与动画模板-方案.md`、`-计划A-双轨图谱.md`。
 
