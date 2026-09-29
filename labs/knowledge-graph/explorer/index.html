@@ -26,6 +26,10 @@
           <button class="btn is-on" type="button" data-stage="junior">初中</button>
           <button class="btn" type="button" data-stage="senior">高中</button>
         </div>
+        <div id="tracks" aria-label="知识点轨道，点击切换">
+          <button class="btn is-on" type="button" data-track="textbook">教材同步</button>
+          <button class="btn" type="button" data-track="exam">中考冲刺</button>
+        </div>
       </div>
 
       <div id="legend" aria-label="学科，点击切换">
@@ -65,6 +69,10 @@
         <div class="sec sec-next">
           <div class="seclabel">过了这一步，后面 <span class="k mono"></span> 步才通</div>
           <div class="rows rows-next"></div>
+        </div>
+        <div class="sec sec-cp" hidden>
+          <div class="seclabel">另一轨里对应的 <span class="k mono"></span> 条</div>
+          <div class="rows rows-cp"></div>
         </div>
       </div>
 

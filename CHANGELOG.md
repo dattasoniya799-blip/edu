@@ -249,3 +249,18 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 | 09-17 | `task/lecture-polish` | **讲题白板三轮打磨**:① 审题改为老师式分析(读懂题 → 考点定位 → 抓 2–3 处关键条件 → 求什么/怎么串,数据不逐条念;识题 ideas[0] 固定考点;校验器识别「逐条念条件」反模式);② 首页改鲸云AI品牌(Hero / 上传区 / 7 道示例题一键试讲 `GET /api/samples`+`POST /api/lessons/from-sample/:dir` / 已生成课程库);③ 运行问题复查:HTML 动画按容器自适应、动画卡去动作名、朗读成语白名单,修 4 个真 bug(重启半成品课清理、from-sample 路径穿越、上传魔数校验、SSE 终态关闭)。server 219 测 / web 124 测 |
 | 09-17 | `task/walk-4` | **教师端走查修复**:试卷库点开崩溃(`PaperDto.questions/kpNodes` 直读 `.length` 零防守 → `paperQuestions()/paperKpNodes()` 统一兜底,四处替换 + `QuestionDto.*` 同类清扫,msw 坏记录回归 + e2e 数组不变式断言);挂载课件弹窗按「学科›年级›章节」+ 类型筛选、选随堂练/课后作业弹窗按「学科›类型」+ 年级推断分组(共用 `GroupedPicker`,全部用现有 `/kp/*` 字段拼目录,不改契约;+41 测)。课程「年级」字段的契约变更申请已写好待批 |
 | 09-17 | `task/lab-kg-lecture` | **实验区两项进仓**:`labs/knowledge-graph`(初中数理化知识图谱动态服务 + 浏览器,读 `data/knowledge-graphs/v2` 实时构图、热重建,与 Python 导出对拍一致,18 测)+ `data/knowledge-graphs/v2` 三张图谱数据入库;`labs/lecture-board`(讲题白板原型:Qwen 识题/规划/剧本 → Excalidraw 白板讲题,server 149 测 / web 86 测,七道题零干预跑通);管理员实验室新增「实验服务」卡片(地址 `VITE_LAB_*` 可覆盖);`labs/*` 两个新 workspace 进根 lockfile。不改契约、不改 schema |
+| 09-19 | `task/kg-dual-track`(未合并) | **初中数理化双轨知识图谱**:53 清单 → 中考轨 `data/knowledge-graphs/zk53` 三张图;用 53 文案改造教材轨 v2(`body/methods/exam_points/zk_refs`);跨轨映射 `v2/mapping/zk53_to_v2.json`;`import-kp` 多目录 upsert + `db:import-kp:v2` + kp-v2 e2e;教师端「教材同步 / 中考冲刺」按 code 后缀选图(不动契约);图谱浏览器双轨过滤与 counterparts。`check:all` + `test:mock` 本机绿。待用户批准合并 |
+
+---
+
+# 2026-09-19 · 双轨知识图谱(`task/kg-dual-track`,未合并)
+
+方案 / 计划:`docs/需求文档/2026-09-19-双轨知识图谱与动画模板-方案.md`、`-计划A-双轨图谱.md`。
+
+- **中考轨**:`data/knowledge-graphs/zk53/{math,physics,chemistry}_junior_zk53_v1.json`(53 章/节/条目结构,数学年级已回填)。
+- **教材轨改造**:v2 三级节点写入 `content.body / methods / exam_points` 与 `zk_refs`;`metadata.status=reviewed`。映射复核清零;按设计不映射的 v2 节点(如家庭用电调查、部分化学工艺/推断)保持空映射。
+- **导入**:`tools/import-kp.ts` 支持多 `--dir`、`--mode upsert`、对象 content → markdown;`npm run db:import-kp:v2`;CI e2e seed 步已加该命令;`kp-v2.e2e-spec.ts` 六张图谱对账。
+- **教师端**:`graphTrack` / `pickKnowledgeGraph(track)` 按 `_zk53_vN` / `_v2` / 其余 识别中考 / 教材 / 旧图;知识点库与打标签页签带轨道。不改 OpenAPI / prisma。
+- **图谱浏览器**:`labs/knowledge-graph` 同时读 v2+zk53,`track` 过滤,详情 `counterparts`。
+- **门禁**(2026-09-19 本机):`check:all` 绿(contracts paths=85 / ui 84 / admin 76 / teacher 336 / student 146 / server build);三端 `test:mock` 绿。全量鲜库 e2e 未重跑。
+- **待用户拍板**:合并 `task/kg-dual-track` → `main`(merge commit);push。不改契约、不改 schema。

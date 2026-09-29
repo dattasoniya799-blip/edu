@@ -69,13 +69,15 @@ h1 .rp { color: var(--red); }
 }
 #head p b { color: var(--ink); font-weight: 700; }
 #head .ctx { margin-top: 10px; font-size: 13px; color: var(--faint); max-width: 40ch; }
-#ctas {
+#ctas,
+#tracks {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: 18px;
   pointer-events: auto;
 }
+#tracks { margin-top: 10px; }
 .btn {
   display: inline-flex;
   align-items: center;

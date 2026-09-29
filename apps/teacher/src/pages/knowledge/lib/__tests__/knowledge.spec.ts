@@ -11,7 +11,25 @@ import { setupServer } from 'msw/node';
 import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
 import { createClient } from '@qiming/contracts';
 import { handlers } from '../../../../mocks/handlers';
-import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, pickKnowledgeGraph } from '../knowledge';
+import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, graphTrack, graphTrackLabel, pickKnowledgeGraph } from '../knowledge';
+
+describe('双轨(2026-09-19):graphTrack / pickKnowledgeGraph(track)', () => {
+  const g = (id: number, code: string, subject = '数学'): KpGraphDto => ({ id, code, graphType: 'curriculum_knowledge', subject, nodeCount: 0 });
+  const graphs = [g(1, 'math_junior_pep_v1'), g(2, 'math_junior_pep_v2'), g(3, 'math_junior_zk53_v1'), g(4, 'chemistry_junior_kyb_v2', '化学')];
+  it('按 code 后缀识别轨道', () => {
+    expect(graphTrack('math_junior_zk53_v1')).toBe('exam');
+    expect(graphTrack('chemistry_junior_kyb_v2')).toBe('textbook');
+    expect(graphTrack('math_junior_pep_v1')).toBe('legacy');
+    expect(graphTrackLabel({ code: 'math_junior_zk53_v1' })).toBe('中考');
+    expect(graphTrackLabel({ code: 'math_junior_pep_v1' })).toBe('教材(旧)');
+  });
+  it('教材轨优先 v2,其次 v1;中考轨选 zk53;该学科无中考轨 → 退回教材轨', () => {
+    expect(pickKnowledgeGraph(graphs, '数学', 'textbook')?.id).toBe(2);
+    expect(pickKnowledgeGraph(graphs, '数学', 'exam')?.id).toBe(3);
+    expect(pickKnowledgeGraph(graphs, '化学', 'exam')?.id).toBe(4);
+    expect(pickKnowledgeGraph([g(1, 'math_junior_pep_v1')], '数学', 'textbook')?.id).toBe(1);
+  });
+});
 
 describe('pickKnowledgeGraph', () => {
   const g = (id: number, graphType: KpGraphDto['graphType'], subject = '数学'): KpGraphDto =>

@@ -7,9 +7,10 @@
  *   node server.mjs
  *   open http://127.0.0.1:8787
  *
- * 数据源:../../data/knowledge-graphs/v2/*.json（env KG_V2_DIR 可覆盖）。
- * fs.watch 监听该目录,文件变化 debounce 500ms 后重建;重建失败保留旧数据,
- * 并在 /api/stats 里报 lastError。
+ * 数据源(2026-09-19 双轨):../../data/knowledge-graphs/{v2,zk53}/*.json,env KG_DIRS 可覆盖
+ * (逗号分隔;不含 / 的项视为 data/knowledge-graphs 下的子目录名;兼容旧 KG_V2_DIR)。
+ * 每个目录都 fs.watch,文件变化 debounce 500ms 后重建;重建失败保留旧数据,并在 /api/stats 里报 lastError。
+ * 跨轨映射:第一个目录下 mapping/zk53_to_v2.json(存在则加载),/api/topics/:id 返回 counterparts。
  *
  * Endpoints:
  *   GET /api/stats
@@ -29,7 +30,14 @@ import { fileURLToPath } from 'node:url';
 import { SOURCES, buildTaxonomy } from './lib/taxonomy.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const V2_DIR = resolve(process.env.KG_V2_DIR || join(HERE, '..', '..', 'data', 'knowledge-graphs', 'v2'));
+const KG_ROOT = join(HERE, '..', '..', 'data', 'knowledge-graphs');
+const KG_DIRS = (process.env.KG_DIRS || (process.env.KG_V2_DIR ? process.env.KG_V2_DIR : 'v2,zk53'))
+  .split(',')
+  .map((d) => d.trim())
+  .filter(Boolean)
+  .map((d) => resolve(d.includes('/') ? d : join(KG_ROOT, d)));
+const V2_DIR = KG_DIRS[0];
+const MAPPING_FILE = join(V2_DIR, 'mapping', 'zk53_to_v2.json');
 const EXPLORER = join(HERE, 'explorer');
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -39,21 +47,36 @@ let state = null; // { topics, byId, prereqsOf, unlocksOf, depsFile, manifest, s
 let lastError = null;
 let lastBuiltAt = null;
 
-function loadV2Graphs() {
+function loadGraphs() {
   const wanted = new Set(SOURCES.map((s) => s.file));
   const graphs = {};
   if (!existsSync(V2_DIR)) {
-    throw new Error(`v2 目录不存在: ${V2_DIR}`);
+    throw new Error(`数据目录不存在: ${V2_DIR}`);
   }
-  const entries = readdirSync(V2_DIR, { withFileTypes: true });
-  for (const ent of entries) {
-    if (!ent.isFile()) continue; // 跳过 mapping/ 等子目录
-    if (!ent.name.endsWith('.json')) continue;
-    if (!wanted.has(ent.name)) continue; // 只读 SOURCES 里登记的三份学科图
-    graphs[ent.name] = JSON.parse(readFileSync(join(V2_DIR, ent.name), 'utf8'));
+  for (const dir of KG_DIRS) {
+    if (!existsSync(dir)) continue; // zk53 尚未生成时只跑教材轨
+    const entries = readdirSync(dir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isFile()) continue; // 跳过 mapping/ 等子目录
+      if (!ent.name.endsWith('.json')) continue;
+      if (!wanted.has(ent.name)) continue; // 只读 SOURCES 里登记的六份学科图
+      graphs[ent.name] = JSON.parse(readFileSync(join(dir, ent.name), 'utf8'));
+    }
   }
   return graphs;
 }
+
+/** 跨轨映射 {map: {zk_code: {v2_codes}}, reverse: {v2_code: [zk_code]}};缺文件 → null */
+function loadMapping() {
+  if (!existsSync(MAPPING_FILE)) return null;
+  try {
+    return JSON.parse(readFileSync(MAPPING_FILE, 'utf8'));
+  } catch (err) {
+    console.error(`[kg] mapping 读取失败,忽略: ${err.message}`);
+    return null;
+  }
+}
+let mapping = null;
 
 function indexTaxonomy(built) {
   const topics = built.topics.topics;
@@ -83,9 +106,10 @@ function indexTaxonomy(built) {
 
 function rebuild() {
   try {
-    const graphs = loadV2Graphs();
+    const graphs = loadGraphs();
     const built = buildTaxonomy(graphs);
     state = indexTaxonomy(built);
+    mapping = loadMapping();
     lastError = null;
     lastBuiltAt = new Date().toISOString();
     console.log(
@@ -114,15 +138,21 @@ function scheduleRebuild() {
     rebuild();
   }, 500);
 }
-try {
-  watch(V2_DIR, { persistent: true }, (_eventType, filename) => {
-    if (filename && !filename.endsWith('.json')) return;
-    scheduleRebuild();
-  });
-  console.log(`[kg] watching ${V2_DIR}`);
-} catch (err) {
-  console.error(`[kg] fs.watch failed for ${V2_DIR}: ${err.message}`);
+for (const dir of KG_DIRS) {
+  if (!existsSync(dir)) continue;
+  try {
+    watch(dir, { persistent: true }, (_eventType, filename) => {
+      if (filename && !filename.endsWith('.json')) return;
+      scheduleRebuild();
+    });
+    console.log(`[kg] watching ${dir}`);
+  } catch (err) {
+    console.error(`[kg] fs.watch failed for ${dir}: ${err.message}`);
+  }
 }
+try {
+  if (existsSync(join(V2_DIR, 'mapping'))) watch(join(V2_DIR, 'mapping'), { persistent: true }, () => scheduleRebuild());
+} catch { /* mapping 目录可选 */ }
 
 // --- 查询辅助(与旧 server.mjs 完全一致的行为) ---
 function walk(start, adj) {
@@ -185,16 +215,31 @@ function slim(t) {
     kpType: t.kpType,
     cognitiveLevel: t.cognitiveLevel,
     difficulty: t.difficulty,
+    track: t.track,
+    category: t.category,
     ageRangeStart: t.ageRangeStart,
     ageRangeEnd: t.ageRangeEnd,
     centrality: t.centrality,
   };
 }
 
+/** 跨轨对应:中考轨条目 → 教材轨知识点;教材轨知识点 → 中考轨条目 */
+function counterpartsOf(t) {
+  if (!mapping || !t) return [];
+  const codes = t.track === 'exam'
+    ? ((mapping.map || {})[t.sourceCode]?.v2_codes ?? [])
+    : ((mapping.reverse || {})[t.sourceCode] ?? []);
+  return codes
+    .map((c) => state.byId.get(`mt_${c}`))
+    .filter(Boolean)
+    .map((x) => ({ id: x.id, name: x.name, track: x.track, category: x.category, chapter: x.chapter, grade: x.grade }));
+}
+
 function full(t) {
   const { prereqsOf, unlocksOf, byId } = state;
   return {
     ...t,
+    counterparts: counterpartsOf(t),
     prerequisites: (prereqsOf.get(t.id) || []).map((p) => ({
       ...p,
       name: byId.get(p.id)?.name,
@@ -234,11 +279,13 @@ function filterTopics(params) {
   const subjects = parseList(params.subject);
   const grades = parseList(params.grade);
   const stage = params.stage || '';
+  const track = params.track || '';
   const q = (params.q || '').trim();
   return state.topics.filter((t) => {
     if (subjects.length && !subjects.includes(t.subject)) return false;
     if (grades.length && !grades.includes(t.grade)) return false;
     if (stage && t.stage !== stage) return false;
+    if (track && t.track !== track) return false;
     if (!matchTopic(t, q)) return false;
     return true;
   });
@@ -306,6 +353,8 @@ const server = createServer((req, res) => {
       taxonomyVersion: manifest.taxonomyVersion,
       generatedAt: manifest.generatedAt,
       stages: stages.stages,
+      byTrack: state.topics.reduce((m, t) => ((m[t.track] = (m[t.track] || 0) + 1), m), {}),
+      hasMapping: !!mapping,
       lastBuiltAt,
       lastError,
     });
@@ -386,6 +435,6 @@ server.listen(PORT, HOST, () => {
   console.log(
     `初中数理化知识图谱(动态)  http://${HOST}:${PORT}   ` +
       `${state.topics.length} topics / ${state.depsFile.dependencies.length} edges  ` +
-      `源: ${V2_DIR}`,
+      `源: ${KG_DIRS.join(', ')}`,
   );
 });

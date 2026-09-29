@@ -92,6 +92,7 @@ jobs:
           npx prisma generate
           npm run db:seed:base
           npm run db:import-kp
+          npm run db:import-kp:v2
           npm run db:seed:business
       - name: 后端全量 e2e(30 套件,LLM 全 mock)
         working-directory: apps/server

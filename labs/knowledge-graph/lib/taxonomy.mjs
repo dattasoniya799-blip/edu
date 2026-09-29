@@ -22,6 +22,7 @@ export const SOURCES = [
     cname: '人教版初中数学（2024）',
     version: '2024',
     url: 'https://www.pep.com.cn/',
+    track: 'textbook',
   },
   {
     file: 'physics_junior_pep_v2.json',
@@ -30,6 +31,7 @@ export const SOURCES = [
     cname: '人教版初中物理（2024）',
     version: '2024',
     url: 'https://www.pep.com.cn/',
+    track: 'textbook',
   },
   {
     file: 'chemistry_junior_kyb_v2.json',
@@ -38,8 +40,21 @@ export const SOURCES = [
     cname: '科粤版初中化学（2024）',
     version: '2024',
     url: 'http://www.dzkbw.com/books/kyb/huaxue/',
+    track: 'textbook',
   },
+  // 中考轨(2026-09-19 双轨):来自《53 初中知识清单》,结构 章/单元/专题 → 节 → 知识点|易错点|方法|考点(category)
+  { file: 'math_junior_zk53_v1.json', slug: 'zk53-math', country: 'CN', cname: '53 初中知识清单·数学(中考)', version: '2026', url: '', track: 'exam' },
+  { file: 'physics_junior_zk53_v1.json', slug: 'zk53-physics', country: 'CN', cname: '53 初中知识清单·物理(中考)', version: '2026', url: '', track: 'exam' },
+  { file: 'chemistry_junior_zk53_v1.json', slug: 'zk53-chemistry', country: 'CN', cname: '53 初中知识清单·化学(中考)', version: '2026', url: '', track: 'exam' },
 ];
+
+/** 中考轨条目类别 → Marble type */
+export const CATEGORY_TO_TYPE = {
+  知识点: 'CONCEPTUAL',
+  易错点: 'PROCEDURAL',
+  方法: 'PROCEDURAL',
+  考点: 'PROCEDURAL',
+};
 
 export const KP_TO_TYPE = {
   概念: 'CONCEPTUAL',
@@ -75,6 +90,7 @@ export function stageOf(grade) {
 }
 
 export function inferType(n) {
+  if (n.category && CATEGORY_TO_TYPE[n.category]) return CATEGORY_TO_TYPE[n.category];
   const kp = n.kp_type;
   if (kp && KP_TO_TYPE[kp]) return KP_TO_TYPE[kp];
   const name = n.name || '';
@@ -87,6 +103,7 @@ export function inferType(n) {
 export function descriptionOf(n) {
   const summary = (n.summary || '').trim();
   if (summary) return summary;
+  if (typeof n.content === 'string' && n.content.trim()) return n.content.trim().slice(0, 200);
   const bits = [n.name];
   if (n.chapter) bits.push(`所属${n.chapter}`);
   if (n.section) bits.push(`第 ${n.section} 节`);
@@ -269,6 +286,8 @@ export function buildTaxonomy(v2Graphs) {
         cognitiveLevel: n.cognitive_level ?? null,
         difficulty: n.difficulty ?? null,
         stage: stageOf(n.grade),
+        track: src.track ?? 'textbook',
+        category: n.category ?? null,
       };
       topics.push(topic);
       sourceMap.push({

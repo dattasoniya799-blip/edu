@@ -32,9 +32,23 @@ node server.mjs                # 或 npm run start；缺省端口 8787
 - 不需要 `npm install`：本目录**不引入任何 npm 依赖**，也不在 workspaces 里，全部用 Node 内置模块
   （`node:http` / `node:fs` / `node:path` / `node:test`）。
 
+## 双轨（2026-09-19）
+
+数据源改为多目录 `KG_DIRS`（逗号分隔，缺省 `v2,zk53`，不含 `/` 的项视为 `data/knowledge-graphs/` 下的子目录；
+旧的 `KG_V2_DIR` 仍兼容）。两条轨：
+
+- **教材同步**（`track=textbook`）：`v2/` 三份人教/科粤 2024 图谱，知识点级前置边，与之前完全一致（`npm run verify` 对拍不变）。
+- **中考冲刺**（`track=exam`）：`zk53/` 三份《53 初中知识清单》图谱，结构 章/单元/专题 → 节 → 条目，条目用 `category`
+  区分 知识点 / 易错点 / 方法 / 考点；四类条目都作 topic（`type` 由 `CATEGORY_TO_TYPE` 决定），暂无前置边，`description`
+  回退到 53 正文前 200 字。
+
+接口变化：`/api/graph`、`/api/search` 增 `track=` 过滤；`slim()` 多 `track / category`；`/api/stats` 多 `byTrack / hasMapping`；
+`/api/topics/:id` 多 `counterparts[]`（跨轨对应，来自 `v2/mapping/zk53_to_v2.json`，文件不存在时为空数组）。
+浏览器顶部多一组「教材同步 / 中考冲刺」按钮，详情卡多一段「另一轨里对应的 N 条」，点一条切轨并选中。
+
 ## 数据从哪里来
 
-启动时读取 `KG_V2_DIR` 下的三份 v2 知识图谱（`{metadata, sources, nodes[], edges[]}` 结构）：
+启动时读取 `KG_DIRS` 下 `SOURCES` 登记的六份知识图谱（`{metadata, sources, nodes[], edges[]}` 结构）；教材轨三份：
 
 - `math_junior_pep_v2.json`（人教版初中数学 2024）
 - `physics_junior_pep_v2.json`（人教版初中物理 2024）

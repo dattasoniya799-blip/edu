@@ -13,7 +13,7 @@ import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } fro
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { paperQuestions } from '../paper/lib/paperLibrary';
-import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, pickKnowledgeGraph } from './lib/knowledge';
+import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, pickKnowledgeGraph, type KpTrack } from './lib/knowledge';
 
 const LINK_CLS = 'text-[13px] font-semibold text-primary hover:underline';
 
@@ -32,6 +32,8 @@ export function KnowledgePage() {
   const [graphs, setGraphs] = useState<KpGraphDto[]>([]);
   /** 学科切换(走查 A-1):有教材图谱的学科;默认教师在带课程的学科 */
   const [subject, setSubject] = useState<string>('');
+  /** 轨道切换(2026-09-19 双轨):教材同步(v2)/ 中考冲刺(zk53) */
+  const [track, setTrack] = useState<KpTrack>('textbook');
   const [nodes, setNodes] = useState<KpNodeDto[]>([]);
   const [treeError, setTreeError] = useState(false);
   const [packed, setPacked] = useState<Set<number>>(new Set()); // 已维护内容包的 kpNodeId
@@ -77,10 +79,10 @@ export function KnowledgePage() {
     return () => { alive = false; };
   }, []);
 
-  // 学科 → 该学科的教材图谱 → 节点树(主数据)+ 已建包标记(次要,单独 catch,失败不拖垮树)
+  // 学科 + 轨道 → 该学科该轨道的教材图谱 → 节点树(主数据)+ 已建包标记(次要,单独 catch,失败不拖垮树)
   useEffect(() => {
     if (!graphs.length) return;
-    const graph = pickKnowledgeGraph(graphs, subject);
+    const graph = pickKnowledgeGraph(graphs, subject, track);
     if (!graph) { setNodes([]); setLoading(false); return; }
     let alive = true;
     setLoading(true);
@@ -98,7 +100,7 @@ export function KnowledgePage() {
       .then((r) => { if (alive) setPacked(new Set(r.data.map((x) => x.kpNodeId))); })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [graphs, subject]);
+  }, [graphs, subject, track]);
 
   // 选中知识点 → 拉内容包
   useEffect(() => {
@@ -178,19 +180,36 @@ export function KnowledgePage() {
       <PageHead
         title="知识点内容库"
         sub="按教材知识点沉淀可复用内容:讲解课件 / 随堂练卷 / 小结模板。编排课堂选该知识点时自动预填(可覆盖)"
-        actions={subjects.length > 1 ? (
-          <label className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
-            学科
-            <select
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              aria-label="学科(切换教材知识图谱)"
-              className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-[7px] text-[13px] font-medium text-ink outline-none focus:border-primary"
-            >
-              {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-        ) : undefined}
+        actions={(
+          <div className="flex items-center gap-3">
+            <div role="tablist" aria-label="知识点轨道" className="flex rounded-[10px] border-[1.5px] border-line bg-card p-[2px]">
+              {(['textbook', 'exam'] as const).map((t) => (
+                <button
+                  key={t} type="button" role="tab" aria-selected={track === t}
+                  onClick={() => setTrack(t)}
+                  className={`rounded-[8px] px-3 py-[5px] text-[12.5px] font-semibold transition-colors ${
+                    track === t ? 'bg-primary text-card' : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {t === 'textbook' ? '教材同步' : '中考冲刺'}
+                </button>
+              ))}
+            </div>
+            {subjects.length > 1 && (
+              <label className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
+                学科
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  aria-label="学科(切换教材知识图谱)"
+                  className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-[7px] text-[13px] font-medium text-ink outline-none focus:border-primary"
+                >
+                  {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
       />
 
       <div className="grid items-start gap-4" style={{ gridTemplateColumns: '320px minmax(0,1fr)' }}>
@@ -208,7 +227,7 @@ export function KnowledgePage() {
           {treeError ? (
             <EmptyState icon="⚠" text="知识点加载失败" hint="可能是网络波动,请重试" action={<Button variant="primary" onClick={() => setSubject((v) => v)}>重新加载</Button>} />
           ) : nodes.length === 0 ? (
-            <EmptyState icon="▦" text={subject ? `「${subject}」暂无教材知识图谱` : '暂无知识点'} hint="请联系管理员导入该学科的教材知识图谱" />
+            <EmptyState icon="▦" text={subject ? `「${subject}」暂无${track === 'exam' ? '中考' : '教材'}知识图谱` : '暂无知识点'} hint="请联系管理员导入该学科的知识图谱" />
           ) : filtered.length === 0 ? (
             <EmptyState icon="◌" text={`没有匹配「${keyword.trim()}」的知识点`} hint={`当前是「${subject}」图谱;换个关键词,或切换学科再搜`} />
           ) : (
@@ -225,6 +244,7 @@ export function KnowledgePage() {
                   >
                     <div className="flex items-center gap-2">
                       <span className={`text-[13.5px] font-semibold ${active ? 'text-primary' : 'text-ink'}`}>{n.name}</span>
+                      {n.category && n.category !== '知识点' && <Tag tone="orange">{n.category}</Tag>}
                       {packed.has(n.id) && <Tag tone="green">已建包</Tag>}
                     </div>
                     {n.chapter && <span className="text-[11.5px] text-ink-3">{n.chapter}{n.section ? ` · ${n.section}` : ''}</span>}
