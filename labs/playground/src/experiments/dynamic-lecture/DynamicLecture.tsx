@@ -1,6 +1,6 @@
 /**
  * 动画课堂 · 学生课表 + 整页上课。
- * 需求:qiming/docs/需求文档/2026-08-31-动画课堂-学生端demo需求.md
+ * 原需求(2026-08-31 demo 需求)已删,见 git 历史 82a1bee;讲解纪律已并入 docs/需求文档/2026-09-29-讲课讲题回顾闭环-总计划.md M3。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseLectureScript, type LectureScript, type LectureScriptInput } from './script-schema';

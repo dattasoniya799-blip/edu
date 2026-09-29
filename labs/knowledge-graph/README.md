@@ -132,7 +132,7 @@ npm run verify
 - 热重建：把 v2 目录里 `math_junior_pep_v2.json` 的一个节点名改成「正负数概念(热重建测试)」，等待 >500ms
   后 `/api/topics/mt_MATH-7A-01-01-01` 立即返回新名字，未重启进程；随后用 `/tmp` 备份还原文件，
   `shasum -a 256` 核实还原后与原始字节完全一致，接口也随即改回旧名字。
-- 用 Playwright（复用 `_lab/讲题白板/web/node_modules/playwright`）打开 `http://127.0.0.1:8788/`，截图存
+- 用 Playwright（复用 `labs/lecture-board/web/node_modules/playwright`）打开 `http://127.0.0.1:8788/`，截图存
   `shots/explorer.png`：995 个知识点、1956 条依赖的漏斗形图谱正常渲染，视觉与文案与迁移前一致。
 - 验完已 `kill` 掉 8788 上的进程。
 
