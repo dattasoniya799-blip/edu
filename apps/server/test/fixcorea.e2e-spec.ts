@@ -2,7 +2,7 @@
  * fix-core A 验收(后端核心 5 项):
  * A1 客观题判定后锁题:判错→再 PUT 同题→409(4502);成绩按首次判定。
  * A2 答疑跨题串扰:tail key 加 questionId 维度 —— 题 A 对话后问题 B 的构造消息不含题 A 尾巴。
- * A3 studentHours 登录门禁:经 API 收窄窗口到排除当前时刻 → 学生登录 403 → 恢复 → 成功。
+ * A3 studentHours 登录门禁:2026-09-29 学习时段整体取消,用例已删;另测「窄窗口也不拦登录」。
  * A4 StudentHoursDto 校验:25:99(格式非法)与 start>=end 均 400。
  * A5 QA 内部独白泄漏兜底:mock 泄漏「（思考过程…」→ 输出审查整段替换为引导话术。
  *
@@ -11,7 +11,6 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import { minutesOfDayIn, orgTimeZone } from '../src/common/student-hours';
 import { num } from '../src/admin/helpers';
 import { loadAiConfigJson } from '../src/ai/config-loader';
 import { MOCK_ECHO_TAIL_PREFIX, MOCK_ECHO_TAIL_TRIGGER, MOCK_META_LEAK_TRIGGER } from '../src/ai/llm/providers/mock.provider';
@@ -168,27 +167,14 @@ describe('fix-core A(后端核心 5 项)', () => {
   });
 
   // ================= A3 =================
-  describe('A3 studentHours 登录门禁', () => {
-    // 收窄到排除"当前时刻"的窗口(留足余量,避免分钟漂移);始终 start<end 且不跨零点。
-    // [2026-09-17] 「当前时刻」必须按机构时区算(服务端 student-hours.ts 同口径),不能用进程本地时间:
-    // CI 跑在 UTC,Asia/Shanghai 零点附近 getHours() 与机构时刻差 8 小时,曾把排除窗选成包含当前时刻(run 35244070828)。
-    const nowMin = minutesOfDayIn(new Date(), orgTimeZone());
-    const excludeWin = nowMin > 120 ? { start: '00:00', end: '00:30' } : { start: '23:00', end: '23:30' };
-
+  // 2026-09-29 学习时段门禁取消:studentHours 仍可写(契约字段),但写成任何窗口都不再拦学生登录。
+  describe('A3 studentHours 不再拦登录', () => {
     afterAll(async () => {
-      // 恢复全天放开,避免影响其它套件(同库并行/后续)的学生登录
       await putSettings({ studentHours: { start: '00:00', end: '23:59' } }).expect(200);
     });
 
-    it('窗口排除当前时刻 → 学生登录 403(文案含时段)', async () => {
-      await putSettings({ studentHours: excludeWin }).expect(200);
-      const res = await studentLoginReq().expect(403);
-      expect(res.body.message).toContain('休息时段');
-      expect(res.body.message).toContain(excludeWin.start);
-    });
-
-    it('恢复全天窗口 → 学生登录成功', async () => {
-      await putSettings({ studentHours: { start: '00:00', end: '23:59' } }).expect(200);
+    it('窗口只有 1 分钟(几乎必然排除当前时刻)→ 学生登录仍 200', async () => {
+      await putSettings({ studentHours: { start: '03:00', end: '03:01' } }).expect(200);
       await studentLoginReq().expect(200);
     });
   });

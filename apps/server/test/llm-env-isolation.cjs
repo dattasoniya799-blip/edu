@@ -15,5 +15,8 @@ beforeEach(() => {
   if (process.env.E2E_LLM_ISOLATION === '1') {
     process.env.LLM_API_KEY = '';
     process.env.LLM_MODEL = '';
+    // 2026-09-29 M0-3:百炼 key(qwen + CosyVoice 共用)同理复位 —— 本机 .env 配了真 key 时,
+    // resolveSpeech() 会默认走真实 TTS;需要"有 key"的用例在 it 体内显式设置
+    process.env.DASHSCOPE_API_KEY = '';
   }
 });

@@ -62,6 +62,19 @@ export function imageRealEntry(cfg: ConfigService): RouteEntry {
 }
 
 /**
+ * [2026-09-29 M0-3] 语音合成(TTS)的路由。TTS 不是独立的 AiFeature(契约枚举,改它要走契约变更),
+ * 计量仍记在调用方的 feature 上;路由按 key 是否配置二选一,**不回退 mock**(与生图同理:静音 mp3
+ * 能正常播放、时间轴也排得出来,真实失败若静默降级,老师会拿到一段没声音的讲解)。
+ * 目前主线没有任何业务调用 speech(),M1 讲题接入时再按 feature 细分。
+ */
+export const MOCK_SPEECH_ROUTE: RouteEntry = { provider: 'mock_speech', model: 'mock-tts-v1', fallback: null };
+
+export function speechRealEntry(cfg: ConfigService): RouteEntry {
+  const model = (cfg.get<string>('TTS_MODEL', '') ?? '').trim() || 'cosyvoice-v3-flash';
+  return { provider: 'bailian_cosyvoice', model, fallback: null };
+}
+
+/**
  * 路由表(任务卡 A7 选型:config 文件保存默认值 + Redis 覆盖实现热更新):
  * - 默认值:src/ai/config/ai-routes.default.json(feature → provider/model/fallback + 单价表);
  * - 热更新:向 Redis SET a7:ai:routes 写同形状的**部分**JSON(routes/pricing 均可只给改动项),
@@ -124,6 +137,12 @@ export class RouteTableService {
     const entry = t.routes[feature];
     if (!entry) throw new Error(`路由表缺少 feature=${feature} 的条目`);
     return entry;
+  }
+
+  /** TTS 路由:配了 DASHSCOPE_API_KEY → bailian_cosyvoice,否则 mock_speech(懒读 cfg,e2e 隔离可复位) */
+  async resolveSpeech(): Promise<RouteEntry> {
+    const hasKey = !!(this.cfg.get<string>('DASHSCOPE_API_KEY', '') ?? '').trim();
+    return hasKey ? speechRealEntry(this.cfg) : MOCK_SPEECH_ROUTE;
   }
 
   async pricingOf(model: string): Promise<Pricing> {

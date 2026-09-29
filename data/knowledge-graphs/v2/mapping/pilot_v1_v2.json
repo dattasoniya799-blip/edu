@@ -1,0 +1,469 @@
+{
+ "note": "试点 39 个知识点(二次函数 MATH-9A-26 × 27 + 浮力 PHY-8B-10 × 12)的 v1↔v2 人工核对,2026-09-29 M0-2。relation:same = 同名一一对应;part = v1 是粗粒度节点,v2 是其中一部分(v1→v2 一对多);none = v1 无对应。手工维护,不由 _lab/知识图谱v2/build.py 生成;用途:M2 掌握度 / 错题从 v1 标签过渡到 v2 时按此换算。",
+ "items": [
+  {
+   "v2": "MATH-9A-26-01-01",
+   "v2Name": "二次函数定义",
+   "v1": [
+    "MATH-JH-FN22A-CP01"
+   ],
+   "v1Names": [
+    "二次函数定义"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-01-02",
+   "v2Name": "二次函数一般式",
+   "v1": [
+    "MATH-JH-FN22A-CP02"
+   ],
+   "v1Names": [
+    "二次函数一般式"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-01",
+   "v2Name": "y=ax^2 图象",
+   "v1": [
+    "MATH-JH-FN22A-CP03"
+   ],
+   "v1Names": [
+    "y=ax^2 图象"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-02",
+   "v2Name": "抛物线对称性",
+   "v1": [
+    "MATH-JH-FN22A-CP04"
+   ],
+   "v1Names": [
+    "抛物线对称性"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-03",
+   "v2Name": "二次函数值变化",
+   "v1": [
+    "MATH-JH-FN22A-CP05"
+   ],
+   "v1Names": [
+    "二次函数值变化"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-04",
+   "v2Name": "y=ax^2+k 图象",
+   "v1": [
+    "MATH-JH-FN22B-CP01"
+   ],
+   "v1Names": [
+    "y=ax^2+k 图象"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-05",
+   "v2Name": "y=a(x-h)^2 图象",
+   "v1": [
+    "MATH-JH-FN22B-CP02"
+   ],
+   "v1Names": [
+    "y=a(x-h)^2 图象"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-06",
+   "v2Name": "顶点式 y=a(x-h)^2+k",
+   "v1": [
+    "MATH-JH-FN22B-CP03"
+   ],
+   "v1Names": [
+    "顶点式 y=a(x-h)^2+k"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-07",
+   "v2Name": "平移与解析式变化",
+   "v1": [
+    "MATH-JH-FN22B-CP04"
+   ],
+   "v1Names": [
+    "平移与解析式变化"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-08",
+   "v2Name": "顶点式最值",
+   "v1": [
+    "MATH-JH-FN22B-CP05"
+   ],
+   "v1Names": [
+    "顶点式最值"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-09",
+   "v2Name": "一般式配方转顶点式",
+   "v1": [
+    "MATH-JH-FN22C-CP01"
+   ],
+   "v1Names": [
+    "一般式配方转顶点式"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-10",
+   "v2Name": "对称轴公式",
+   "v1": [
+    "MATH-JH-FN22C-CP02"
+   ],
+   "v1Names": [
+    "对称轴公式"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-11",
+   "v2Name": "顶点坐标公式",
+   "v1": [
+    "MATH-JH-FN22C-CP03"
+   ],
+   "v1Names": [
+    "顶点坐标公式"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-12",
+   "v2Name": "二次函数增减性",
+   "v1": [
+    "MATH-JH-FN22C-CP04"
+   ],
+   "v1Names": [
+    "二次函数增减性"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-13",
+   "v2Name": "a、b、c 与图象位置",
+   "v1": [
+    "MATH-JH-FN22C-CP05"
+   ],
+   "v1Names": [
+    "a、b、c 与图象位置"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-14",
+   "v2Name": "待定系数法求二次函数",
+   "v1": [
+    "MATH-JH-FN22C-CP06"
+   ],
+   "v1Names": [
+    "待定系数法求二次函数"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-02-15",
+   "v2Name": "二次函数图象",
+   "v1": [
+    "MATH-JH-FN22C-CP07"
+   ],
+   "v1Names": [
+    "二次函数图象"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-03-01",
+   "v2Name": "二次函数与一元二次方程",
+   "v1": [
+    "MATH-JH-FN22D-CP01"
+   ],
+   "v1Names": [
+    "二次函数与一元二次方程"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-03-02",
+   "v2Name": "图象法估计方程根",
+   "v1": [
+    "MATH-JH-FN22D-CP02"
+   ],
+   "v1Names": [
+    "图象法估计方程根"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-03-03",
+   "v2Name": "判别式与图象交点",
+   "v1": [
+    "MATH-JH-FN22D-CP03"
+   ],
+   "v1Names": [
+    "判别式与图象交点"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-03-04",
+   "v2Name": "二次函数与不等式",
+   "v1": [
+    "MATH-JH-FN22D-CP04"
+   ],
+   "v1Names": [
+    "二次函数与不等式"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-03-05",
+   "v2Name": "函数模型与方程求解互化",
+   "v1": [
+    "MATH-JH-FN22D-CP05"
+   ],
+   "v1Names": [
+    "函数模型与方程求解互化"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-04-01",
+   "v2Name": "二次函数实际建模",
+   "v1": [
+    "MATH-JH-FN22E-CP01"
+   ],
+   "v1Names": [
+    "二次函数实际建模"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-04-02",
+   "v2Name": "最值问题",
+   "v1": [
+    "MATH-JH-FN22E-CP02"
+   ],
+   "v1Names": [
+    "最值问题"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-04-03",
+   "v2Name": "抛物线型运动问题",
+   "v1": [
+    "MATH-JH-FN22E-CP03"
+   ],
+   "v1Names": [
+    "抛物线型运动问题"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-04-04",
+   "v2Name": "拱桥与喷泉问题",
+   "v1": [
+    "MATH-JH-FN22E-CP04"
+   ],
+   "v1Names": [
+    "拱桥与喷泉问题"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "MATH-9A-26-04-05",
+   "v2Name": "方案比较与结果表达",
+   "v1": [
+    "MATH-JH-FN22E-CP05"
+   ],
+   "v1Names": [
+    "方案比较与结果表达"
+   ],
+   "relation": "same",
+   "note": "同名一一对应(v1 第二十二章 = 2024 版第二十六章),来自 math_v1_to_v2.json kind=point"
+  },
+  {
+   "v2": "PHY-8B-10-01-01",
+   "v2Name": "浮力的概念与方向",
+   "v1": [
+    "PHY-MECH-015"
+   ],
+   "v1Names": [
+    "浮力"
+   ],
+   "relation": "part",
+   "note": "v1「浮力」一节覆盖概念、方向、产生原因、称重法四点,v2 拆成 4 个"
+  },
+  {
+   "v2": "PHY-8B-10-01-02",
+   "v2Name": "称重法测浮力",
+   "v1": [
+    "PHY-MECH-015"
+   ],
+   "v1Names": [
+    "浮力"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-01-03",
+   "v2Name": "浮力产生的原因",
+   "v1": [
+    "PHY-MECH-015"
+   ],
+   "v1Names": [
+    "浮力"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-01-04",
+   "v2Name": "探究浮力大小的影响因素",
+   "v1": [
+    "PHY-MECH-015"
+   ],
+   "v1Names": [
+    "浮力"
+   ],
+   "relation": "part",
+   "note": "同属 10.1;v1 摘要没写「探究影响因素」,按章节归属挂"
+  },
+  {
+   "v2": "PHY-8B-10-02-01",
+   "v2Name": "阿基米德原理",
+   "v1": [
+    "PHY-MECH-016"
+   ],
+   "v1Names": [
+    "阿基米德原理"
+   ],
+   "relation": "part",
+   "note": "v1「阿基米德原理」= 原理 + 应用,v2 拆成原理 / 实验 / 计算 3 个"
+  },
+  {
+   "v2": "PHY-8B-10-02-02",
+   "v2Name": "验证阿基米德原理实验",
+   "v1": [
+    "PHY-MECH-016"
+   ],
+   "v1Names": [
+    "阿基米德原理"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-02-03",
+   "v2Name": "阿基米德原理的计算",
+   "v1": [
+    "PHY-MECH-016"
+   ],
+   "v1Names": [
+    "阿基米德原理"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-03-01",
+   "v2Name": "物体的浮沉条件",
+   "v1": [
+    "PHY-MECH-017"
+   ],
+   "v1Names": [
+    "浮沉条件与漂浮条件"
+   ],
+   "relation": "part",
+   "note": "v1「浮沉条件与漂浮条件」,v2 拆成 4 个"
+  },
+  {
+   "v2": "PHY-8B-10-03-02",
+   "v2Name": "漂浮与悬浮的区别",
+   "v1": [
+    "PHY-MECH-017"
+   ],
+   "v1Names": [
+    "浮沉条件与漂浮条件"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-03-03",
+   "v2Name": "浮沉条件的应用",
+   "v1": [
+    "PHY-MECH-017"
+   ],
+   "v1Names": [
+    "浮沉条件与漂浮条件"
+   ],
+   "relation": "part",
+   "note": "同上"
+  },
+  {
+   "v2": "PHY-8B-10-03-04",
+   "v2Name": "浮力综合计算",
+   "v1": [
+    "PHY-MECH-017"
+   ],
+   "v1Names": [
+    "浮沉条件与漂浮条件"
+   ],
+   "relation": "part",
+   "note": "同上;综合计算也常用到 PHY-MECH-016"
+  },
+  {
+   "v2": "PHY-8B-10-04-01",
+   "v2Name": "微型密度计的制作与标定",
+   "v1": [],
+   "v1Names": [],
+   "relation": "none",
+   "note": "2024 版新增跨学科实践,v1 无对应;原理上最接近 PHY-MECH-017(漂浮条件)"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHHMM, isPhone, validateCourse, validateHours, validateQuota, validateStudent, validateTeacher } from '../validate';
+import { isHHMM, isPhone, validateCourse, validateQuota, validateStudent, validateTeacher } from '../validate';
 
 describe('isPhone / isHHMM', () => {
   it('11 位 1 开头手机号', () => {
@@ -48,13 +48,5 @@ describe('validateQuota', () => {
     expect(validateQuota({ monthlyLimit: 3000, alertThreshold: 80, overPolicy: 'disable_qa' })).toEqual({});
     expect(validateQuota({ monthlyLimit: 3000, alertThreshold: 40, overPolicy: 'disable_qa' }).alertThreshold).toBeTruthy();
     expect(validateQuota({ monthlyLimit: 0, alertThreshold: 80, overPolicy: 'disable_qa' }).monthlyLimit).toBeTruthy();
-  });
-});
-
-describe('validateHours', () => {
-  it('合法时段通过', () => expect(validateHours('06:00', '22:30')).toEqual({}));
-  it('格式与先后关系校验', () => {
-    expect(validateHours('6:00', '22:30').start).toBeTruthy();
-    expect(validateHours('23:00', '06:00').end).toBeTruthy();
   });
 });

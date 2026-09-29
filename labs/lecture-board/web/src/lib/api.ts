@@ -78,7 +78,7 @@ export interface SampleSummary {
   answerPreview: string;
 }
 
-/** 首页「示例题目 · 一键试讲」的 7 道题(GET /api/samples,见 server/src/samples.ts)。 */
+/** 首页「示例题目 · 一键试讲」的示例题(GET /api/samples,见 server/src/samples.ts)。 */
 export async function fetchSamples(): Promise<SampleSummary[]> {
   const res = await fetch('/api/samples');
   if (!res.ok) throw new Error(`读取示例题失败(HTTP ${res.status})`);

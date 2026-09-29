@@ -4,7 +4,9 @@ import type Redis from 'ioredis';
 import type { AiFeature } from '@qiming/contracts';
 import { REDIS } from '../../../redis/redis.module';
 import type { AiTestResultDto } from '@qiming/contracts';
+import { messagesEstTokens } from '../content';
 import type { Chunk, LlmProvider, Msg } from '../types';
+import { readOpenAiSse } from './openai-sse';
 
 /** 路由表里写该 model 值时,实际模型名取运行态/env 配置(机构只换配置即可切真实模型) */
 export const ENV_MODEL = 'env';
@@ -145,44 +147,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     if (!res.ok || !res.body) {
       throw new Error(`LLM 上游响应异常:HTTP ${res.status}`);
     }
-    const estIn = req.messages.reduce((s, m) => s + m.content.length, 0);
-    let outChars = 0;
-    let usage: Chunk['usage'] | undefined;
-    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop() ?? '';
-      for (const line of lines) {
-        const data = line.startsWith('data:') ? line.slice(5).trim() : '';
-        if (!data || data === '[DONE]') continue;
-        let payload: {
-          choices?: { delta?: { content?: string } }[];
-          usage?: { prompt_tokens?: number; completion_tokens?: number };
-        };
-        try {
-          payload = JSON.parse(data);
-        } catch {
-          continue;
-        }
-        if (payload.usage) {
-          usage = {
-            tokensIn: payload.usage.prompt_tokens ?? estIn,
-            tokensOut: payload.usage.completion_tokens ?? outChars,
-          };
-        }
-        const delta = payload.choices?.[0]?.delta?.content;
-        if (delta) {
-          outChars += delta.length;
-          yield { delta };
-        }
-      }
-    }
-    yield { delta: '', usage: usage ?? { tokensIn: estIn, tokensOut: outChars } };
+    yield* readOpenAiSse(res.body as ReadableStream<Uint8Array>, messagesEstTokens(req.messages));
   }
 
   /**

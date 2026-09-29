@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS } from '../../redis/redis.module';
 import { BizException, ERR_AI_QUOTA_EXCEEDED } from '../ai.codes';
 import { DEFAULT_CONCURRENCY, PROVIDER_CONFIG_KEY } from './providers/openai-compatible.provider';
+import { messagesEstTokens } from './content';
 import { RouteTableService } from './route-table.service';
 import { Semaphore } from './semaphore';
 import type {
@@ -17,6 +18,9 @@ import type {
   LlmGateway,
   LlmImageRequest,
   LlmProvider,
+  LlmSpeechRequest,
+  SpeechProvider,
+  SpeechResult,
   Usage,
 } from './types';
 
@@ -66,6 +70,8 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
   private readonly providers = new Map<string, LlmProvider>();
   /** 生图供应商注册表(与 chat 供应商分表:接口不同,路由表 provider 名也不同) */
   private readonly imageProviders = new Map<string, ImageProvider>();
+  /** 语音合成供应商注册表(第三张表,2026-09-29 M0-3) */
+  private readonly speechProviders = new Map<string, SpeechProvider>();
   /** 全局并发闸:同时在飞的 LLM 调用数(跨四能力的兜底,默认 8,运行态可调) */
   private readonly sem = new Semaphore(DEFAULT_CONCURRENCY);
 
@@ -109,8 +115,13 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
     this.imageProviders.set(provider.name, provider);
   }
 
-  providerOf(name: string): LlmProvider | ImageProvider | undefined {
-    return this.providers.get(name) ?? this.imageProviders.get(name);
+  /** AiModule 装配时注册语音合成供应商适配器 */
+  registerSpeech(provider: SpeechProvider): void {
+    this.speechProviders.set(provider.name, provider);
+  }
+
+  providerOf(name: string): LlmProvider | ImageProvider | SpeechProvider | undefined {
+    return this.providers.get(name) ?? this.imageProviders.get(name) ?? this.speechProviders.get(name);
   }
 
   chat(req: LlmChatRequest): AsyncIterable<Chunk> {
@@ -129,7 +140,7 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
         let active = { provider: route.provider, model: route.model };
         let stream: AsyncIterable<Chunk>;
         try {
-          stream = self.mustProvider(active.provider).chat({ model: active.model, messages: req.messages, feature: req.feature });
+          stream = self.mustProvider(active.provider).chat({ model: active.model, messages: req.messages, feature: req.feature, options: req.options });
           stream = await self.primeStream(stream);
         } catch (e) {
           if (!route.fallback) {
@@ -139,7 +150,7 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
           self.logger.warn(`feature=${req.feature} 主路由 ${active.provider}/${active.model} 失败,切换 fallback:${(e as Error).message}`);
           active = { provider: route.fallback.provider, model: route.fallback.model };
           try {
-            stream = self.mustProvider(active.provider).chat({ model: active.model, messages: req.messages, feature: req.feature });
+            stream = self.mustProvider(active.provider).chat({ model: active.model, messages: req.messages, feature: req.feature, options: req.options });
             stream = await self.primeStream(stream);
           } catch (e2) {
             await self.meter(req, active, { tokensIn: 0, tokensOut: 0 }, startedAt, 'error');
@@ -161,7 +172,7 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
         }
         if (!usage.tokensIn && !usage.tokensOut) {
           // 供应商没回 usage 的兜底估算(按字符数)
-          usage = { tokensIn: req.messages.reduce((s, m) => s + m.content.length, 0), tokensOut: outChars };
+          usage = { tokensIn: messagesEstTokens(req.messages), tokensOut: outChars };
         }
         await self.meter(req, active, usage, startedAt, 'ok', quota);
       } finally {
@@ -220,6 +231,51 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
       }
       const usage = result.usage ?? IMAGE_FALLBACK_USAGE;
       await this.meter(metered, active, usage, startedAt, 'ok', quota, 1);
+      return result;
+    } finally {
+      this.sem.release();
+    }
+  }
+
+  /**
+   * [2026-09-29 M0-3] 语音合成(讲题 / 讲课旁白):与 image() 同构的护栏链 ——
+   * 额度预检(按调用方 feature 判封禁)→ 路由(req.route ?? resolveSpeech)→ 全局并发闸(与 chat / image 共享)
+   * → 供应商调用(有 fallback 才切换;默认条目 fallback=null)→ 计量落账 ai_calls。
+   * 记账口径:tokensIn = 计费字符数(SpeechResult.chars),tokensOut = 0;pricing.inPer1k 即「元 / 千字符」。
+   */
+  async speech(req: LlmSpeechRequest): Promise<SpeechResult> {
+    const metered: MeteredRequest = {
+      feature: req.feature,
+      orgId: req.orgId,
+      trace: req.trace ?? (req.userId != null ? { userId: req.userId } : undefined),
+    };
+    const call = { text: req.text, voice: req.voice, speed: req.speed, feature: req.feature };
+    await this.sem.acquire();
+    try {
+      const quota = await this.quotaOf();
+      await this.enforceQuota(metered, quota);
+      const route = req.route ?? (await this.routes.resolveSpeech());
+      const startedAt = Date.now();
+
+      let active = { provider: route.provider, model: route.model };
+      let result: SpeechResult;
+      try {
+        result = await this.mustSpeechProvider(active.provider).synthesize({ model: active.model, ...call });
+      } catch (e) {
+        if (!route.fallback) {
+          await this.meter(metered, active, { tokensIn: 0, tokensOut: 0 }, startedAt, 'error');
+          throw e;
+        }
+        this.logger.warn(`feature=${req.feature} 主路由 ${active.provider}/${active.model} 语音合成失败,切换 fallback:${(e as Error).message}`);
+        active = { provider: route.fallback.provider, model: route.fallback.model };
+        try {
+          result = await this.mustSpeechProvider(active.provider).synthesize({ model: active.model, ...call });
+        } catch (e2) {
+          await this.meter(metered, active, { tokensIn: 0, tokensOut: 0 }, startedAt, 'error');
+          throw e2;
+        }
+      }
+      await this.meter(metered, active, { tokensIn: result.chars, tokensOut: 0 }, startedAt, 'ok', quota);
       return result;
     } finally {
       this.sem.release();
@@ -341,6 +397,12 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
   private mustImageProvider(name: string): ImageProvider {
     const p = this.imageProviders.get(name);
     if (!p) throw new Error(`未注册的生图供应商:${name}`);
+    return p;
+  }
+
+  private mustSpeechProvider(name: string): SpeechProvider {
+    const p = this.speechProviders.get(name);
+    if (!p) throw new Error(`未注册的语音合成供应商:${name}`);
     return p;
   }
 

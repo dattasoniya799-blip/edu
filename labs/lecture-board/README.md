@@ -34,7 +34,7 @@
 ```
 labs/lecture-board/
   README.md                 本文:需求 / 验收 / 分工 / 结论
-  题目/                     三道验收题:题目截图 + 答案.md(圆与圆周角 / 正方形旋转 / 浮力潜艇)
+  题目/                     示例题:题目截图 + 答案.md(01–03 三道原验收题,04–07 网上中考题,08 二次函数综合 = M0-6 试点验收样例)
   shared/                   契约(协调会话冻结,两侧只读):schema.ts · protocol.md · sample-buoyancy.json
   server/                   子智能体 A:Fastify + SSE;识题 → 规划 → 剧本 → 素材并行(Qwen / Seedream / CosyVoice / 动画校验)
   web/                      子智能体 B:Vite React 白板播放器(列/卡/KaTeX/红圈/图占位/动画卡/旁白流/控件)

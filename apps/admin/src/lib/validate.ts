@@ -51,11 +51,3 @@ export function validateQuota(f: QuotaForm): Record<string, string> {
   return e;
 }
 
-/** 学生端使用时段:HH:MM 且 start < end */
-export function validateHours(start: string, end: string): Record<string, string> {
-  const e: Record<string, string> = {};
-  if (!isHHMM(start)) e.start = '开始时间格式应为 HH:MM';
-  if (!isHHMM(end)) e.end = '结束时间格式应为 HH:MM';
-  if (!e.start && !e.end && start >= end) e.end = '结束时间需晚于开始时间';
-  return e;
-}

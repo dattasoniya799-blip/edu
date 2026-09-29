@@ -1,4 +1,4 @@
-/** 首页「示例题目 · 一键试讲」:GET /api/samples 的 7 道题,卡片网格,点「试讲这道」直接建课并跳转。 */
+/** 首页「示例题目 · 一键试讲」:GET /api/samples 的示例题,卡片网格,点「试讲这道」直接建课并跳转。 */
 import { useEffect, useState } from 'react';
 import { createLessonFromSample, fetchSamples, type SampleSummary } from '../../lib/api';
 import { subjectLabel } from '../../lib/home';
