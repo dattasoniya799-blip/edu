@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AiFeature } from '@qiming/contracts';
+import { messagesEstTokens, msgText } from '../content';
 import type { Chunk, LlmProvider, Msg } from '../types';
 
 /** 预批输入在 prompt 中的包裹标记(预批能力构造,mock 据此确定性解析) */
@@ -32,7 +33,8 @@ interface PreGradeRubricStep {
 /**
  * mock 供应商(验收用,完全确定性、零网络):
  * - token 规则:tokensIn = 全部消息 content 长度之和;tokensOut = 回复文本长度
- *   (均按 JS string.length)→ 配合路由表单价,费用可手算;
+ *   (均按 JS string.length)→ 配合路由表单价,费用可手算;多模态消息(ContentPart[])
+ *   取 text 部件长度 + 每张图 IMAGE_PART_TOKEN_ESTIMATE(见 ../content,纯文本口径不变);
  * - 预批:解析 prompt 中 [[PRE_GRADE_INPUT]] JSON,按与 A5 stub 完全一致的规则
  *   (第 1 步恒 ok,其余步骤 OCR 文本含 √{step} 才 ok)输出严格 JSON
  *   {ai_score, steps[], error_tags[]} —— 保证 A5 既有 23 个用例的预批分值不变;
@@ -50,7 +52,7 @@ export class MockProvider implements LlmProvider {
 
   async *chat(req: { model: string; messages: Msg[]; feature: AiFeature }): AsyncIterable<Chunk> {
     if (req.model === MOCK_BROKEN_MODEL) throw new Error('mock 供应商故障(测试用)');
-    const tokensIn = req.messages.reduce((s, m) => s + m.content.length, 0);
+    const tokensIn = messagesEstTokens(req.messages);
     const reply = this.replyFor(req.messages);
     // 分块输出覆盖流式;usage 按设计随最后一块给出
     const mid = Math.ceil(reply.length / 2);
@@ -59,7 +61,8 @@ export class MockProvider implements LlmProvider {
   }
 
   private replyFor(messages: Msg[]): string {
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const lastMsg = [...messages].reverse().find((m) => m.role === 'user');
+    const lastUser = lastMsg ? msgText(lastMsg) : '';
     const open = lastUser.indexOf(PRE_GRADE_INPUT_OPEN);
     if (open >= 0) {
       const close = lastUser.indexOf(PRE_GRADE_INPUT_CLOSE);
@@ -77,7 +80,7 @@ export class MockProvider implements LlmProvider {
       // fix-core A2:回显对话尾巴(末条触发消息本身除外),仅含 user/assistant 历史,
       // 不掺入 system 提示词/题目上下文,便于断言"换题后无旧题尾巴"。
       const convo = messages.filter((m) => m.role === 'user' || m.role === 'assistant');
-      const tail = convo.slice(0, -1).map((m) => `${m.role}=${m.content}`).join(' || ');
+      const tail = convo.slice(0, -1).map((m) => `${m.role}=${msgText(m)}`).join(' || ');
       return `${MOCK_ECHO_TAIL_PREFIX}<<${tail}>>`;
     }
     return `我们一步步来:先回顾题目条件,你觉得第一步该用什么方法?(mock 引导回复,提问长度 ${lastUser.length})`;
