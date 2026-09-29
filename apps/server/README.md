@@ -83,7 +83,7 @@ openapi.yaml 全部 `/admin/*` 接口,代码集中在 `src/admin/`(仅在 app.mo
 ## 简化口径(裁剪手册 1.1)与字段语义约定
 
 - AI 用量:只做 本月总额 + 按功能拆分 + 近 N 日曲线;额度只存 monthlyLimit/alertThreshold/overPolicy(告警动作本身由 A7 网关消费)。
-- 设置:仅 引导模式(ai.qaGuideOnly)与 使用时段(studentHours)可写,其余设置保持原值。
+- 设置:AI 开关(ai.*)与 使用时段(studentHours)可写,其余设置保持原值。**使用时段 2026-09-29 起不再生效**(学生任何时间可登录),字段只为契约兼容保留。
 - `Course.currentLesson` = 已 finished 讲次数;`nextLessonAt` = 未来最近一讲开始时间。
 - `attendanceRate` / `homeworkRate` 为 0–1 比例(到课率=已结束会话实际加入率;作业率=homework 交卷率),无数据 → null;
   roster 的 `attendance` 为 "实到/应到(已结束会话数)" 字符串,`homeworkAvg` 为得分率均值(0–100)。

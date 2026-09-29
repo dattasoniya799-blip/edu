@@ -1,18 +1,15 @@
-/** 平台设置(原型 a-settings,按裁剪表:只留「引导模式开关 + 使用时段」可改,其余固定默认值) */
+/** 平台设置(原型 a-settings,按裁剪表:只留「引导模式开关」可改,其余固定默认值;学生端使用时段 2026-09-29 已取消) */
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import type { OrgSettings } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, Skeleton, Switch, Tag, useToast } from '@qiming/ui';
+import { Button, Card, EmptyState, Skeleton, Switch, Tag, useToast } from '@qiming/ui';
 import { api } from '../api';
-import { Field, FormRow, RoleNote, TextInput } from '../components/controls';
-import { validateHours } from '../lib/validate';
 import { PageHead } from './Shell';
 
 export function Settings() {
   const [settings, setSettings] = useState<OrgSettings | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [hoursOpen, setHoursOpen] = useState(false);
   const { toast } = useToast();
 
   const load = useCallback(async () => {
@@ -43,13 +40,6 @@ export function Settings() {
     }
   };
 
-  const saveHours = async (start: string, end: string) => {
-    await api.put('/admin/settings', { body: { studentHours: { start, end } } });
-    toast('学生端使用时段已更新,对全机构生效');
-    setHoursOpen(false);
-    await load();
-  };
-
   return (
     <div>
       <PageHead title="平台设置" sub="AI 能力开关与安全策略 · 变更对全机构生效" />
@@ -57,7 +47,6 @@ export function Settings() {
         <Card><EmptyState text="设置加载失败" hint="请检查后端或 mock 是否就绪" action={<Button onClick={() => void load()}>重试</Button>} /></Card>
       ) : !settings ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Skeleton className="h-[260px] w-full !rounded-lg" />
           <Skeleton className="h-[260px] w-full !rounded-lg" />
         </div>
       ) : (
@@ -85,29 +74,8 @@ export function Settings() {
               </SettingRow>
             </div>
           </Card>
-          <Card title="账号与安全">
-            <div className="flex flex-col gap-4">
-              <SettingRow
-                title="学生端使用时段"
-                desc={`每日 ${settings.studentHours.start} – ${settings.studentHours.end} 之外,学生将无法登录`}
-                last
-              >
-                <button type="button" className="text-[13px] font-medium text-primary hover:underline" onClick={() => setHoursOpen(true)}>
-                  修改
-                </button>
-              </SettingRow>
-            </div>
-          </Card>
+          {/* [2026-09-29] 「账号与安全 · 学生端使用时段」已移除:学习时段整体取消,学生任何时间可登录。 */}
         </div>
-      )}
-
-      {settings && (
-        <HoursModal
-          open={hoursOpen}
-          initial={settings.studentHours}
-          onClose={() => setHoursOpen(false)}
-          onSave={saveHours}
-        />
       )}
     </div>
   );
@@ -122,61 +90,5 @@ function SettingRow({ title, desc, last, children }: { title: string; desc: stri
       </div>
       {children}
     </div>
-  );
-}
-
-/** 使用时段弹窗:HH:MM 校验 + start < end */
-function HoursModal({ open, initial, onClose, onSave }: {
-  open: boolean;
-  initial: { start: string; end: string };
-  onClose: () => void;
-  onSave: (start: string, end: string) => Promise<void>;
-}) {
-  const [start, setStart] = useState(initial.start);
-  const [end, setEnd] = useState(initial.end);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (open) { setStart(initial.start); setEnd(initial.end); setErrors({}); }
-  }, [open, initial]);
-
-  const submit = async () => {
-    const errs = validateHours(start, end);
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setBusy(true);
-    try {
-      await onSave(start, end);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      title="学生端使用时段"
-      onClose={onClose}
-      width={420}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={busy}>取消</Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>{busy ? '保存中…' : '保存'}</Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <FormRow>
-          <Field label="每日开始时间" error={errors.start}>
-            <TextInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-          </Field>
-          <Field label="每日结束时间" error={errors.end}>
-            <TextInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </Field>
-        </FormRow>
-        <RoleNote>时段外学生将无法登录;已登录的学生和正在进行的课堂不受影响。</RoleNote>
-      </div>
-    </Modal>
   );
 }

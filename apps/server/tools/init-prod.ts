@@ -101,7 +101,8 @@ async function main() {
       [orgName, JSON.stringify({
         // 2026-08-31 假功能下线:伴学旁白与 AI 诊断默认关(诊断当前为模板文案;伴学旁白服务端已不下发)
         ai: { qaGuideOnly: true, preGrading: true, classCompanion: false, diagnosis: false },
-        studentHours: { start: '06:00', end: '22:30' },
+        // 学习时段 2026-09-29 已取消,服务端不再读取;字段仍在契约 OrgSettings 里,写全天占位
+        studentHours: { start: '00:00', end: '23:59' },
       })]);
     const orgId = org.rows[0].id;
     const admin = await client.query(

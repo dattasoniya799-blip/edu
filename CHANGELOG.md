@@ -38,7 +38,7 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
-## 2026-09-29 · M0 收口与地基(`task/m0-foundation`,未合并)
+## 2026-09-29 · M0 收口与地基(`task/m0-foundation`,09-29 经批准合并进 `main`)
 
 - **M0-1 合并**:`task/kg-dual-track`、`task/anim-templates`、`task/docs-cleanup` 经批准进 `main`(`7d9e063` / `df49c83` / `593d53b`),每次合并后门禁全绿。
 - **M0-2 v2 标签**(`06a9591`):`tools/import-exams.ts` 支持 `kpCodes`,在该学科全部教材类图谱(v1 / v2 / zk53)里按 code 精确挂,查不到即失败。
@@ -58,8 +58,14 @@
 - **M0-8**:`docs/需求文档/2026-09-29-试点内容生产-开工单.md`(第一批 7 个 KP 约 41 题次、收题口径、课剧本模板 + 阿基米德原理金标样例、动画缺口、题图导入缺口)。
   - 新工具 `npm run coverage:pilot`(只读 JSON):39 KP 里 28 个零题,补到每 KP 5 道还差 183 题次。
 - 总计划补「M0 执行情况」、§七 第一批差异、§十 第 9 项;`docs/01`、`docs/README.md` 同步。
-- M0-5 学习时段口径待用户拍板,代码未动。不改契约、不改 schema。
-- 门禁:`check:all`(契约 85 paths / ui 84 / admin 76 / teacher 336 / student 146 / server build)+ `test:mock` + 鲜库全量 e2e 34 套件 363 测 + `check:labs`(`validate:anim` 179/179)全绿。
+- **M0-5 取消学习时段**(用户拍板:时段无所谓,直接删约束):
+  - 删学生登录的时段门禁与 `common/student-hours.ts`(连同 `ORG_TIMEZONE`)。
+  - `init-prod` 默认写全天。
+  - 管理端平台设置去掉「学生端使用时段」卡片与弹窗。
+  - e2e:删 D-2 时区用例;A3 改为「窄窗口也不拦登录」。
+  - 契约字段 `orgSettings.studentHours` 保留(仍可读写,服务端不再读取)。
+- 不改契约、不改 schema。
+- 门禁:`check:all`(契约 85 paths / ui 84 / admin 74 / teacher 336 / student 146 / server build)+ `test:mock` + 鲜库全量 e2e 34 套件 361 测 + `check:labs`(`validate:anim` 179/179)全绿。
 
 ## 2026-09-29 · 文档清理与闭环总计划(`task/docs-cleanup`,09-29 合并 `593d53b`)
 
@@ -283,7 +289,7 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 | 09-19 | `task/kg-dual-track` → `7d9e063` | **初中数理化双轨知识图谱**:53 清单 → 中考轨 `data/knowledge-graphs/zk53` 三张图;用 53 文案改造教材轨 v2(`body/methods/exam_points/zk_refs`);跨轨映射 `v2/mapping/zk53_to_v2.json`;`import-kp` 多目录 upsert + `db:import-kp:v2` + kp-v2 e2e;教师端「教材同步 / 中考冲刺」按 code 后缀选图(不动契约);图谱浏览器双轨过滤与 counterparts。`check:all` + `test:mock` 本机绿;09-29 经批准合并 |
 | 09-19 | `task/anim-templates` → `df49c83` | **初中动画模板体系**:锁壳改场景区——`labs/anim-templates` 的 `shell` + 两种桥(讲题白板 / playground),`build` 一份源出两壳 + `catalog.json`,`check` 做壳 diff / 静态红线 / playground 机械规则 / Playwright 双壳;23 种模板;三科知识点「要不要动画」分类(要 230 / 不要 466);按模板批量生成 174 个知识点动画实例(数学 65 + 物理 76 + 化学 33,`meta.kpNodeId` 挂教材轨 v2),连同旧文件 5 个 `validate:anim` 179/179;讲题白板动画改为从模板起点生成、壳 diff 只许改四区。不改契约、不改 schema;09-29 经批准合并 |
 | 09-29 | `task/docs-cleanup` → `593d53b` | **闭环总计划 + 文档清理**:讲课 → 讲题 → 回顾「完全版」总计划(试点二次函数 + 浮力,M0–M4);删 6 份已执行完的需求文档 |
-| 09-29 | `task/m0-foundation`(未合并) | **M0 收口与地基**:import-exams `kpCodes` + 试点题 v2 标签;网关多模态 + `qwen` + `bailian_cosyvoice`;讲题白板验收样例 3 道;第一批契约申请;内容开工单 + `coverage:pilot`。不改契约、不改 schema |
+| 09-29 | `task/m0-foundation`(09-29 合并) | **M0 收口与地基**:import-exams `kpCodes` + 试点题 v2 标签;网关多模态 + `qwen` + `bailian_cosyvoice`;**取消学习时段**;讲题白板验收样例 3 道;第一批契约申请;内容开工单 + `coverage:pilot`。不改契约、不改 schema |
 
 ---
 

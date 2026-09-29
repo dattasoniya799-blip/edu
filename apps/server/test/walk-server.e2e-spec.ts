@@ -6,7 +6,7 @@
  * - D-6 在册人数 ≤ 100:第 101 人 → 409,不落库
  * - G-2 storage 回看按扩展名给 Content-Type(png → image/png,未知 → octet-stream)
  * - E-3 工作台最近动态为可读文案(含目标名)
- * - D-2 学习时段按机构时区判定(纯函数 + 登录门禁)
+ * - D-2 学习时段按机构时区判定:2026-09-29 学习时段整体取消,用例已删
  * - F-1 含主观题的卷交卷后客观错题即时入账;出分后主观题补入且客观题不重复计数;错因回退知识点名
  * - F-5 出分后自动生成 correction 订正作业(只含答错的客观题,幂等)
  * 夹具:独立机构(13904 号段 / WALK-S 学号),afterAll 全量清理;跨租户 404 由既有套件覆盖,本套件用例均在自建机构内。
@@ -15,12 +15,11 @@ import { INestApplication } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { io as ioc } from 'socket.io-client';
-import { isWithinStudentHours, minutesOfDayIn } from '../src/common/student-hours';
 import { COURSE_ROSTER_MAX } from '../src/admin/courses.service';
 import { createWalkOrg, dropWalkOrg, WALK_PASSWORD, WalkFixture } from './fixtures/walk.fixtures';
 import { createApp, raw } from './fixtures/setup';
 
-describe('走查修复 · 服务端(停用即时吊销 / 登录文案 / 学号归一 / 人数上限 / MIME / 动态文案 / 时区 / 错题即时入账 / 订正作业)', () => {
+describe('走查修复 · 服务端(停用即时吊销 / 登录文案 / 学号归一 / 人数上限 / MIME / 动态文案 / 错题即时入账 / 订正作业)', () => {
   let app: INestApplication;
   let http: any;
   let port: number;
@@ -160,29 +159,6 @@ describe('走查修复 · 服务端(停用即时吊销 / 登录文案 / 学号�
     expect(texts.some((t) => t.includes('新建了教师') && t.includes('WALK动态教师'))).toBe(true);
     expect(texts.every((t) => !/admin\.|auth\./.test(t))).toBe(true);
     await raw.user.delete({ where: { id: BigInt(created.body.data.id) } });
-  });
-
-  // ================= D-2:时区 =================
-  it('D-2 学习时段按机构时区判定:同一 UTC 时刻在 Asia/Shanghai 与 UTC 判定不同;登录门禁按机构时区', async () => {
-    // 2026-01-01T00:30Z = 上海 08:30 / UTC 00:30
-    const now = new Date('2026-01-01T00:30:00Z');
-    expect(minutesOfDayIn(now, 'Asia/Shanghai')).toBe(8 * 60 + 30);
-    expect(minutesOfDayIn(now, 'UTC')).toBe(30);
-    const window = { studentHours: { start: '06:00', end: '22:30' } };
-    expect(isWithinStudentHours(window, now, 'Asia/Shanghai')).toBe(true);
-    expect(isWithinStudentHours(window, now, 'UTC')).toBe(false);
-    // 登录门禁:把窗口设成机构时区里「现在」之外的一小时 → 403 且文案带窗口;复原后 200
-    const cur = minutesOfDayIn(new Date(), 'Asia/Shanghai');
-    const hh = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    const start = (cur + 120) % 1440;
-    const end = (cur + 180) % 1440;
-    if (start < end) {
-      await raw.org.update({ where: { id: fx.orgId }, data: { settings: { studentHours: { start: hh(start), end: hh(end) } } } });
-      const blocked = await studentLogin(fx.s1No).expect(403);
-      expect(blocked.body.message).toContain('休息时段');
-    }
-    await raw.org.update({ where: { id: fx.orgId }, data: { settings: { studentHours: { start: '00:00', end: '23:59' } } } });
-    await studentLogin(fx.s1No).expect(200);
   });
 
   // ================= F-1 / F-5:错题即时入账 + 订正作业 =================
