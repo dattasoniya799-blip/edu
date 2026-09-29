@@ -1,0 +1,13 @@
+[
+ {"zk_code":"CHE-ZK-02-01-K01","name":"空气中氧气含量的测定","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"动的是红磷燃烧耗氧→瓶内压强减小→打开弹簧夹后水被压入瓶内的过程，以及漏气/红磷不足等误差因素如何改变液面上升比例；不变的是O2约占1/5这一真实值，学生需要亲手改变“是否漏气”“红磷是否足量”才能理解误差从哪来。"},
+ {"zk_code":"CHE-ZK-02-01-K02","name":"空气的成分","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"各气体体积分数、用途都是需要记住的数据与事实，没有连续变化过程可演示。"},
+ {"zk_code":"CHE-ZK-02-01-K03","name":"纯净物和混合物","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"判断依据是“由几种物质组成”，属于定义辨析，举反例（如冰水混合物）即可讲清。"},
+ {"zk_code":"CHE-ZK-02-01-K04","name":"保护大气环境","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"污染物来源、危害与防治措施是需要记忆的事实清单，静态图表已足够。"},
+ {"zk_code":"CHE-ZK-02-02-K01","name":"氧气的物理性质","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"颜色、密度、三态温度等是需要记住的数据，没有变量—不变量结构。"},
+ {"zk_code":"CHE-ZK-02-02-K02","name":"氧气的化学性质","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"combustion","kind_name":"燃烧与灭火","notes":"动的是氧气浓度（空气21% vs 纯氧）改变同一可燃物燃烧剧烈程度（火星四射/火光明暗），不变的是生成物种类；学生需要拖动“氧气浓度”滑块才能发现浓度—剧烈程度的规律。"},
+ {"zk_code":"CHE-ZK-02-02-K03","name":"化合反应、氧化反应","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"二者是交叉关系，用一张文字/集合关系图举例说明即可，不需要交互演示。"},
+ {"zk_code":"CHE-ZK-02-03-K01","name":"氧气的工业制法","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"分离液态空气利用沸点不同先后蒸发，属于单一事实性流程，标注图即可讲清原理。"},
+ {"zk_code":"CHE-ZK-02-03-K02","name":"氧气的实验室制法","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"动的是“查装定点收离熄”的操作顺序与其后果（如先熄灯后移导管会倒吸），不变的是反应原理；学生需要在装置上按顺序操作才能理解为什么顺序不能颠倒。"},
+ {"zk_code":"CHE-ZK-02-03-K03","name":"催化剂","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"reaction-rate-graph","kind_name":"反应速率图像","notes":"动的是加/不加二氧化锰时氧气生成量随时间上升的快慢（曲线斜率不同），不变的是最终氧气总量和二氧化锰的质量、化学性质；这是“一变两不变”的经典曲线对比场景。（新建理由：现有种子里没有覆盖“反应速率-时间”曲线这一变量-不变量结构，与particle-recombine的微观重组、lab-apparatus的装置操作都不同，故新建。）"},
+ {"zk_code":"CHE-ZK-02-03-K04","name":"分解反应","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"“一变多”的定义和通式，举例即可讲清，不需要动画演示。"}
+]

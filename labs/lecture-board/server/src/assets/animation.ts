@@ -8,7 +8,29 @@ import type { Animation, BoardScript, FlowItem } from '../../../shared/schema'
 import { unusedHtmlActions } from '../board-discipline'
 import { redact } from '../config'
 import type { ChatMessage, ChatPort } from '../ports'
-import { checkHtmlRuntime, checkHtmlStatic, fallbackSvg, HTML_MAX_BYTES } from './animation-html'
+import { checkHtmlRuntime, checkHtmlStatic, fallbackSvg, HTML_MAX_BYTES, HTML_MAX_BYTES_TEMPLATE } from './animation-html'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ANIM_TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../anim-templates')
+
+export function loadLectureTemplate(kind: string | undefined): string | undefined {
+  if (!kind) return undefined
+  const path = join(ANIM_TEMPLATES_DIR, 'dist/lecture', `${kind}.html`)
+  return existsSync(path) ? readFileSync(path, 'utf8') : undefined
+}
+
+export function builtTemplateKinds(): { id: string; name: string; fits: string[] }[] {
+  const path = join(ANIM_TEMPLATES_DIR, 'dist/catalog.json')
+  if (!existsSync(path)) return []
+  try {
+    const doc = JSON.parse(readFileSync(path, 'utf8')) as { kinds?: { id: string; name: string; fits?: string[]; status?: string }[] }
+    return (doc.kinds ?? []).filter((k) => k.status === 'built').map((k) => ({ id: k.id, name: k.name, fits: k.fits ?? [] }))
+  } catch {
+    return []
+  }
+}
 
 /** 剧本里对某张 html 动画用到的全部 do.name */
 export function usedActionNames(script: BoardScript, animationId: string): string[] {
@@ -30,7 +52,7 @@ const HTML_SYSTEM_PROMPT = `你给中学讲题白板写一张「动画卡」:一
 只输出 HTML(可以放在 \`\`\`html 围栏里),不要任何解释。
 
 硬要求(服务端会逐条静态扫描 + 无头浏览器跑一遍,任一不过就作废):
-1. 一个文件搞定:内联 <style> 与 <script>,**不许** fetch(、XMLHttpRequest、import(、<script src=、<link href=,不许出现任何 http:// 或 https:// 地址(要内嵌图片只能用 data:)。总大小 ≤ ${HTML_MAX_BYTES / 1024} KB。
+1. 一个文件搞定:内联 <style> 与 <script>,**不许** fetch(、XMLHttpRequest、import(、<script src=、<link href=,不许出现任何 http:// 或 https:// 地址(要内嵌图片只能用 data:)。从零写时总大小 ≤ ${HTML_MAX_BYTES / 1024} KB;从模板改时 ≤ ${HTML_MAX_BYTES_TEMPLATE / 1024} KB。
 2. **画布必须真的占满容器,内容必须真的占满画布**(这是最容易画错的地方,历史上多次翻车:画面缩在左上角一小块):
    - html/body: \`margin:0;padding:0;width:100%;height:100%;overflow:hidden\`。
    - <canvas> 或 <svg> 本身: CSS \`width:100%;height:100%;display:block\`(不要用 height:auto,也不要留死板的 16:10 letterbox——容器多高就画多高)。
@@ -64,18 +86,35 @@ const HTML_SYSTEM_PROMPT = `你给中学讲题白板写一张「动画卡」:一
 7. 图形要画准:题目给了长度/角度就按比例算坐标,不要凭感觉摆;关键点标上字母(A、B、E′ 这类单字母可以写在图上)。
 8. 初始状态是「还没开始演示」的样子(画出静态图形即可),具体演示由 do(name) 触发。`
 
-function buildHtmlUserMessage(o: { purpose: string; actionNames: string[]; problemText: string; answerText: string }): string {
-  return [
+function buildHtmlUserMessage(o: {
+  purpose: string
+  actionNames: string[]
+  problemText: string
+  answerText: string
+  templateHtml?: string
+}): string {
+  const common = [
     `题目(供你理解要演示什么):\n${o.problemText}`,
     o.answerText ? `答案(结论以此为准,图形要和它自洽):\n${o.answerText}` : '',
     `这张动画要演示:${o.purpose}`,
     o.actionNames.length
       ? `剧本会按顺序调用这些动作名,每个都要实现:${o.actionNames.map((n) => `do("${n}")`).join('、')}`
-      : '剧本暂时只用 do("play") 一个动作。',
-    '请输出这张动画卡的完整 HTML。'
+      : '剧本暂时只用 do("play") 一个动作。'
   ]
-    .filter(Boolean)
-    .join('\n\n')
+  if (o.templateHtml) {
+    return [
+      ...common,
+      '下面是一份已验收的模板 HTML。你只能修改四个区:<!-- PRD:BEGIN/END -->、<!-- META:BEGIN/END -->、<!-- PARAMS:BEGIN/END -->、<!-- SCENE:BEGIN/END -->;四区之外一个字节都不能改(服务端会逐字节比对)。',
+      '场景代码只经 ctx 与壳交互(ctx.tokens 取颜色、ctx.cur 取参数、ctx.reveal/say/tween/after 控制演示)。',
+      '---- 模板开始 ----',
+      o.templateHtml,
+      '---- 模板结束 ----',
+      '请输出改过四区之后的完整 HTML。'
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+  }
+  return [...common, '请输出这张动画卡的完整 HTML。'].filter(Boolean).join('\n\n')
 }
 
 function extractHtml(raw: string): string {
@@ -91,7 +130,7 @@ export interface HtmlBuildResult {
   html?: string
   svg?: string
   /** 走了哪条路:一轮过 / 重生成后过 / 降级 */
-  path: 'first-pass' | 'regenerated' | 'fallback-static'
+  path: 'first-pass' | 'regenerated' | 'template-html' | 'template-html-regen' | 'fallback-static'
   attempts: number
   issues: string[]
   ms: number
@@ -108,15 +147,18 @@ export async function buildHtmlAnimation(
     actionNames: string[]
     problemText: string
     answerText: string
+    templateKind?: string
     timeoutMs?: number
     onCall?: (info: { label: string; ms: number; messages: ChatMessage[]; raw: string }) => void
   }
 ): Promise<HtmlBuildResult> {
   const started = Date.now()
   const actionNames = o.actionNames.length ? o.actionNames : ['play']
+  const templateHtml = loadLectureTemplate(o.templateKind)
+  const usedTemplate = Boolean(templateHtml)
   const baseMessages: ChatMessage[] = [
     { role: 'system', content: HTML_SYSTEM_PROMPT },
-    { role: 'user', content: buildHtmlUserMessage({ ...o, actionNames }) }
+    { role: 'user', content: buildHtmlUserMessage({ ...o, actionNames, templateHtml }) }
   ]
   const allIssues: string[] = []
   let messages = baseMessages
@@ -133,7 +175,7 @@ export async function buildHtmlAnimation(
       continue
     }
 
-    const issues = checkHtmlStatic(html)
+    const issues = checkHtmlStatic(html, templateHtml ? { templateHtml } : undefined)
     if (!issues.length) {
       const runtime = await checkHtmlRuntime(html, actionNames)
       issues.push(...runtime.issues)
@@ -145,7 +187,7 @@ export async function buildHtmlAnimation(
       return {
         kind: 'html',
         html,
-        path: attempt === 0 ? 'first-pass' : 'regenerated',
+        path: usedTemplate ? (attempt === 0 ? 'template-html' : 'template-html-regen') : attempt === 0 ? 'first-pass' : 'regenerated',
         attempts: attempt + 1,
         issues: allIssues,
         ms: Date.now() - started

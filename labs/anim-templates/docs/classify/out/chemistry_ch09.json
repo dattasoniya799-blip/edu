@@ -1,0 +1,15 @@
+[
+ {"zk_code":"CHE-ZK-09-01-K01","name":"溶液的形成","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"溶质分子或离子在溶剂分子作用下扩散并均匀分散，对比未溶固体不计入溶质；不变的是均一稳定，变的是粒子从聚集到分散。"},
+ {"zk_code":"CHE-ZK-09-01-K02","name":"物质的溶解性","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"solubility-curve","kind_name":"溶解度曲线","notes":"切换水与汽油作溶剂，对比碘和高锰酸钾谁溶谁不溶；不变的是溶解性由溶质溶剂本身决定，变的是同一溶质换溶剂结果完全不同。"},
+ {"zk_code":"CHE-ZK-09-01-K03","name":"溶解时的吸热或放热现象","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"等量氯化钠、硝酸铵、氢氧化钠溶于等量水，对比温度几乎不变、降低、升高；微观上扩散吸热与水合放热谁占优决定宏观温度。"},
+ {"zk_code":"CHE-ZK-09-01-K04","name":"溶液的应用","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"生理盐水、植物吸收养料等是应用举例。"},
+ {"zk_code":"CHE-ZK-09-01-K05","name":"乳浊液和悬浊液","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"粒子直径分层与溶液对照用一张尺度图即可。"},
+ {"zk_code":"CHE-ZK-09-02-K01","name":"饱和溶液与不饱和溶液","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"solubility-curve","kind_name":"溶解度曲线","notes":"向一定量水中持续加溶质至有剩余，再升温或加水看固体能否继续溶解；对氢氧化钙则升温反而析出。不变的是必须指明温度和溶剂量。"},
+ {"zk_code":"CHE-ZK-09-02-K02","name":"结晶","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"降温结晶与蒸发结晶的选用由溶解度曲线(09-02-K04)斜率直接决定。"},
+ {"zk_code":"CHE-ZK-09-02-K03","name":"溶解度","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"一定温度100g溶剂达饱和时所溶克数就是09-02-K04曲线上点的读法。"},
+ {"zk_code":"CHE-ZK-09-02-K04","name":"溶解度曲线","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"solubility-curve","kind_name":"溶解度曲线","notes":"在曲线上改温度看溶解度升降，判断点在线下方为不饱和、上方为饱和加固体；对比陡升与缓升物质，决定用降温还是蒸发提纯。"},
+ {"zk_code":"CHE-ZK-09-03-K01","name":"溶质的质量分数","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"溶质质量与溶液质量之比的定义及与溶解度换算是计算关系。"},
+ {"zk_code":"CHE-ZK-09-03-K02","name":"有关溶质质量分数的计算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"稀释增浓列式是纯计算步骤。"},
+ {"zk_code":"CHE-ZK-09-03-K03","name":"一定溶质质量分数的溶液的配制","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"计算称量量取溶解装瓶及俯视仰视误差是操作规范，图示更好。"},
+ {"zk_code":"CHE-ZK-09-03-K04","name":"粗盐中难溶性杂质的去除","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"溶解过滤蒸发及玻璃棒三项作用是分离操作规范，图示短视频足够。"}
+]

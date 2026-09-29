@@ -1,0 +1,13 @@
+[
+{"zk_code":"MATH-ZK-09-01-K01","name":"一元二次方程","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三要素定义,记住即可"},
+{"zk_code":"MATH-ZK-09-01-K02","name":"一元二次方程的一般形式","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"ax²+bx+c=0的书写规范,记住即可"},
+{"zk_code":"MATH-ZK-09-01-K03","name":"一元二次方程的根","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"根的定义与代入检验,代入是纯计算"},
+{"zk_code":"MATH-ZK-09-02-K01","name":"直接开平方法解一元二次方程","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"按p的正负分三种情况计算,是计算规则"},
+{"zk_code":"MATH-ZK-09-02-K02","name":"配方法解一元二次方程","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"移项系数化1配方开方四步,是计算流程"},
+{"zk_code":"MATH-ZK-09-02-K03","name":"一元二次方程根的判别式","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"coord-function","kind_name":"坐标系函数族","notes":"动的是拖动a、b、c时抛物线y=ax²+bx+c的位置随之变化,不变的是判别式Δ的符号始终决定图象与x轴交点个数(Δ>0两交点、Δ=0一交点、Δ<0无交点),把抽象的判别式和图象直观对应起来"},
+{"zk_code":"MATH-ZK-09-02-K04","name":"公式法解一元二次方程","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"代入求根公式计算,是计算规则"},
+{"zk_code":"MATH-ZK-09-02-K05","name":"因式分解法解一元二次方程","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"因式积为0则至少一个因式为0,是逻辑计算规则"},
+{"zk_code":"MATH-ZK-09-02-K06","name":"一元二次方程根与系数的关系","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"韦达定理公式,记住套用即可"},
+{"zk_code":"MATH-ZK-09-03-K01","name":"列一元二次方程解应用题的一般步骤","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"审设找列解验答口诀,记住即可"},
+{"zk_code":"MATH-ZK-09-03-K02","name":"列一元二次方程解应用题的常见类型","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"增长率、面积、传染、销售、比赛等公式总结,记住套用即可"}
+]

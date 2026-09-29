@@ -1,0 +1,15 @@
+[
+ {"zk_code":"PHY-ZK-20-01-K01","name":"磁现象","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"磁极、同名相斥异名相吸及磁化方法用对照图即可讲清。"},
+ {"zk_code":"PHY-ZK-20-01-K02","name":"磁场和磁感线","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"electromagnet","kind_name":"电与磁","notes":"在条形、蹄形及地磁场中拖动小磁针，观察N极指向与磁感线切线一致；切换异名相对与同名相对看疏密和形状。不变的是磁感线外部N回S且不相交。"},
+ {"zk_code":"PHY-ZK-20-02-K01","name":"电流的磁效应","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"electromagnet","kind_name":"电与磁","notes":"通断直导线电流并反向，观察小磁针偏转出现、消失与反向；不变的是通电才有磁场，方向由电流方向决定而与电流大小无关。"},
+ {"zk_code":"PHY-ZK-20-02-K02","name":"探究通电螺线管外部磁场的方向","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"electromagnet","kind_name":"电与磁","notes":"改变电流绕向，用四周小磁针判断两端极性，看到外部磁场与条形磁体相似；决定极性的是电流绕向。"},
+ {"zk_code":"PHY-ZK-20-02-K03","name":"安培定则","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"右手螺旋定则是20.2-K02螺线管极性实验的判定口诀，不必单做。"},
+ {"zk_code":"PHY-ZK-20-03-K01","name":"电磁铁","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"通断电控磁性有无、电流控强弱、方向控磁极，由探究磁性强弱(20.3-K02)动画直接呈现。"},
+ {"zk_code":"PHY-ZK-20-03-K02","name":"探究影响电磁铁磁性强弱的因素","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"electromagnet","kind_name":"电与磁","notes":"用滑动变阻器改电流、串联不同匝数电磁铁，以吸引大头针数目比较磁性；匝数一定电流越大越强，电流一定匝数越多越强。"},
+ {"zk_code":"PHY-ZK-20-03-K03","name":"电磁继电器","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"控制电路通电吸合衔铁、断电弹簧拉回两幅对照图即可讲清工作过程。"},
+ {"zk_code":"PHY-ZK-20-04-K01","name":"探究磁场对通电导线的作用","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"electromagnet","kind_name":"电与磁","notes":"对调电源或蹄形磁体磁极，观察导体棒受力方向单独反向则反向、同时反向则不变；本质是电能转化为机械能。"},
+ {"zk_code":"PHY-ZK-20-04-K02","name":"电动机","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"electromagnet","kind_name":"电与磁","notes":"转动线圈并在越过平衡位置时由换向器自动改电流方向，观察持续转动；改电流或磁场之一则转向变，两者都改则转向不变。"},
+ {"zk_code":"PHY-ZK-20-05-K01","name":"探究导体在磁场中运动时产生感应电流的条件","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"electromagnet","kind_name":"电与磁","notes":"对比切割与沿磁场方向移动、闭合与断开，以及只改切割方向或只改磁场方向，看灵敏电流计是否偏转及方向；不变的是闭合且切割才有感应电流。"},
+ {"zk_code":"PHY-ZK-20-05-K02","name":"电磁感应","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"定义、条件和机械能变电能是20.5-K01实验结论的表述。"},
+ {"zk_code":"PHY-ZK-20-05-K03","name":"发电机","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"线圈在磁场中转动切割产生交流电，是20.5-K01切割条件动画转成连续旋转的应用阶段，不必单片。"}
+]

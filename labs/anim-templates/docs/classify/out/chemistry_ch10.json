@@ -1,0 +1,13 @@
+[
+ {"zk_code":"CHE-ZK-10-01-K01","name":"酸碱指示剂","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"石蕊酸红碱蓝、酚酞遇碱变红是溶液酸碱度pH(10.1-K02)动画测液时的显色层。"},
+ {"zk_code":"CHE-ZK-10-01-K02","name":"溶液酸碱度的表示——pH","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"ph-neutralize","kind_name":"pH 与中和","notes":"用试纸测不同溶液并对比先润湿再测：酸性读数偏大、碱性偏小；同时显示石蕊酚酞颜色。不变的是pH<7酸性、=7中性、>7碱性。"},
+ {"zk_code":"CHE-ZK-10-02-K01","name":"常见的酸","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"盐酸硫酸的状态、挥发性、用途是物质性质记忆。"},
+ {"zk_code":"CHE-ZK-10-02-K02","name":"酸的化学性质","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"metal-activity","kind_name":"金属活动性置换","notes":"酸分别与氢前金属、氧化铁或氧化铜反应，对比气泡快慢和溶液变色；微观共性是都解离出H+。与中和动画分工：本片管金属和氧化物，中和管H+与OH-。"},
+ {"zk_code":"CHE-ZK-10-02-K03","name":"常见的碱","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"氢氧化钠氢氧化钙的俗名、溶解性、腐蚀性是物质记忆。"},
+ {"zk_code":"CHE-ZK-10-02-K04","name":"碱的化学性质","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"指示剂变色与碱+酸由中和反应(10.2-K05)覆盖，碱+CO2已在二氧化碳性质(06-02-K01)出现。"},
+ {"zk_code":"CHE-ZK-10-02-K05","name":"中和反应","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"ph-neutralize","kind_name":"pH 与中和","notes":"向滴有酚酞的氢氧化钠中滴加稀盐酸，观察红色褪去和pH下降，微观H+与OH-结合成水；不变的是实质离子方程式，变的是酸碱相对用量决定终点。"},
+ {"zk_code":"CHE-ZK-10-03-K01","name":"常见的盐","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"氯化钠、碳酸钠、碳酸氢钠、碳酸钙的俗名用途是物质记忆。"},
+ {"zk_code":"CHE-ZK-10-03-K02","name":"复分解反应","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"任选两种化合物交换离子，只有生成沉淀、气体或水时反应发生；不变的是化合价不变，变的是离子能否结合成那三类产物。"},
+ {"zk_code":"CHE-ZK-10-03-K03","name":"盐的性质","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"盐与金属、酸、碱、盐的反应已由金属活动性(08-02-K04)和复分解(10.3-K02)覆盖。"},
+ {"zk_code":"CHE-ZK-10-03-K04","name":"化肥","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"氮磷钾肥作用及铵态氮肥不能与碱混施是使用规则记忆。"}
+]

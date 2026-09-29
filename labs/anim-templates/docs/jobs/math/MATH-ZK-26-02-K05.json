@@ -1,0 +1,47 @@
+{
+ "zk_code": "MATH-ZK-26-02-K05",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "守恒",
+ "notes": "动的是相似比k的滑块,对应边、高、中线按k缩放,面积却按k²缩放,需要改k才能把长度比与面积比分开",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-相似三角形的性质.html",
+ "kp": {
+  "name": "相似三角形的性质",
+  "zk_code": "MATH-ZK-26-02-K05",
+  "v2_codes": [
+   "MATH-9B-32-02-10",
+   "MATH-9B-32-02-11",
+   "MATH-9B-32-02-12"
+  ],
+  "stars": 1,
+  "chapter": "第26章 相似",
+  "section": "26.2",
+  "body": "若 \\(\\triangle ABC\\sim\\triangle A'B'C'\\)，则对应边成比例、对应角相等：\\(\\dfrac{AB}{A'B'}=\\dfrac{BC}{B'C'}=\\dfrac{AC}{A'C'}\\)，\\(\\angle A=\\angle A'\\)，\\(\\angle B=\\angle B'\\)，\\(\\angle C=\\angle C'\\)。\n\n相似三角形对应线段的比等于相似比，包括对应高、对应中线、对应角平分线。周长比等于相似比，面积比等于相似比的平方。",
+  "summary": "已经相似后，对应角相等、对应边成比例，就可以求未知边角。对应边要找对着对应角的那一组，相似比写反未知量就反。",
+  "typical_tasks": [
+   "能在证完相似后，按对应顶点写出对应边的比例式并求出未知边",
+   "能由对应角相等求出未知角"
+  ],
+  "common_mistakes": [
+   "对应边没有找对着对应角的那一组，比例式左右配错"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

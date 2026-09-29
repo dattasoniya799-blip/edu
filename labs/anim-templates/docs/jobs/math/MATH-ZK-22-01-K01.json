@@ -1,0 +1,46 @@
+{
+ "zk_code": "MATH-ZK-22-01-K01",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "守恒",
+ "notes": "动的是拖动直角顶点改变两直角边,斜边上的中线跟着动,不变的是中线长始终等于斜边一半,且30°所对直角边始终是斜边一半",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-直角三角形的性质定理.html",
+ "kp": {
+  "name": "直角三角形的性质定理",
+  "zk_code": "MATH-ZK-22-01-K01",
+  "v2_codes": [
+   "MATH-8A-13-03-03",
+   "MATH-8A-15-03-05"
+  ],
+  "stars": 1,
+  "chapter": "第22章 勾股定理",
+  "section": "22.1",
+  "body": "1. 直角三角形的两个锐角互余。反过来，有两个角互余的三角形是直角三角形。\n2. 直角三角形斜边上的中线等于斜边的一半。\n\n相关结论：\n\n- \\(30^\\circ\\) 所对的直角边等于斜边的一半。\n- 如果一条直角边等于斜边的一半，那么这条直角边所对的锐角等于 \\(30^\\circ\\)。\n- 如果三角形一边上的中线等于这边的一半，那么这个三角形是直角三角形。",
+  "summary": "直角三角形里已经有一个角是 90 度,剩下的两个角加起来正好是 90 度,这两个角互为余角。反过来,只要一个三角形里有两个角互余,它就是直角三角形。",
+  "typical_tasks": [
+   "能在直角三角形中,由一个锐角的度数求出另一个锐角的度数",
+   "能反过来利用『两角互余』判定一个三角形是直角三角形"
+  ],
+  "common_mistakes": [
+   "只记住『直角三角形两锐角互余』这一个方向,忘了它的逆命题——两角互余的三角形是直角三角形——同样成立"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

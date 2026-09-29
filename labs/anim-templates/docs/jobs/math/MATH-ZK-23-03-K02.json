@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-23-03-K02",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "守恒",
+ "notes": "动的是拖动三角形三个顶点,中位线跟着平移伸缩,不变的是它始终平行于第三边且等于第三边一半",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-三角形中位线定理.html",
+ "kp": {
+  "name": "三角形中位线定理",
+  "zk_code": "MATH-ZK-23-03-K02",
+  "v2_codes": [
+   "MATH-8B-21-02-11"
+  ],
+  "stars": 1,
+  "chapter": "第23章 平行四边形",
+  "section": "23.3",
+  "body": "三角形的中位线平行于第三边，并且等于第三边的一半。\n\n三条中位线把三角形分成四个全等的小三角形，每个小三角形的周长是原三角形周长的一半，每个小三角形的面积是原三角形面积的四分之一。",
+  "summary": "连接三角形两边中点的线段叫中位线,它和第三边平行,长度是第三边的一半。中位线连的是两边中点,中线连的是顶点和对边中点,两者定义不同。",
+  "typical_tasks": [
+   "能在三角形中画出中位线,并利用『平行于第三边、等于第三边一半』求出相关线段的长度",
+   "能区分三角形的中位线和中线,不把两者的定义、性质混用"
+  ],
+  "common_mistakes": [
+   "把中位线和中线当成同一条线段,忘了中位线连接的是两条边的中点,中线连接的是一个顶点和对边中点"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

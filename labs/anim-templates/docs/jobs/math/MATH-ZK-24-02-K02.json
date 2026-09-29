@@ -1,0 +1,44 @@
+{
+ "zk_code": "MATH-ZK-24-02-K02",
+ "kind": "circle",
+ "kind_name": "圆",
+ "cognitive": "守恒",
+ "notes": "动的是拖动弦的位置与长度,过圆心的垂线跟着切弦,不变的是垂线始终平分弦及弦所对的两条弧",
+ "template": "labs/anim-templates/dist/playground/circle.html",
+ "out": "labs/playground/public/animations/初中/数学-垂径定理.html",
+ "kp": {
+  "name": "垂径定理",
+  "zk_code": "MATH-ZK-24-02-K02",
+  "v2_codes": [
+   "MATH-9A-29-02-01",
+   "MATH-9A-29-02-02"
+  ],
+  "stars": 1,
+  "chapter": "第24章 圆",
+  "section": "24.2",
+  "body": "**垂径定理**：垂直于弦的直径平分弦，并且平分弦所对的两条弧。\n\n**推论**：平分弦（不是直径）的直径垂直于弦，并且平分弦所对的两条弧。\n\n一条直线如果具备：经过圆心、垂直于弦、平分弦（被平分的弦不是直径）、平分弦所对的劣弧、平分弦所对的优弧这五条中的任意两条，则必然具备其余的三条，简称“知二推三”。",
+  "summary": "过圆心并且垂直于弦的直径，会平分这条弦，也平分弦所对的两条弧。条件必须同时有“过圆心”和“垂直于弦”，随便一条垂线不能当直径用。",
+  "typical_tasks": [
+   "能根据垂直于弦的直径，判断弦被平分以及所对两弧被平分",
+   "能在圆中作出圆心到弦的垂线，并说明它为什么经过圆心"
+  ],
+  "common_mistakes": [
+   "把任意一条垂直于弦的直线都当成直径，忘了必须过圆心"
+  ]
+ },
+ "preset": {
+  "name": "弦心距 0.4",
+  "values": {
+   "d": 0.4
+  }
+ },
+ "actions": {
+  "play": "自动演示:弦从靠近圆心滑到较远,垂径始终平分它",
+  "nearCenter": "弦靠近圆心",
+  "showSplit": "揭示平分读数",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "d": "弦心距"
+ }
+}

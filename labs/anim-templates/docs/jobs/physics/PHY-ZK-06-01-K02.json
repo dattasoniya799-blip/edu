@@ -1,0 +1,45 @@
+{
+ "zk_code": "PHY-ZK-06-01-K02",
+ "kind": "force-diagram",
+ "kind_name": "受力分析",
+ "cognitive": "变换",
+ "notes": "施加力后演示物体发生形变(弹簧压缩)或运动状态改变(小球加速/转向)两种效果分别发生;不变的是力的存在是两种效果的共同前提。",
+ "template": "labs/anim-templates/dist/playground/force-diagram.html",
+ "out": "labs/playground/public/animations/初中/物理-力的作用效果.html",
+ "kp": {
+  "name": "力的作用效果",
+  "zk_code": "PHY-ZK-06-01-K02",
+  "v2_codes": [
+   "PHY-8B-07-01-02"
+  ],
+  "stars": 0.7,
+  "chapter": "第6章 力",
+  "section": "6.1",
+  "body": "力能改变物体的形状，使之发生形变；也能改变物体的运动状态（速度大小或方向）。撑竿弯曲是形变，踢球使球加速、拦网改变球的方向是运动状态变化。运动状态变了，物体一定受力；受了力，运动状态却不一定变，也可能只发生形变。",
+  "summary": "力能改变物体的形状（发生形变），也能改变物体的运动状态。物体运动状态改变一定受了力，但受力不一定改变运动状态。",
+  "typical_tasks": [
+   "能举例说明力使物体发生形变、改变运动状态（速度大小或方向）的现象",
+   "能判断物体运动状态发生变化时一定受了力，而受力时运动状态不一定发生变化"
+  ],
+  "common_mistakes": [
+   "由“物体受到了力”直接推出“物体一定在运动或一定加速”，忽略受力也可能只是发生了形变而没有改变运动状态"
+  ]
+ },
+ "preset": {
+  "name": "平衡 4N",
+  "values": {
+   "FL": 4,
+   "FR": 4
+  }
+ },
+ "actions": {
+  "play": "自动演示:先不平衡再调到平衡",
+  "balance": "把两力调相等",
+  "unbalance": "加大右力",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "FL": "左力 N",
+  "FR": "右力 N"
+ }
+}

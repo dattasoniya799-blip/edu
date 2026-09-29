@@ -1,0 +1,46 @@
+{
+ "zk_code": "MATH-ZK-25-03-K01",
+ "kind": "transform",
+ "kind_name": "变换",
+ "cognitive": "变换",
+ "notes": "动的是图形绕点O转过一个角,每一点沿圆弧走,不变的是到旋转中心的距离,需要亲手改中心、方向和转角才理解三要素",
+ "template": "labs/anim-templates/dist/playground/transform.html",
+ "out": "labs/playground/public/animations/初中/数学-旋转的相关概念.html",
+ "kp": {
+  "name": "旋转的相关概念",
+  "zk_code": "MATH-ZK-25-03-K01",
+  "v2_codes": [
+   "MATH-9A-28-01-01"
+  ],
+  "stars": 0.7,
+  "chapter": "第25章 图形的轴对称、平移与旋转",
+  "section": "25.3",
+  "body": "把一个平面图形绕平面内某一点 \\(O\\) 转动一个角度，叫作图形的旋转，这个点 \\(O\\) 叫作旋转中心，转动的角叫作旋转角。\n\n旋转由旋转中心、旋转方向与旋转角决定。旋转中心可以在图形上，也可以在图形外。旋转三要素：旋转中心、旋转方向和旋转角。",
+  "summary": "旋转是把图形绕一个定点转过一定角度，要说清中心、方向和角度。会认这三要素，才不会把平移、翻折误当成旋转。",
+  "typical_tasks": [
+   "能指出一次旋转的旋转中心、旋转方向和旋转角",
+   "能说明题中不给旋转方向时，为什么要按顺时针、逆时针分类讨论"
+  ],
+  "common_mistakes": [
+   "只给旋转角、不给方向，就当成对应点位置唯一",
+   "旋转中心在图形外时找不到，只在图形上找不动点"
+  ]
+ },
+ "preset": {
+  "name": "翻折完成",
+  "values": {
+   "u": 1,
+   "dx": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先翻折再平移,最后标对应点",
+  "flip": "翻折到对称位置",
+  "slide": "平移一段",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "u": "翻折进度",
+  "dx": "平移量"
+ }
+}

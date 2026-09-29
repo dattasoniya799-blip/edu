@@ -1,0 +1,10 @@
+[
+{"zk_code":"MATH-ZK-03-01-K01","name":"二次根式的定义","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"形式定义,记住样式即可"},
+{"zk_code":"MATH-ZK-03-01-K02","name":"二次根式有意义的条件","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"判断被开方数≥0是代入检验的计算题"},
+{"zk_code":"MATH-ZK-03-01-K03","name":"二次根式的性质","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"套用性质做化简是计算步骤,表格已列清区别"},
+{"zk_code":"MATH-ZK-03-02-K01","name":"二次根式的乘法","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"被开方数相乘的运算法则,是计算规则"},
+{"zk_code":"MATH-ZK-03-02-K02","name":"二次根式的除法","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"被开方数相除的运算法则,是计算规则"},
+{"zk_code":"MATH-ZK-03-02-K03","name":"最简二次根式","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"两条判定标准是记忆型定义"},
+{"zk_code":"MATH-ZK-03-02-K04","name":"二次根式的加减","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"化成最简后合并同类根式,是计算步骤"},
+{"zk_code":"MATH-ZK-03-02-K05","name":"二次根式的混合运算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"运算顺序规定,记住即可"}
+]

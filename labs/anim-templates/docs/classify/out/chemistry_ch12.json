@@ -1,0 +1,4 @@
+[
+ {"zk_code":"CHE-ZK-12-01-K01","name":"实验室制取氧气、二氧化碳、氢气的比较","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"切换O2、CO2、H2，对照试剂原理、发生装置（固体加热或固液常温）、排水或排空气收集及检验验满验纯；不变的是发生装置看状态和条件、收集看密度溶解性。"},
+ {"zk_code":"CHE-ZK-12-01-K02","name":"实验室制取气体的流程","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"从选原理到拆洗仪器的步骤及启普发生器控反应，是12-01-K01三气对照动画的操作流程层。"}
+]

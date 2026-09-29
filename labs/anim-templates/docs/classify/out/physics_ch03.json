@@ -1,0 +1,11 @@
+[
+ {"zk_code":"PHY-ZK-03-01-K01","name":"凸透镜和凹透镜","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"凸透镜/凹透镜靠中间与边缘厚度对比区分,一张剖面对比图即可讲清。"},
+ {"zk_code":"PHY-ZK-03-01-K02","name":"透镜对光的作用","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"light-ray","kind_name":"光路","notes":"对比同一束光分别穿过凸透镜与凹透镜后折射光线靠近/远离主光轴的不同走向;不变的是入射光线本身。"},
+ {"zk_code":"PHY-ZK-03-01-K03","name":"焦点和焦距","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"焦点是透镜对光的作用(3.1-K02)动画中平行光会聚的那一点,同一光路图即可标出焦距。"},
+ {"zk_code":"PHY-ZK-03-02-K01","name":"生活中的透镜","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"照相机、投影仪、放大镜分别对应凸透镜成像规律动画(3.3-K01)中u>2f、f<u<2f、u<f三个区间,由该动画覆盖。"},
+ {"zk_code":"PHY-ZK-03-02-K02","name":"实像和虚像","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"实像能否用光屏承接的区别在凸透镜成像规律动画(3.3-K01)中随物距滑过u=f时直接可见。"},
+ {"zk_code":"PHY-ZK-03-03-K01","name":"探究凸透镜成像的规律","need":"yes","reason_type":"需要","cognitive":"逼近","kind_id":"light-ray","kind_name":"光路","notes":"拖动物体改变物距u,连续观察像的大小、正倒、虚实随u相对2f、f的位置逼近临界值而突变;不变的是凸透镜位置和焦距。"},
+ {"zk_code":"PHY-ZK-03-04-K01","name":"眼睛","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"light-ray","kind_name":"光路","notes":"改变物体远近,演示睫状体调节晶状体厚度(而非移动光屏)使像始终会聚在视网膜上;不变的是像距(视网膜位置)。"},
+ {"zk_code":"PHY-ZK-03-04-K02","name":"近视眼和远视眼及其矫正","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"light-ray","kind_name":"光路","notes":"演示近视眼像成在视网膜前、远视眼成在视网膜后,加入凹/凸矫正透镜后像前移或后移回视网膜上。"},
+ {"zk_code":"PHY-ZK-03-05-K01","name":"显微镜和望远镜","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"light-ray","kind_name":"光路","notes":"模拟光依次穿过物镜、目镜两级成像:物镜先成的实像作为目镜的物,目镜再成放大虚像;不变的是每级都遵循凸透镜成像规律。"}
+]

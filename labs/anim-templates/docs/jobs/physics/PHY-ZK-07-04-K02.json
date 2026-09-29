@@ -1,0 +1,45 @@
+{
+ "zk_code": "PHY-ZK-07-04-K02",
+ "kind": "force-diagram",
+ "kind_name": "受力分析",
+ "cognitive": "累积",
+ "notes": "拖动改变两个共线力的大小与方向,观察合力箭头随之变化:同向时长度相加,反向时相减且方向随较大力;不变的是三力始终共线。",
+ "template": "labs/anim-templates/dist/playground/force-diagram.html",
+ "out": "labs/playground/public/animations/初中/物理-同一直线上二力的合成.html",
+ "kp": {
+  "name": "同一直线上二力的合成",
+  "zk_code": "PHY-ZK-07-04-K02",
+  "v2_codes": [
+   "PHY-8B-08-04-02"
+  ],
+  "stars": 0.4,
+  "chapter": "第7章 运动和力",
+  "section": "7.4",
+  "body": "同一直线、方向相同：\\(F_{\\text{合}}=F_{1}+F_{2}\\)，方向与这两个力相同。同一直线、方向相反：\\(F_{\\text{合}}=\\lvert F_{1}-F_{2}\\rvert\\)，方向与较大的那个力相同。上升的排球，重力与空气阻力都竖直向下，合力为二者之和，方向竖直向下。",
+  "summary": "同一直线上两个力方向相同时，合力等于两力之和；方向相反时，合力等于两力之差，方向跟较大的力相同。",
+  "typical_tasks": [
+   "能根据同一直线上两个力的方向是相同还是相反，正确计算出合力的大小和方向",
+   "能结合物体是否平衡，判断同一直线上几个力的合力是否为零"
+  ],
+  "common_mistakes": [
+   "反向合成时方向搞错，或把不在同一直线上的力硬加硬减"
+  ]
+ },
+ "preset": {
+  "name": "平衡 4N",
+  "values": {
+   "FL": 4,
+   "FR": 4
+  }
+ },
+ "actions": {
+  "play": "自动演示:先不平衡再调到平衡",
+  "balance": "把两力调相等",
+  "unbalance": "加大右力",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "FL": "左力 N",
+  "FR": "右力 N"
+ }
+}

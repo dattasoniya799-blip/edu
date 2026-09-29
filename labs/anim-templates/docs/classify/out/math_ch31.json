@@ -1,0 +1,7 @@
+[
+{"zk_code":"MATH-ZK-31-01-K01","name":"确定性事件与随机事件","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"必然、不可能、随机的定义与例子辨析,记住即可"},
+{"zk_code":"MATH-ZK-31-01-K02","name":"事件发生的可能性大小","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"必然100%、不可能0%、随机介于其间的定性结论,记住即可"},
+{"zk_code":"MATH-ZK-31-01-K03","name":"概率","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"probability-sim","kind_name":"概率模拟","notes":"动的是转盘各扇形面积或线段上目标区间的长度,P=有利度量/总度量跟着变,需要改区域大小才理解古典概型与几何概型都是占总体的比"},
+{"zk_code":"MATH-ZK-31-02-K01","name":"用列举法求概率","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"probability-sim","kind_name":"概率模拟","notes":"动的是给试验增加一步(如再掷一次骰子),树状图或列表展开出全部等可能结果,有利枝条占比即概率,需要亲手展开才保证不重不漏"},
+{"zk_code":"MATH-ZK-31-02-K02","name":"用频率估计概率","need":"yes","reason_type":"需要","cognitive":"逼近","kind_id":"probability-sim","kind_name":"概率模拟","notes":"动的是重复试验次数n增大,频率折线上下抖动,不变的是它逐渐逼近那条水平的概率直线,必须亲手加多次数才能看见频率稳定"}
+]

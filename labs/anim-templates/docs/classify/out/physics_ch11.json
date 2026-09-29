@@ -1,0 +1,10 @@
+[
+ {"zk_code":"PHY-ZK-11-01-K01","name":"杠杆","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"五要素标注用静态图讲清即可,省力/费力/等臂的判断本质是探究杠杆平衡条件(11.1-K02)动画的直接推论。"},
+ {"zk_code":"PHY-ZK-11-01-K02","name":"探究杠杆的平衡条件","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"lever-pulley","kind_name":"杠杆 / 滑轮组","notes":"拖动钩码位置和数量改变动力、阻力及力臂,观察杠杆是否水平平衡;不变的是动力×动力臂始终等于阻力×阻力臂。"},
+ {"zk_code":"PHY-ZK-11-02-K01","name":"定滑轮、动滑轮和滑轮组","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lever-pulley","kind_name":"杠杆 / 滑轮组","notes":"切换定滑轮、动滑轮、不同绳段数的滑轮组,对比拉力大小与绳端移动距离随之改变;不变的是承重绳段数n决定省力和费距离的倍数。"},
+ {"zk_code":"PHY-ZK-11-02-K02","name":"其他简单机械","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"轮轴、斜面的省力费距离关系是杠杆平衡条件(11.1-K02)在不同几何形状上的应用,斜面部分在测量斜面机械效率(11.3-K04)动画中还会出现。"},
+ {"zk_code":"PHY-ZK-11-03-K01","name":"有用功、额外功和总功","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"有用功与额外功的划分随目标不同而变化,可在测量滑轮组机械效率(11.3-K03)动画中直接呈现,不必单独成片。"},
+ {"zk_code":"PHY-ZK-11-03-K02","name":"机械效率","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"η=W有用/W总是测量滑轮组机械效率(11.3-K03)动画结论的公式化表达。"},
+ {"zk_code":"PHY-ZK-11-03-K03","name":"测量滑轮组的机械效率","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lever-pulley","kind_name":"杠杆 / 滑轮组","notes":"更换不同重的钩码和动滑轮重复实验,观察机械效率随物重增大而升高、随动滑轮变重而降低;不变的是η=G/(G+G动)的比例关系。"},
+ {"zk_code":"PHY-ZK-11-03-K04","name":"测量斜面的机械效率","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lever-pulley","kind_name":"杠杆 / 滑轮组","notes":"改变斜面倾角和粗糙程度,观察机械效率随倾角增大而升高、随粗糙度增大而降低。"}
+]

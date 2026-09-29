@@ -1,0 +1,7 @@
+[
+ {"zk_code":"CHE-ZK-11-01-K01","name":"人体中的元素","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"常量微量元素种类、含量与缺乏症是事实记忆。"},
+ {"zk_code":"CHE-ZK-11-01-K02","name":"合理膳食","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"对蛋白质施加加热、强酸强碱或重金属盐，观察空间结构被破坏而变性；对比牛奶或鸡蛋白可结合重金属解毒。不变的是一级序列未讲改变，变的是结构功能丧失。"},
+ {"zk_code":"CHE-ZK-11-01-K03","name":"合理用药","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"遵医嘱读说明书按时按量是行为守则，不是概念动画。"},
+ {"zk_code":"CHE-ZK-11-02-K01","name":"化学与能源利用","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"改变传统能源利用方式与开发新能源是对策概述，细节已在第7单元出现。"},
+ {"zk_code":"CHE-ZK-11-02-K02","name":"化学与材料开发","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"combustion","kind_name":"燃烧与灭火","notes":"点燃棉纤维、羊毛和涤纶，对比烧纸味灰白粉末、烧羽毛味黑褐灰、先熔化再燃留硬块；不变的是燃烧现象由成分决定，可用来鉴别。"}
+]

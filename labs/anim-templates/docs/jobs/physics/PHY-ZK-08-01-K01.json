@@ -1,0 +1,45 @@
+{
+ "zk_code": "PHY-ZK-08-01-K01",
+ "kind": "force-diagram",
+ "kind_name": "受力分析",
+ "cognitive": "比较",
+ "notes": "分别只改变压力大小或受力面积,观察海绵凹陷程度的变化;发现压力越大或受力面积越小,压力作用效果越明显。",
+ "template": "labs/anim-templates/dist/playground/force-diagram.html",
+ "out": "labs/playground/public/animations/初中/物理-探究影响压力作用效果的因素.html",
+ "kp": {
+  "name": "探究影响压力作用效果的因素",
+  "zk_code": "PHY-ZK-08-01-K01",
+  "v2_codes": [
+   "PHY-8B-09-01-02"
+  ],
+  "stars": 0.7,
+  "chapter": "第8章 压强",
+  "section": "8.1",
+  "body": "小桌、砝码放在海绵上，用凹陷程度反映压力作用效果（转换法）。探究压力影响时保持受力面积不变；探究受力面积影响时保持压力不变。\n\n结论：压力作用效果与压力大小、受力面积都有关。受力面积相同时，压力越大效果越明显；压力相同时，受力面积越小效果越明显。要使现象明显，用易形变的海绵或沙子，不用木板。",
+  "summary": "把小桌、砝码放在海绵上，用海绵凹陷程度反映压力作用效果。控制变量法分别验证压力大小和受力面积对效果的影响。",
+  "typical_tasks": [
+   "能说出实验中为什么选用海绵而不是木板来观察压力的作用效果",
+   "能用控制变量法说明压力作用效果与压力大小、受力面积分别有什么关系"
+  ],
+  "common_mistakes": [
+   "竖直切开物体后没有保证切开前后压力大小相同，就直接得出“压力作用效果与受力面积无关”的错误结论"
+  ]
+ },
+ "preset": {
+  "name": "平衡 4N",
+  "values": {
+   "FL": 4,
+   "FR": 4
+  }
+ },
+ "actions": {
+  "play": "自动演示:先不平衡再调到平衡",
+  "balance": "把两力调相等",
+  "unbalance": "加大右力",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "FL": "左力 N",
+  "FR": "右力 N"
+ }
+}

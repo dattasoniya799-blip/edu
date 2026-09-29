@@ -1,0 +1,15 @@
+[
+{"zk_code":"MATH-ZK-20-01-K01","name":"全等图形","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"完全重合的定义,一张图讲清即可"},
+{"zk_code":"MATH-ZK-20-01-K02","name":"全等三角形","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"对应边角的识别技巧是记忆型规则,概念本身由同节K03全等变换动画呈现"},
+{"zk_code":"MATH-ZK-20-01-K03","name":"全等变换","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"transform","kind_name":"变换","notes":"动的是三角形做平移、翻折或旋转,不变的是形状和大小始终保持全等,只是位置变了,需要亲眼看变换过程才能理解“位置变了仍全等”"},
+{"zk_code":"MATH-ZK-20-02-K01","name":"“边边边”判定法","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是模拟尺规作图过程,给定三边长度画两弧,交点确定唯一三角形,不变的是三边长度一旦确定,三角形形状被唯一确定(与稳定性呼应)"},
+{"zk_code":"MATH-ZK-20-02-K02","name":"“边角边”判定法","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是同节K01给定要素构造三角形并检验唯一性的动画中“两边夹角”这一参数组合,不需要单独动画"},
+{"zk_code":"MATH-ZK-20-02-K03","name":"“角边角”判定法","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是同节K01构造三角形动画中“两角夹边”这一参数组合,不需要单独动画"},
+{"zk_code":"MATH-ZK-20-02-K04","name":"“角角边”判定法","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"由ASA推出,是同节K01构造三角形动画中的另一参数组合,不需要单独动画"},
+{"zk_code":"MATH-ZK-20-02-K05","name":"“斜边、直角边”判定法","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"本质是SSS,是同节K01构造三角形动画中限定为直角三角形的参数组合,不需要单独动画"},
+{"zk_code":"MATH-ZK-20-03-K01","name":"角的平分线的性质","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"angle-lines","kind_name":"角与相交线/平行线","notes":"动的是拖动点P沿角平分线滑动,不变的是P到角两边的垂直距离始终相等,需要亲手拖动才能确信这条规律"},
+{"zk_code":"MATH-ZK-20-03-K02","name":"角的平分线的判定","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是同节K01动画的逆向读法(已知距离相等推点在平分线上),复用同一个动画"},
+{"zk_code":"MATH-ZK-20-03-K03","name":"三角形的角平分线","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是同节K01角平分线距离相等性质应用到三条角平分线的推论(内心到三边距离相等),不需要另做动画"},
+{"zk_code":"MATH-ZK-20-04-K01","name":"尺规作图","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"作图语言的书写规范,用图示讲清操作步骤更合适"},
+{"zk_code":"MATH-ZK-20-04-K02","name":"基本作图","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"五种基本作图的具体操作步骤,用分步示意图或短视频讲清更合适"}
+]

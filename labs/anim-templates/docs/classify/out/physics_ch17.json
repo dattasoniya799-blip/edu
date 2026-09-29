@@ -1,0 +1,8 @@
+[
+ {"zk_code":"PHY-ZK-17-01-K01","name":"探究电流与电压、电阻的关系","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"电阻一定时移动滑片改电压看电流，电压一定时换电阻并调滑片保压看电流；不变的是控制变量，变的是I与U成正比、与R成反比。"},
+ {"zk_code":"PHY-ZK-17-02-K01","name":"欧姆定律","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"I=U/R及正比反比条件是17.1-K01实验图像的公式化结论。"},
+ {"zk_code":"PHY-ZK-17-02-K02","name":"利用欧姆定律进行简单计算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"同一性、统一性、同时性是代入公式的计算注意事项。"},
+ {"zk_code":"PHY-ZK-17-03-K01","name":"伏安法测电阻","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"移动滑片多次测U、I；测定值电阻可平均，测小灯泡则看到电压升高电阻变大。不变的是R=U/I，变的是灯丝电阻随温度变化。"},
+ {"zk_code":"PHY-ZK-17-04-K01","name":"欧姆定律在串联电路中的应用","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"改变串联两电阻阻值，观察分压与电阻成正比、总电阻等于各电阻之和；电流处处相同保持不变。"},
+ {"zk_code":"PHY-ZK-17-04-K02","name":"欧姆定律在并联电路中的应用","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"circuit","kind_name":"电路","notes":"只改一条支路电阻，观察该支路电流和干路电流改变、另一支路电流电压不变；分流与电阻成反比，总电阻小于任一支路。"}
+]

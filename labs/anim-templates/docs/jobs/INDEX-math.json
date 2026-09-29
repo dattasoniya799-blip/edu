@@ -1,0 +1,457 @@
+[
+ {
+  "zk_code": "MATH-ZK-09-02-K03",
+  "name": "一元二次方程根的判别式",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-09-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-一元二次方程根的判别式.html"
+ },
+ {
+  "zk_code": "MATH-ZK-12-02-K06",
+  "name": "平面直角坐标系内的平移变换",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-12-02-K06.json",
+  "out": "labs/playground/public/animations/初中/数学-平面直角坐标系内的平移变换.html"
+ },
+ {
+  "zk_code": "MATH-ZK-12-02-K07",
+  "name": "点的对称",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-12-02-K07.json",
+  "out": "labs/playground/public/animations/初中/数学-点的对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-13-02-K02",
+  "name": "一次函数",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-13-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-一次函数.html"
+ },
+ {
+  "zk_code": "MATH-ZK-13-03-K02",
+  "name": "一次函数与二元一次方程（组）",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-13-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-一次函数与二元一次方程（组）.html"
+ },
+ {
+  "zk_code": "MATH-ZK-14-02-K02",
+  "name": "二次函数的图象与性质",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-14-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-二次函数的图象与性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-15-02-K02",
+  "name": "反比例函数的图象与性质",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-15-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-反比例函数的图象与性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-15-02-K03",
+  "name": "反比例函数 \\(y=\\dfrac{k}{x}\\)（\\(k\\neq 0\\)）中 \\(k\\) 的几何意义",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-15-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-反比例函数(y=dfrac{k}{x})（(kneq0)）中(k)的几何意义.html"
+ },
+ {
+  "zk_code": "MATH-ZK-16-03-K01",
+  "name": "角的定义",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-16-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-角的定义.html"
+ },
+ {
+  "zk_code": "MATH-ZK-16-03-K05",
+  "name": "余角和补角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-16-03-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-余角和补角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-02-K01",
+  "name": "对顶角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-02-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-对顶角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-02-K03",
+  "name": "同位角、内错角、同旁内角",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-同位角、内错角、同旁内角.html"
+ },
+ {
+  "zk_code": "MATH-ZK-17-03-K02",
+  "name": "平行线的判定",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-17-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-平行线的判定.html"
+ },
+ {
+  "zk_code": "MATH-ZK-19-01-K06",
+  "name": "三角形的高",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-19-01-K06.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形的高.html"
+ },
+ {
+  "zk_code": "MATH-ZK-19-02-K01",
+  "name": "三角形的三边关系",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-19-02-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形的三边关系.html"
+ },
+ {
+  "zk_code": "MATH-ZK-19-02-K02",
+  "name": "三角形内角和定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-19-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形内角和定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-19-02-K04",
+  "name": "三角形的稳定性",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-19-02-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形的稳定性.html"
+ },
+ {
+  "zk_code": "MATH-ZK-20-01-K03",
+  "name": "全等变换",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-20-01-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-全等变换.html"
+ },
+ {
+  "zk_code": "MATH-ZK-20-02-K01",
+  "name": "“边边边”判定法",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-20-02-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-“边边边”判定法.html"
+ },
+ {
+  "zk_code": "MATH-ZK-20-03-K01",
+  "name": "角的平分线的性质",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-20-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-角的平分线的性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-21-01-K02",
+  "name": "线段的垂直平分线的性质",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-21-01-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-线段的垂直平分线的性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-21-01-K04",
+  "name": "三角形三边的垂直平分线的性质",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-21-01-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形三边的垂直平分线的性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-21-02-K02",
+  "name": "等腰三角形的性质定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-21-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-等腰三角形的性质定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-21-02-K05",
+  "name": "等边三角形及其性质",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-21-02-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-等边三角形及其性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-22-01-K01",
+  "name": "直角三角形的性质定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-22-01-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-直角三角形的性质定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-22-02-K02",
+  "name": "勾股定理的逆定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-22-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-勾股定理的逆定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-01-K03",
+  "name": "多边形的内角和",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-23-01-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-多边形的内角和.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-01-K04",
+  "name": "多边形的外角和",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-23-01-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-多边形的外角和.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-01-K05",
+  "name": "平面图形的镶嵌",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-23-01-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-平面图形的镶嵌.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-02-K03",
+  "name": "平行线间的距离",
+  "kind": "angle-lines",
+  "job": "docs/jobs/math/MATH-ZK-23-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-平行线间的距离.html"
+ },
+ {
+  "zk_code": "MATH-ZK-23-03-K02",
+  "name": "三角形中位线定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-23-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形中位线定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-01-K01",
+  "name": "圆的定义",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-01-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-圆的定义.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-02-K02",
+  "name": "垂径定理",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-垂径定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-02-K04",
+  "name": "圆周角定理",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-02-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-圆周角定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-03-K01",
+  "name": "点与圆的位置关系",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-点与圆的位置关系.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-03-K02",
+  "name": "过已知点的圆",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-03-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-过已知点的圆.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-04-K01",
+  "name": "直线与圆的位置关系",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-04-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-直线与圆的位置关系.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-04-K02",
+  "name": "切线的性质定理和判定定理",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-04-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-切线的性质定理和判定定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-04-K03",
+  "name": "切线长定理",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-04-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-切线长定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-04-K04",
+  "name": "三角形的内切圆与内心",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-04-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-三角形的内切圆与内心.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-04-K05",
+  "name": "圆与圆的位置关系",
+  "kind": "circle",
+  "job": "docs/jobs/math/MATH-ZK-24-04-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-圆与圆的位置关系.html"
+ },
+ {
+  "zk_code": "MATH-ZK-24-06-K03",
+  "name": "圆柱、圆锥的侧面展开图",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-24-06-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-圆柱、圆锥的侧面展开图.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-01-K01",
+  "name": "轴对称",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-01-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-轴对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-01-K04",
+  "name": "轴对称的性质",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-01-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-轴对称的性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-01-K06",
+  "name": "平面直角坐标系中的轴对称",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-25-01-K06.json",
+  "out": "labs/playground/public/animations/初中/数学-平面直角坐标系中的轴对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-02-K01",
+  "name": "平移",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-02-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-平移.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-03-K01",
+  "name": "旋转的相关概念",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-旋转的相关概念.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-03-K04",
+  "name": "平移、旋转、轴对称的区别和联系",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-03-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-平移、旋转、轴对称的区别和联系.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-04-K01",
+  "name": "中心对称",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-25-04-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-中心对称.html"
+ },
+ {
+  "zk_code": "MATH-ZK-25-04-K05",
+  "name": "关于原点对称的点的坐标",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-25-04-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-关于原点对称的点的坐标.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-01-K05",
+  "name": "平行线分线段成比例定理",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-26-01-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-平行线分线段成比例定理.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-02-K04",
+  "name": "相似三角形的判定",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-26-02-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-相似三角形的判定.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-02-K05",
+  "name": "相似三角形的性质",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-26-02-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-相似三角形的性质.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-03-K01",
+  "name": "利用相似测量物体的高度",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-26-03-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-利用相似测量物体的高度.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-04-K01",
+  "name": "位似图形",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-26-04-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-位似图形.html"
+ },
+ {
+  "zk_code": "MATH-ZK-26-04-K04",
+  "name": "位似变换的坐标特征",
+  "kind": "coord-function",
+  "job": "docs/jobs/math/MATH-ZK-26-04-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-位似变换的坐标特征.html"
+ },
+ {
+  "zk_code": "MATH-ZK-27-01-K01",
+  "name": "正弦、余弦与正切",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-27-01-K01.json",
+  "out": "labs/playground/public/animations/初中/数学-正弦、余弦与正切.html"
+ },
+ {
+  "zk_code": "MATH-ZK-27-01-K02",
+  "name": "锐角三角函数",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-27-01-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-锐角三角函数.html"
+ },
+ {
+  "zk_code": "MATH-ZK-27-02-K03",
+  "name": "解直角三角形应用题中的常见概念",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-27-02-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-解直角三角形应用题中的常见概念.html"
+ },
+ {
+  "zk_code": "MATH-ZK-27-02-K05",
+  "name": "测量物体的高度的常见模型",
+  "kind": "triangle-congruent-similar",
+  "job": "docs/jobs/math/MATH-ZK-27-02-K05.json",
+  "out": "labs/playground/public/animations/初中/数学-测量物体的高度的常见模型.html"
+ },
+ {
+  "zk_code": "MATH-ZK-28-01-K02",
+  "name": "平行投影",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-28-01-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-平行投影.html"
+ },
+ {
+  "zk_code": "MATH-ZK-28-01-K03",
+  "name": "平行投影的变化规律",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-28-01-K03.json",
+  "out": "labs/playground/public/animations/初中/数学-平行投影的变化规律.html"
+ },
+ {
+  "zk_code": "MATH-ZK-28-01-K04",
+  "name": "中心投影",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-28-01-K04.json",
+  "out": "labs/playground/public/animations/初中/数学-中心投影.html"
+ },
+ {
+  "zk_code": "MATH-ZK-28-01-K06",
+  "name": "正投影",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-28-01-K06.json",
+  "out": "labs/playground/public/animations/初中/数学-正投影.html"
+ },
+ {
+  "zk_code": "MATH-ZK-28-02-K02",
+  "name": "常见几何体的三视图",
+  "kind": "transform",
+  "job": "docs/jobs/math/MATH-ZK-28-02-K02.json",
+  "out": "labs/playground/public/animations/初中/数学-常见几何体的三视图.html"
+ }
+]

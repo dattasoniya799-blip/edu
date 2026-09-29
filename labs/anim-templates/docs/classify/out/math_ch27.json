@@ -1,0 +1,11 @@
+[
+{"zk_code":"MATH-ZK-27-01-K01","name":"正弦、余弦与正切","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是固定锐角A、缩放直角三角形的大小,对边邻边斜边都变,不变的是对边/斜边、邻边/斜边、对边/邻边三个比值,这才能理解三角函数是角的函数而不是边长的函数"},
+{"zk_code":"MATH-ZK-27-01-K02","name":"锐角三角函数","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是锐角A从接近0°拖到接近90°,sin与tan增大、cos减小,需要亲手改角才看见增减方向与取值范围"},
+{"zk_code":"MATH-ZK-27-01-K03","name":"特殊角的三角函数值","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"30°、45°、60°的九个函数值表,记住即可"},
+{"zk_code":"MATH-ZK-27-01-K04","name":"锐角三角函数的关系","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"互余角正余弦对调、sin²+cos²=1是由定义加勾股推出的恒等式计算"},
+{"zk_code":"MATH-ZK-27-02-K01","name":"解直角三角形","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"已知两边或一边一角求其余元素,是选公式计算"},
+{"zk_code":"MATH-ZK-27-02-K02","name":"解直角三角形的常见类型","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"五种已知条件对应的解题步骤表,是计算流程记忆"},
+{"zk_code":"MATH-ZK-27-02-K03","name":"解直角三角形应用题中的常见概念","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是视线相对水平线上扬或下压、坡面相对水平面倾斜,仰角俯角坡角随之出现,坡度i=h/l就是这个倾斜角的正切,需要改倾斜才分清这些角"},
+{"zk_code":"MATH-ZK-27-02-K04","name":"解直角三角形应用题的一般解题步骤","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"读术语、画图、化成直角三角形再求解的步骤,记住即可"},
+{"zk_code":"MATH-ZK-27-02-K05","name":"测量物体的高度的常见模型","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是两个观测点的间距或仰角俯角,由tan建立的两段水平距离跟着变,不变的是它们与物高的正切关系能唯一确定高度"}
+]

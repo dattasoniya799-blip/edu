@@ -1,0 +1,12 @@
+[
+{"zk_code":"MATH-ZK-28-01-K01","name":"投影","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"光源、物体、投影面三条件的定义,记住即可"},
+{"zk_code":"MATH-ZK-28-01-K02","name":"平行投影","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"transform","kind_name":"变换","notes":"动的是物体高度或水平摆放方向,一组平行光线投下的影子跟着变,不变的是同一时刻物高与影长成比例"},
+{"zk_code":"MATH-ZK-28-01-K03","name":"平行投影的变化规律","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"transform","kind_name":"变换","notes":"动的是太阳从东到西的方位,人影方向西→北→东、长度长→短→长,需要看一天中光线方向连续转过才理解这条规律"},
+{"zk_code":"MATH-ZK-28-01-K04","name":"中心投影","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"transform","kind_name":"变换","notes":"动的是物体靠近或远离点光源,影子急剧变长或变短,光线都交于一点,需要对比平行投影才看出离光源越近影越长"},
+{"zk_code":"MATH-ZK-28-01-K05","name":"平行投影与中心投影的区别与联系","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"光线平行还是交于一点、影长是否成比例已由同节K02与K04对照呈现"},
+{"zk_code":"MATH-ZK-28-01-K06","name":"正投影","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"transform","kind_name":"变换","notes":"动的是线段或平面图形相对投影面从平行转到垂直,正投影由等长线段缩成一点、由原形变成一条线段,需要亲手倾斜才理解平行不变、倾斜缩短、垂直成点"},
+{"zk_code":"MATH-ZK-28-02-K01","name":"三视图","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"主视图俯视图左视图对应三个投影面的命名,一张示意图即可"},
+{"zk_code":"MATH-ZK-28-02-K02","name":"常见几何体的三视图","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"transform","kind_name":"变换","notes":"动的是把圆柱、圆锥、球等绕到正面、顶面、侧面,三个正投影分别落下,需要旋转对照才把立体与三个平面图形对上"},
+{"zk_code":"MATH-ZK-28-02-K03","name":"几何体三视图的画法","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"长对正、高平齐、宽相等及虚实线的画图规范,用图示步骤更好"},
+{"zk_code":"MATH-ZK-28-02-K04","name":"实物与组合体的三视图","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"先抽象再分解再拼合的作图流程,分步示意图更合适"}
+]

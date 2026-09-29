@@ -1,0 +1,48 @@
+{
+ "zk_code": "MATH-ZK-27-01-K01",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "守恒",
+ "notes": "动的是固定锐角A、缩放直角三角形的大小,对边邻边斜边都变,不变的是对边/斜边、邻边/斜边、对边/邻边三个比值,这才能理解三角函数是角的函数而不是边长的函数",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-正弦、余弦与正切.html",
+ "kp": {
+  "name": "正弦、余弦与正切",
+  "zk_code": "MATH-ZK-27-01-K01",
+  "v2_codes": [
+   "MATH-9B-33-01-01",
+   "MATH-9B-33-01-02",
+   "MATH-9B-33-01-03",
+   "MATH-9B-33-01-04"
+  ],
+  "stars": 1,
+  "chapter": "第27章 锐角三角函数",
+  "section": "27.1",
+  "body": "在 \\(\\mathrm{Rt}\\triangle ABC\\) 中，\\(\\angle C=90^\\circ\\)，锐角 \\(A\\) 的对边为 \\(a\\)，邻边为 \\(b\\)，斜边为 \\(c\\)。\n\n- **正弦**：\\(\\angle A\\) 的对边与斜边的比叫作 \\(\\angle A\\) 的正弦，记作 \\(\\sin A\\)，即 \\(\\sin A=\\dfrac{\\angle A\\text{的对边}}{\\text{斜边}}=\\dfrac{a}{c}\\)。\n- **余弦**：\\(\\angle A\\) 的邻边与斜边的比叫作 \\(\\angle A\\) 的余弦，记作 \\(\\cos A\\)，即 \\(\\cos A=\\dfrac{\\angle A\\text{的邻边}}{\\text{斜边}}=\\dfrac{b}{c}\\)。\n- **正切**：\\(\\angle A\\) 的对边与邻边的比叫作 \\(\\angle A\\) 的正切，记作 \\(\\tan A\\)，即 \\(\\tan A=\\dfrac{\\angle A\\text{的对边}}{\\angle A\\text{的邻边}}=\\dfrac{a}{b}\\)。\n\n口诀：求“弦”则分母为斜边，求“正”则分子为对边。",
+  "summary": "在直角三角形中，锐角的正弦、余弦、正切分别是对边、邻边与斜边或对边与邻边的比。角一换，对边邻边就要重新认。",
+  "typical_tasks": [
+   "能在直角三角形中指出某个锐角的对边、邻边和斜边，并写出三个函数值",
+   "能说明这些比值没有单位，只与角的大小有关，与三角形的大小无关"
+  ],
+  "common_mistakes": [
+   "把 sin A 理解成 sin 乘以 A，或离开角单独谈 sin 的意义"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

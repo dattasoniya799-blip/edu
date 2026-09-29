@@ -1,0 +1,13 @@
+[
+ {"zk_code":"PHY-ZK-07-01-K01","name":"探究阻力对物体运动的影响","need":"yes","reason_type":"需要","cognitive":"逼近","kind_id":"force-diagram","kind_name":"受力分析","notes":"依次减小接触面粗糙程度(毛巾→棉布→木板),观察小车滑行距离越来越远、速度减小越来越慢,推理阻力趋于零时物体将匀速永远运动下去。"},
+ {"zk_code":"PHY-ZK-07-01-K02","name":"牛顿第一定律","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"定律是探究阻力对运动影响(7.1-K01)动画推理外推得出的结论,由该动画覆盖。"},
+ {"zk_code":"PHY-ZK-07-01-K03","name":"惯性","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"force-diagram","kind_name":"受力分析","notes":"用相同的力分别推动轻、重两辆小车,对比质量越大的小车速度改变越慢、越难被推动;不变的是所加的力。"},
+ {"zk_code":"PHY-ZK-07-02-K01","name":"平衡状态与平衡力","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"竖直上抛最高点v=0但合力不为零、并非平衡状态,可作为探究二力平衡条件(7.2-K02)动画的一个特例展示。"},
+ {"zk_code":"PHY-ZK-07-02-K02","name":"探究二力平衡的条件","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"force-diagram","kind_name":"受力分析","notes":"拖动改变两侧砝码质量或转动小车使两力不共线,观察小车何时保持静止、何时失衡;不变的是判断依据始终是同体、等大、反向、共线。"},
+ {"zk_code":"PHY-ZK-07-02-K03","name":"运动和力的关系","need":"no","reason_type":"静态图足够","cognitive":null,"kind_id":null,"kind_name":null,"notes":"受力情况与运动状态变化的对应关系是逻辑归纳,一张流程图即可讲清,现象已由前面的平衡力与惯性动画呈现。"},
+ {"zk_code":"PHY-ZK-07-03-K01","name":"摩擦力","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"force-diagram","kind_name":"受力分析","notes":"演示走路时脚相对地面向后蹬、摩擦力却指向前方推动人前进,澄清摩擦力方向与相对运动趋势相反、不一定与运动方向相反。"},
+ {"zk_code":"PHY-ZK-07-03-K02","name":"探究影响滑动摩擦力大小的因素","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"force-diagram","kind_name":"受力分析","notes":"控制变量分别改变接触面粗糙程度、压力、速度、接触面积,匀速拉动木块观察摩擦力(等于拉力)如何随之变化。"},
+ {"zk_code":"PHY-ZK-07-03-K03","name":"增大、减小摩擦的方法","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"增大/减小摩擦的方法是把探究滑动摩擦力因素(7.3-K02)的结论反向应用,不是新的规律。"},
+ {"zk_code":"PHY-ZK-07-04-K01","name":"力的合成","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"合力的等效替代概念由同一直线上二力的合成(7.4-K02)动画中的具体情形体现。"},
+ {"zk_code":"PHY-ZK-07-04-K02","name":"同一直线上二力的合成","need":"yes","reason_type":"需要","cognitive":"累积","kind_id":"force-diagram","kind_name":"受力分析","notes":"拖动改变两个共线力的大小与方向,观察合力箭头随之变化:同向时长度相加,反向时相减且方向随较大力;不变的是三力始终共线。"}
+]

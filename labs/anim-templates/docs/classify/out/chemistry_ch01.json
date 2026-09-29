@@ -1,0 +1,12 @@
+[
+ {"zk_code":"CHE-ZK-01-01-K01","name":"认识化学","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"化学发展史、研究范畴属于陈述性知识，没有变量—不变量或连续变形结构，文字/时间线即可讲清。"},
+ {"zk_code":"CHE-ZK-01-01-K02","name":"物理变化和化学变化","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"区分依据是“是否生成新物质”，属于定义辨析，举例对比表足够，不需要学生调参数发现规律。"},
+ {"zk_code":"CHE-ZK-01-01-K03","name":"物理性质和化学性质","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"区分依据是“是否需通过化学变化表现”，属于定义辨析，列表即可讲清，静态图已够。"},
+ {"zk_code":"CHE-ZK-01-01-K04","name":"物质的性质与变化、用途的关系","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"性质—变化—用途的逻辑关系用文字/箭头图即可说清，没有连续变化的过程需要演示。"},
+ {"zk_code":"CHE-ZK-01-02-K01","name":"化学是一门以实验为基础的科学","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"科学探究的环节是流程性知识，文字流程图即可，没有可调参数的规律需要发现。"},
+ {"zk_code":"CHE-ZK-01-02-K02","name":"常用仪器","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"仪器名称、用途与使用注意事项属于认物+操作规范，实物图/短视频比互动动画更直接。"},
+ {"zk_code":"CHE-ZK-01-02-K03","name":"化学试剂的取用","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"固体“一横二放三慢竖”、液体倾倒/滴管取用等都是手部操作规范，短视频足够。"},
+ {"zk_code":"CHE-ZK-01-02-K04","name":"物质的加热","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"酒精灯使用禁忌、试管加热角度与预热顺序属于操作规范，图示/短视频比动画更直接。"},
+ {"zk_code":"CHE-ZK-01-02-K05","name":"仪器装置的连接与玻璃仪器的洗涤","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"动的是气密性检验时“手捂/挤压→气体受热膨胀冒泡→松手冷却→水柱回升”的压强变化过程，不变的是“稳定水柱/气泡”这一密封性判据；连接与洗涤本身仍是操作规范，但气密性检验值得让学生动手试漏气/不漏气两种情形。"},
+ {"zk_code":"CHE-ZK-01-02-K06","name":"观察与描述蜡烛及其燃烧","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"combustion","kind_name":"燃烧与灭火","notes":"动的是火焰按外焰/内焰/焰心分层及各层温度、白烟（气态石蜡）遇火复燃的过程，不变的是石蜡→水+二氧化碳的转化本身；肉眼看不到的气态石蜡和火焰分层原因，动画能把“看不见”的部分变可见。"}
+]

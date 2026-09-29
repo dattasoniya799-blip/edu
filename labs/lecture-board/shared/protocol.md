@@ -80,10 +80,13 @@ planning 与 scripting 可以合成一次模型调用,但阶段事件仍要各�
 - parent → iframe:`{ type: 'lecture:do', name: string, params?: object }`(对应 flow `anim.action = {type:'do', name, params}`)、`{ type: 'lecture:unlock', params: string[] }`(动手)、`{ type: 'lecture:reset' }`。
 - html 必须在 `window.lecture` 上暴露 `{ do(name, params), unlock(params), reset() }` 并在 load 时 postMessage ready;server 的校验器静态检查这几个符号存在。
 
-**server 侧 html 动画校验**(三道,任一不过重生成一次,再不过降级 static):
-1. 静态:≤ 30 KB;无 `fetch(`、`XMLHttpRequest`、`import(`、`<script src=`、`<link href=`、`http://`、`https://`(允许 `data:`);含 `window.lecture` 与 `lecture:ready`;
+**server 侧 html 动画校验**(任一不过重生成一次,再不过降级 static):
+0. 若剧本给了 `templateKind` 且 `labs/anim-templates/dist/lecture/<kind>.html` 存在:第 0 道壳 diff——只允许改 `<!-- PRD/META/PARAMS/SCENE -->` 四区,其余必须与模板逐字节相同;体积上限 48 KB。
+1. 静态:从零生成 ≤ 30 KB,模板起点 ≤ 48 KB;无 `fetch(`、`XMLHttpRequest`、`import(`、`<script src=`、`<link href=`、`http://`、`https://`(允许 `data:`);含 `window.lecture` 与 `lecture:ready`;
 2. 运行:Playwright headless 打开 `srcDoc`,3 s 内收到 ready 且无 `pageerror`/`console.error`;
 3. 动作:对剧本里用到的每个 `do.name` 发一次 `lecture:do`,不抛错。
+
+`Animation.templateKind`:来自 `labs/anim-templates/dist/catalog.json` 里 `status=built` 的 kind id;`kind==='html'` 时可选。
 
 ## Seedream 情境图
 

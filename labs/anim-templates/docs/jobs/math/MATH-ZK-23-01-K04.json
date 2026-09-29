@@ -1,0 +1,44 @@
+{
+ "zk_code": "MATH-ZK-23-01-K04",
+ "kind": "angle-lines",
+ "kind_name": "角与相交线/平行线",
+ "cognitive": "守恒",
+ "notes": "动的是改变边数或拖动顶点改变各外角大小,不变的是沿边界走一圈各外角之和始终360°",
+ "template": "labs/anim-templates/dist/playground/angle-lines.html",
+ "out": "labs/playground/public/animations/初中/数学-多边形的外角和.html",
+ "kp": {
+  "name": "多边形的外角和",
+  "zk_code": "MATH-ZK-23-01-K04",
+  "v2_codes": [
+   "MATH-8B-21-01-04"
+  ],
+  "stars": 1,
+  "chapter": "第23章 平行四边形",
+  "section": "23.1",
+  "body": "在多边形的每个顶点处各取一个外角，这些外角的和叫作多边形的外角和。多边形的外角和等于 \\(360^\\circ\\)。正 \\(n\\) 边形的每一个外角都是 \\(\\dfrac{360^\\circ}{n}\\)。",
+  "summary": "任意凸多边形每个顶点取一个外角加起来,都是 360 度,这个结论和边数多少没有关系。用它可以由一个外角反过来求出正多边形的边数。",
+  "typical_tasks": [
+   "能说出多边形外角和恒为 360 度这条结论与边数无关",
+   "能根据正多边形每个外角的度数,求出这个正多边形的边数"
+  ],
+  "common_mistakes": [
+   "把外角和 360 度和边数多少联系起来,以为边数越多外角和也应该越大"
+  ]
+ },
+ "preset": {
+  "name": "一般相交看对顶角",
+  "values": {
+   "angle": 50,
+   "parallel": 0
+  }
+ },
+ "actions": {
+  "play": "自动演示:先转动截线看对顶角,再把两线拨平行,标出同位角",
+  "markVertical": "揭示到阶段 2,标出对顶角",
+  "showCorresponding": "揭示到阶段 3,两线平行并标出同位角"
+ },
+ "handles": {
+  "angle": "截线与第一条直线的交角(度)",
+  "parallel": "0=不平行,1=平行"
+ }
+}

@@ -250,6 +250,7 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 | 09-17 | `task/walk-4` | **教师端走查修复**:试卷库点开崩溃(`PaperDto.questions/kpNodes` 直读 `.length` 零防守 → `paperQuestions()/paperKpNodes()` 统一兜底,四处替换 + `QuestionDto.*` 同类清扫,msw 坏记录回归 + e2e 数组不变式断言);挂载课件弹窗按「学科›年级›章节」+ 类型筛选、选随堂练/课后作业弹窗按「学科›类型」+ 年级推断分组(共用 `GroupedPicker`,全部用现有 `/kp/*` 字段拼目录,不改契约;+41 测)。课程「年级」字段的契约变更申请已写好待批 |
 | 09-17 | `task/lab-kg-lecture` | **实验区两项进仓**:`labs/knowledge-graph`(初中数理化知识图谱动态服务 + 浏览器,读 `data/knowledge-graphs/v2` 实时构图、热重建,与 Python 导出对拍一致,18 测)+ `data/knowledge-graphs/v2` 三张图谱数据入库;`labs/lecture-board`(讲题白板原型:Qwen 识题/规划/剧本 → Excalidraw 白板讲题,server 149 测 / web 86 测,七道题零干预跑通);管理员实验室新增「实验服务」卡片(地址 `VITE_LAB_*` 可覆盖);`labs/*` 两个新 workspace 进根 lockfile。不改契约、不改 schema |
 | 09-19 | `task/kg-dual-track`(未合并) | **初中数理化双轨知识图谱**:53 清单 → 中考轨 `data/knowledge-graphs/zk53` 三张图;用 53 文案改造教材轨 v2(`body/methods/exam_points/zk_refs`);跨轨映射 `v2/mapping/zk53_to_v2.json`;`import-kp` 多目录 upsert + `db:import-kp:v2` + kp-v2 e2e;教师端「教材同步 / 中考冲刺」按 code 后缀选图(不动契约);图谱浏览器双轨过滤与 counterparts。`check:all` + `test:mock` 本机绿。待用户批准合并 |
+| 09-19 | `task/anim-templates` | **初中动画模板体系**:锁壳改场景区——`labs/anim-templates` 的 `shell` + 两种桥(讲题白板 / playground),`build` 一份源出两壳 + `catalog.json`,`check` 做壳 diff / 静态红线 / playground 机械规则 / Playwright 双壳;23 种模板;三科知识点「要不要动画」分类(要 230 / 不要 466);按模板批量生成 174 个知识点动画实例(数学 65 + 物理 76 + 化学 33,`meta.kpNodeId` 挂教材轨 v2),连同旧文件 5 个 `validate:anim` 179/179;讲题白板动画改为从模板起点生成、壳 diff 只许改四区。不改契约、不改 schema |
 
 ---
 
@@ -264,3 +265,15 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 - **图谱浏览器**:`labs/knowledge-graph` 同时读 v2+zk53,`track` 过滤,详情 `counterparts`。
 - **门禁**(2026-09-19 本机):`check:all` 绿(contracts paths=85 / ui 84 / admin 76 / teacher 336 / student 146 / server build);三端 `test:mock` 绿。全量鲜库 e2e 未重跑。
 - **待用户拍板**:合并 `task/kg-dual-track` → `main`(merge commit);push。不改契约、不改 schema。
+
+---
+
+# 2026-09-19 · 初中动画模板体系(`task/anim-templates`)
+
+方案:`docs/需求文档/2026-09-19-双轨知识图谱与动画模板-方案.md`(计划 B 已执行,文档 09-29 删除,原文见 git 历史 `82a1bee`)。
+
+- **模板**:`labs/anim-templates/templates/<kind>/{meta,params}.json + scene.js`,共 23 种;`meta.prd` 六字段(定位 / 核心误区 / 单一认知动作 / 交互流程 / 分步揭示 / 概念反馈);`scene` 只经 `ctx` 画、颜色只用 `ctx.tokens`。
+- **两壳**:`shell/shell.html` + `bridge-lecture.js` / `bridge-playground.js`;`tools/build.mjs` 出 `dist/{lecture,playground}`,`tools/check.mjs` 壳 diff + 静态红线 + Playwright 双壳运行;四区提取 `tools/regions.mjs`(带测试)。
+- **分类与实例**:`docs/classify/`(三科逐章「要不要动画」,要 230 / 不要 466)→ `merge-kinds.mjs` 出 `catalog.json`;`docs/jobs/` 作业 → `labs/playground/public/animations/初中/` 174 个实例(数学 65 + 物理 76 + 化学 33),`manifest.json` 按 `meta.kpNodeId` 挂教材轨 v2;`validate:anim` 179/179(含旧文件 5)。
+- **讲题白板**:`labs/lecture-board/server/src/assets/{animation,animation-html,shell-regions}.ts` 动画从模板起点生成,壳 diff 只许改 PRD/META/PARAMS/SCENE 四区;`validate.ts`、`prompt-board.ts` 同步。
+- 只动 `labs/`,不进主线门禁;不改契约、不改 schema。学生端看不到这些动画(没有入口),接入见总计划 M3。

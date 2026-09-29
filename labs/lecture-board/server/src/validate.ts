@@ -21,7 +21,12 @@ import type {
   Step,
   Subject
 } from '../../shared/schema'
+import { builtTemplateKinds } from './assets/animation'
 import { enforceAnimationFlow, enforceNarrationAnchors } from './board-discipline'
+
+function htmlTemplateKinds(): string[] {
+  return builtTemplateKinds().map((k) => k.id)
+}
 import { normalizeSpokenText } from './spoken-text'
 import { numbersIn, speechMissingNumbers, texHasLatexMarkup, texToSpeech } from './tex-to-speech'
 import { ANIMATION_TEMPLATES, type BoardTemplateInfo } from './templates'
@@ -292,6 +297,15 @@ export function normalizeBoardScript(input: unknown, ctx: NormalizeContext = {})
       warnings.push(`动画 ${id} 的 purpose「${purposeText}」超过 ${PURPOSE_MAX} 字,建议再精简`)
     }
     const anim: Animation = { id, kind, purpose: purposeText || '演示这一步', status: 'pending' }
+    const templateKind = str(item.templateKind)
+    if (kind === 'html' && templateKind) {
+      const known = htmlTemplateKinds()
+      if (known.length && !known.includes(templateKind)) {
+        warnings.push(`动画 ${id} 的 templateKind「${templateKind}」不在 anim-templates 已构建种类里,已清空(将从零生成)`)
+      } else {
+        anim.templateKind = templateKind
+      }
+    }
     if (kind === 'template') {
       const templateId = str(item.template)
       const tpl = templates.find((t) => t.id === templateId)

@@ -1,0 +1,44 @@
+{
+ "zk_code": "MATH-ZK-24-04-K02",
+ "kind": "circle",
+ "kind_name": "圆",
+ "cognitive": "守恒",
+ "notes": "动的是切点沿圆周滑动,半径与切线跟着转,不变的是过切点的半径始终垂直于切线",
+ "template": "labs/anim-templates/dist/playground/circle.html",
+ "out": "labs/playground/public/animations/初中/数学-切线的性质定理和判定定理.html",
+ "kp": {
+  "name": "切线的性质定理和判定定理",
+  "zk_code": "MATH-ZK-24-04-K02",
+  "v2_codes": [
+   "MATH-9A-30-01-02",
+   "MATH-9A-30-01-03"
+  ],
+  "stars": 1,
+  "chapter": "第24章 圆",
+  "section": "24.4",
+  "body": "**性质定理**：圆的切线垂直于过切点的半径。\n\n**推论**：圆心到切线的垂线必过切点；过切点且垂直于切线的直线必过圆心。\n\n**判定定理**：经过半径的外端并且垂直于这条半径的直线是圆的切线。\n\n除判定定理外，还有两条识别切线的方法：与圆有且只有一个公共点的直线是圆的切线；圆心到直线的距离等于圆的半径，则该直线是圆的切线。",
+  "summary": "经过半径外端并且垂直于这条半径的直线是圆的切线；圆心到直线的距离等于半径，直线也是切线。公共点没给出时，不能先把点当切点。",
+  "typical_tasks": [
+   "能在公共点已知时，连接半径并证明垂直，从而判定直线是切线",
+   "能在公共点未知时，过圆心作直线的垂线，证明距离等于半径来判定切线"
+  ],
+  "common_mistakes": [
+   "题中没有说明直线与圆的公共点，就先把某点当切点再用半径垂直切线"
+  ]
+ },
+ "preset": {
+  "name": "弦心距 0.4",
+  "values": {
+   "d": 0.4
+  }
+ },
+ "actions": {
+  "play": "自动演示:弦从靠近圆心滑到较远,垂径始终平分它",
+  "nearCenter": "弦靠近圆心",
+  "showSplit": "揭示平分读数",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "d": "弦心距"
+ }
+}

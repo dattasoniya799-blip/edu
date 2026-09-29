@@ -1,0 +1,13 @@
+[
+ {"zk_code":"PHY-ZK-05-01-K01","name":"质量","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"质量定义、单位换算及常见物体质量估测都是记忆性内容。"},
+ {"zk_code":"PHY-ZK-05-01-K02","name":"托盘天平的使用","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"放、移、调、称、记的操作步骤是仪器使用规范,图片/短视频演示更合适。"},
+ {"zk_code":"PHY-ZK-05-02-K01","name":"密度","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"ratio-graph","kind_name":"比值定义图像","notes":"拖动切割同种材料的比例,观察质量m与体积V同步等比例变化,而比值ρ=m/V始终不变;不同材料对应不同的m-V直线斜率。"},
+ {"zk_code":"PHY-ZK-05-02-K02","name":"密度与温度","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"thermal-graph","kind_name":"温度-时间图像","notes":"对比一般物质热胀冷缩(体积随温度单调变化)与水在4℃反常膨胀(体积先减后增)的体积-温度曲线;不变的是质量。"},
+ {"zk_code":"PHY-ZK-05-03-K01","name":"量筒","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"视线与凹凸液面对齐读数(俯视偏大、仰视偏小)是操作规范,标注图讲清即可。"},
+ {"zk_code":"PHY-ZK-05-03-K02","name":"测量液体的密度","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"先称总质量、后倒出量体积以避免残留误差,是实验操作顺序规范,图文步骤讲清即可。"},
+ {"zk_code":"PHY-ZK-05-03-K03","name":"测量固体的密度","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"针对规则/沉水/浮水/大体积/吸水等不同情形的测量技巧是各自独立的操作方法,分图讲解更合适。"},
+ {"zk_code":"PHY-ZK-05-04-K01","name":"利用密度求出质量","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"m=ρV是公式代入计算,不涉及需要交互发现的规律。"},
+ {"zk_code":"PHY-ZK-05-04-K02","name":"利用密度求出体积","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"V=m/ρ是公式代入计算,不涉及需要交互发现的规律。"},
+ {"zk_code":"PHY-ZK-05-04-K03","name":"利用密度鉴别物质","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"测出密度后查表比对,是数值查表比较,不需要动画。"},
+ {"zk_code":"PHY-ZK-05-04-K04","name":"密度在社会生活中的其他重要应用","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"是密度应用实例的列举,文字举例即可。"}
+]

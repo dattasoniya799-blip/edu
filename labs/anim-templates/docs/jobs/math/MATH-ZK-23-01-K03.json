@@ -1,0 +1,45 @@
+{
+ "zk_code": "MATH-ZK-23-01-K03",
+ "kind": "triangle-congruent-similar",
+ "kind_name": "三角形/全等/相似",
+ "cognitive": "分解",
+ "notes": "动的是边数n增加时从一个顶点引出的对角线把多边形剖成n-2个三角形,不变的是每个三角形内角和180°,从而看出内角和=(n-2)×180°",
+ "template": "labs/anim-templates/dist/playground/triangle-congruent-similar.html",
+ "out": "labs/playground/public/animations/初中/数学-多边形的内角和.html",
+ "kp": {
+  "name": "多边形的内角和",
+  "zk_code": "MATH-ZK-23-01-K03",
+  "v2_codes": [
+   "MATH-8B-21-01-03"
+  ],
+  "stars": 1,
+  "chapter": "第23章 平行四边形",
+  "section": "23.1",
+  "body": "\\(n\\) 边形的内角和等于 \\((n-2)\\times 180^\\circ\\)。特别地，正 \\(n\\) 边形每个内角的度数是 \\(\\dfrac{(n-2)\\times 180^\\circ}{n}\\)。\n\n多边形内角和一定是 \\(180^\\circ\\) 的整数倍。也可在图中虚线构造出若干个三角形，再由三角形内角和推导。",
+  "summary": "n 边形的内角和等于 (n-2) 乘以 180 度,因为从一个顶点出发能把它拆成 n-2 个三角形。会用这个公式,就能由内角和反过来求边数。",
+  "typical_tasks": [
+   "能根据多边形的边数,用公式直接计算出它的内角和",
+   "能根据已知的内角和,列方程反过来求出多边形的边数"
+  ],
+  "common_mistakes": [
+   "求边数时把内角和公式列成方程后,忘记检验解出来的边数是不是大于或等于 3 的正整数"
+  ]
+ },
+ "preset": {
+  "name": "锐角",
+  "values": {
+   "cx": 0.55,
+   "cy": 0.22
+  }
+ },
+ "actions": {
+  "play": "自动演示:先锐角再拉成钝角,最后把三角拼成平角",
+  "makeObtuse": "把 C 拉成钝角",
+  "makeRight": "把 C 拉成直角",
+  "move": "{type:'do',name:'move',params:{param,to,durationMs}}"
+ },
+ "handles": {
+  "cx": "C 的横坐标",
+  "cy": "C 的纵坐标"
+ }
+}

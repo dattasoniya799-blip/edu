@@ -1,0 +1,12 @@
+[
+{"zk_code":"MATH-ZK-18-01-K01","name":"命题","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"判断句的定义与题设结论的划分,记住即可"},
+{"zk_code":"MATH-ZK-18-01-K02","name":"真命题、假命题","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"真假命题的判定方法,是逻辑辨析,不涉及可变的几何量"},
+{"zk_code":"MATH-ZK-18-01-K03","name":"逆命题","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"题设结论互换的定义,记住即可"},
+{"zk_code":"MATH-ZK-18-01-K04","name":"公理、定理","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"公理定理推论的定义与关系,记住即可"},
+{"zk_code":"MATH-ZK-18-01-K05","name":"逆定理","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"互逆定理的定义,记住即可"},
+{"zk_code":"MATH-ZK-18-02-K01","name":"证明","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"证明的一般步骤,是方法论记忆,不是可动的几何过程"},
+{"zk_code":"MATH-ZK-18-02-K02","name":"辅助线","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"辅助线的定义与画法约定,记住即可"},
+{"zk_code":"MATH-ZK-18-02-K03","name":"综合法与分析法","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"由因导果与执果索因两种推理方向,是方法论记忆"},
+{"zk_code":"MATH-ZK-18-02-K04","name":"反证法","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"假设推矛盾的推理套路,是方法论记忆"},
+{"zk_code":"MATH-ZK-18-02-K05","name":"面积法","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"area-model","kind_name":"面积模型","notes":"动的是三角形顶点沿平行于底边的直线滑动,不变的是底和高都不变从而面积始终相等,这正是等积转化的依据"}
+]

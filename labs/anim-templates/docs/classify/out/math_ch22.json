@@ -1,0 +1,9 @@
+[
+{"zk_code":"MATH-ZK-22-01-K01","name":"直角三角形的性质定理","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是拖动直角顶点改变两直角边,斜边上的中线跟着动,不变的是中线长始终等于斜边一半,且30°所对直角边始终是斜边一半"},
+{"zk_code":"MATH-ZK-22-01-K02","name":"勾股定理","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"a²+b²=c²由同节K03出入相补的面积动画直接得出,公式本身不需要另做"},
+{"zk_code":"MATH-ZK-22-01-K03","name":"勾股定理的验证","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"area-model","kind_name":"面积模型","notes":"动的是赵爽弦图里四个全等直角三角形出入相补、拼来拼去,不变的是大正方形面积两种算法始终相等,从而看出a²+b²=c²"},
+{"zk_code":"MATH-ZK-22-01-K04","name":"利用勾股定理解决实际问题的一般步骤","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"抽象图形、找直角三角形、列式求解的解题步骤,记住即可"},
+{"zk_code":"MATH-ZK-22-02-K01","name":"勾股数","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"3-4-5等数组及倍数仍是勾股数,是数的记忆与验算"},
+{"zk_code":"MATH-ZK-22-02-K02","name":"勾股定理的逆定理","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"triangle-congruent-similar","kind_name":"三角形/全等/相似","notes":"动的是固定两边、拖动最长边,比较a²+b²与c²的大小,角C随之变成锐角、直角或钝角,需要亲眼看数量关系如何决定角的类型"},
+{"zk_code":"MATH-ZK-22-02-K03","name":"勾股定理与勾股定理的逆定理的联系与区别","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"条件结论对调的逻辑辨析,一张对照表即可"}
+]

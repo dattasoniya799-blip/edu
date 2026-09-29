@@ -1,0 +1,9 @@
+[
+ {"zk_code":"CHE-ZK-05-01-K01","name":"质量守恒定律的实验探究","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"动的是密闭体系中反应物变成生成物（气球先鼓后瘪、铁丝表面变红溶液变浅绿），不变的是天平两端总质量；封闭与否直接决定能否称出“质量守恒”，需要学生亲手封闭/打开体系对比。"},
+ {"zk_code":"CHE-ZK-05-01-K02","name":"质量守恒定律","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"“六个不变、两个一定改变”的微观解释与05-01-K01的密闭实验动画是同一套“分子分解—原子重组—质量守恒”演示的抽象总结，已被该点覆盖。"},
+ {"zk_code":"CHE-ZK-05-01-K03","name":"运用质量守恒定律解释实验现象","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"动的是敞开体系里气体逸散量改变天平读数（盐酸+碳酸钠：CO2逸散使质量变小；镁条燃烧：白烟/氧化镁散失或残留导致增减不定），不变的是反应本身仍遵守质量守恒；与05-01-K01的密闭体系形成对比，帮助纠正“天平不平=不守恒”的误解。"},
+ {"zk_code":"CHE-ZK-05-02-K01","name":"化学方程式","need":"yes","reason_type":"需要","cognitive":"守恒","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"动的是化学计量数（微观粒子个数比）按各物质相对分子质量放大后得到质量比的过程（如2∶1∶2→4∶32∶36），不变的是背后的原子守恒；把“个数比怎么变成质量比”可视化，比死记公式更能讲清定量含义。"},
+ {"zk_code":"CHE-ZK-05-02-K02","name":"化学方程式的书写","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"“写配等注查”五步是需要记住的书写流程规则，不是可交互探索的规律。"},
+ {"zk_code":"CHE-ZK-05-02-K03","name":"化学方程式的配平","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"观察法、最小公倍数法配平都是纯计算步骤。"},
+ {"zk_code":"CHE-ZK-05-02-K04","name":"利用化学方程式进行简单计算","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"“设写找列答”是纯计算解题步骤，不涉及交互演示。"}
+]
