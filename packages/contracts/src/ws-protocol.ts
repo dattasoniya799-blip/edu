@@ -78,6 +78,12 @@ export interface ClassSnapshot {
    * 可选:无 lecture 段或编排侧未采集逐页内容时缺省;缺失时前端降级。
    */
   courseware?: CoursewarePageView[];
+  /**
+   * [2026-10-05 批准·第一批契约申请第 7 项 / M0-4] 每个 practice 环节挂了哪些题(questionId 指向 questions[])。
+   * 学生端在随堂练环节只出本环节的题;缺省 = 旧行为(所有随堂练环节显示 questions 全部题)。
+   * 放在快照层而不是 AttemptQuestionView 上:后者与作业作答共用,不能带课堂专属字段。
+   */
+  practiceBySegment?: { segmentSeq: number; questionIds: number[] }[];
 }
 
 export interface ParticipantSelfState {

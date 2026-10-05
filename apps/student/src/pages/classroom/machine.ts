@@ -36,6 +36,8 @@ export interface ClassState {
   questions: AttemptQuestionView[];
   /** 课件分页(mock 增量;可能缺失 → 降级) */
   courseware: CoursewarePageView[];
+  /** [2026-10-05 批准·M0-4] 每个 practice 环节挂的题;空 = 旧快照,所有随堂练环节出全部题 */
+  practiceBySegment: NonNullable<ClassSnapshot['practiceBySegment']>;
   /** 当前环节 seq(1 回顾 / 2 课件 / 3 随堂练 / 4 小结) */
   seg: number;
   paused: boolean;
@@ -57,7 +59,7 @@ export interface ClassState {
 
 export const initialClassState: ClassState = {
   conn: 'connecting', reconnectAttempt: 0, error: null,
-  session: null, questions: [], courseware: [],
+  session: null, questions: [], courseware: [], practiceBySegment: [],
   seg: 1, paused: false, ended: false, narration: '',
   quiz: { current: 0, items: [] },
   preGrade: {}, wrongAdded: [], self: null, chat: [], resumed: false,
@@ -118,7 +120,10 @@ export function quizFromSnapshot(
 }
 
 export function applySnapshot(s: ClassState, snap: ClassJoinSnapshot, resumed: boolean): ClassState {
-  const questions = Array.isArray(snap.questions) && snap.questions.length > 0 ? snap.questions : s.questions;
+  const fresh = Array.isArray(snap.questions) && snap.questions.length > 0;
+  const questions = fresh ? snap.questions! : s.questions;
+  // 环节归属跟着题面走:用了快照的题面就用快照的归属(旧快照没有 → 空 = 不分环节),否则保留本地
+  const practiceBySegment = fresh ? (Array.isArray(snap.practiceBySegment) ? snap.practiceBySegment : []) : s.practiceBySegment;
   const courseware = Array.isArray(snap.courseware) && snap.courseware.length > 0 ? snap.courseware : s.courseware;
   const tail: ChatMsg[] = snap.me.aiChatTail.map((m) => ({ role: m.role, text: m.text }));
   return {
@@ -129,6 +134,7 @@ export function applySnapshot(s: ClassState, snap: ClassJoinSnapshot, resumed: b
     session: snap.session,
     questions,
     courseware,
+    practiceBySegment,
     seg: snap.session.mode.syncSegments ? snap.session.currentSegmentSeq : (snap.me.segment || snap.session.currentSegmentSeq || 1),
     paused: snap.session.status === 'paused',
     ended: snap.session.status === 'ended',
@@ -220,4 +226,33 @@ export function practiceStats(s: ClassState): { answered: number; correct: numbe
   const answered = s.quiz.items.filter((it) => it.response != null).length;
   const correct = s.quiz.items.filter((it) => it.feedback?.isCorrect === true).length;
   return { answered, correct, total: s.quiz.items.length };
+}
+
+// ---------------- 按环节取内容([2026-10-05 批准·M0-4]) ----------------
+
+/** 当前讲解环节的课件页:带 segmentSeq 的只留本环节;没标环节的(旧快照 / mock)照旧全显示 */
+export function coursewareForSegment(pages: CoursewarePageView[], seg: number): CoursewarePageView[] {
+  return pages.filter((p) => p.segmentSeq == null || p.segmentSeq === seg);
+}
+
+/**
+ * 当前随堂练环节的题:把全局题格裁成本环节的子集,给 PracticeSegment / AnswerCard 用。
+ * 题格(quiz)仍是整堂课一份(作答回显、心跳、小结统计都按全局下标),这里只做视图裁剪:
+ * - 快照没给归属,或本环节不在归属表里 → 原样返回(旧行为:出全部题);
+ * - 当前题在本环节 → 局部下标指向它;不在 → 指向本环节第一道未答题。
+ * toGlobal 把局部下标换回全局下标,交给 gotoQuestion。
+ */
+export function practiceScope(s: ClassState, seg: number): { state: ClassState; toGlobal(i: number): number } {
+  const entry = s.practiceBySegment.find((p) => p.segmentSeq === seg);
+  if (!entry) return { state: s, toGlobal: (i) => i };
+  const want = new Set(entry.questionIds);
+  const idx: number[] = [];
+  s.questions.forEach((q, i) => { if (want.has(q.questionId) && i < s.quiz.items.length) idx.push(i); });
+  const items = idx.map((i) => s.quiz.items[i]);
+  const local = idx.indexOf(s.quiz.current);
+  const current = local !== -1 ? local : (items.length ? M.firstUnanswered(items) : 0);
+  return {
+    state: { ...s, questions: idx.map((i) => s.questions[i]), quiz: { items, current } },
+    toGlobal: (i) => idx[i] ?? i,
+  };
 }

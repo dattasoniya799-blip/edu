@@ -142,7 +142,7 @@ describe('契约变更 · 试卷分类 / 草稿态 / 课堂课件下发(2026-09-
       s.on('connect', () => s.emit('class:join', { sessionId }, (x: unknown) => { s.close(); resolve(x); }));
       setTimeout(() => reject(new Error('join timeout')), 8000);
     });
-    const pages = snap.courseware as { title: string; body: string; resource?: { type: string; name: string; url: string } }[];
+    const pages = snap.courseware as { title: string; body: string; segmentSeq?: number; resource?: { type: string; name: string; url: string } }[];
     expect(pages).toHaveLength(2); // image 直链页 + 结构化 1 页;ai_courseware 排除
     const imgPage = pages.find((p) => p.resource);
     expect(imgPage).toBeDefined();
@@ -151,7 +151,9 @@ describe('契约变更 · 试卷分类 / 草稿态 / 课堂课件下发(2026-09-
     const file = await request(http).get(String(imgPage!.resource!.url).replace(/^https?:\/\/[^/]+/, '')).expect(200);
     expect(file.headers['content-type']).toMatch(/^image\/png/);
     const structuredPage = pages.find((p) => !p.resource);
-    expect(structuredPage).toEqual({ title: '第一页', body: '正文', narration: '' });
+    // [2026-10-05 批准·M0-4] 每页带所属 lecture 环节 seq:结构化页属第 2 环节,资源页属第 1 环节
+    expect(structuredPage).toEqual({ title: '第一页', body: '正文', narration: '', segmentSeq: 2 });
+    expect(imgPage!.segmentSeq).toBe(1);
     // 会话 / 参与者随 dropWalkOrg 清理
   });
 });

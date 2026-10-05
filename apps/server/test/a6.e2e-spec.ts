@@ -32,7 +32,8 @@ const exactKeys = (obj: object, keys: string[]) =>
 // B6:真实模式下 ClassSnapshot 新增可选增量键 questions/courseware(仅有对应内容时出现)。
 // 快照键校验改为「必含 session/me,其余键必属可选白名单」,而非严格全等(否则有 questions 即断)。
 const SNAPSHOT_REQUIRED_KEYS = ['session', 'me'];
-const SNAPSHOT_OPTIONAL_KEYS = ['questions', 'courseware'];
+// [2026-10-05 批准·M0-4] 加 practiceBySegment(随堂题按 practice 环节归属,有随堂题时出现)
+const SNAPSHOT_OPTIONAL_KEYS = ['questions', 'courseware', 'practiceBySegment'];
 const snapshotKeysValid = (snap: object) => {
   const ks = Object.keys(snap);
   SNAPSHOT_REQUIRED_KEYS.forEach((k) => expect(ks).toContain(k));
@@ -295,6 +296,9 @@ describe('课堂实时 WebSocket(A6,/classroom)', () => {
     expect(cw[1].quiz!.correct).toBe('A');
     expect(cw[1].quiz!.options).toHaveLength(2);
     expect(cw[1].quiz!.options[0].label).toBe('A');
+    // [2026-10-05 批准·M0-4] 每页带所属 lecture 环节 seq;随堂题按 practice 环节归属
+    expect(cw.map((p) => p.segmentSeq)).toEqual([2, 2]);
+    expect(snap.practiceBySegment).toEqual([{ segmentSeq: 3, questionIds: [qid(0), qid(1)] }]);
   });
 
   it('join 门禁:未选课学生 / 他租户教师 → 拒绝(本课成员校验,宪法 §7)', async () => {
@@ -327,6 +331,56 @@ describe('课堂实时 WebSocket(A6,/classroom)', () => {
     const msg = await joinExpectError(stu, Number(draftSession.id));
     expect(msg).toContain('未发布');
     stu.disconnect();
+  });
+
+  it('M0-4 一讲两个知识点单元:两个讲解环节的课件不重叠,两个随堂练环节各自只挂本环节的题', async () => {
+    const lesson = await raw.lesson.create({
+      data: {
+        orgId: fx.orgId, courseId: BigInt(fx.courseId), seq: 93,
+        title: 'M0-4 两单元讲次', status: 'ready',
+        scheduledStart: new Date(Date.now() - 5 * 60_000),
+        scheduledEnd: new Date(Date.now() + 60 * 60_000),
+        prepChecklist: {},
+      },
+    });
+    await raw.lessonSegment.createMany({
+      data: [
+        { orgId: fx.orgId, lessonId: lesson.id, seq: 1, type: 'lecture', durationMin: 10, unitSeq: 1, config: { pages: [
+          { title: '单元一 · 页1', body: '一次函数', narration: '' },
+          { title: '单元一 · 页2', body: '平移', narration: '' },
+        ] } },
+        { orgId: fx.orgId, lessonId: lesson.id, seq: 2, type: 'practice', durationMin: 10, unitSeq: 1, config: {}, paperId: fx.practicePaperId },
+        { orgId: fx.orgId, lessonId: lesson.id, seq: 3, type: 'lecture', durationMin: 10, unitSeq: 2, config: { pages: [
+          { title: '单元二 · 页1', body: '反比例函数', narration: '' },
+        ] } },
+        { orgId: fx.orgId, lessonId: lesson.id, seq: 4, type: 'practice', durationMin: 10, unitSeq: 2, config: {}, paperId: fx.homeworkPaperId },
+      ],
+    });
+    const session = await raw.classSession.create({
+      data: {
+        orgId: fx.orgId, lessonId: lesson.id, status: 'scheduled',
+        mode: { guide_only: true, stuck_alert_min: 2, lockdown: false, sync_segments: false },
+      },
+    });
+    const stu = await connectClient(studentTokens[4]);
+    try {
+      const snap = await join(stu, Number(session.id));
+      snapshotKeysValid(snap);
+      const cw = snap.courseware!;
+      const titlesOf = (seq: number) => cw.filter((p) => p.segmentSeq === seq).map((p) => p.title);
+      expect(titlesOf(1)).toEqual(['单元一 · 页1', '单元一 · 页2']);
+      expect(titlesOf(3)).toEqual(['单元二 · 页1']);
+      expect(cw.every((p) => p.segmentSeq === 1 || p.segmentSeq === 3)).toBe(true); // 每页都有归属,不重叠
+      // questions 仍是扁平全集(形状不变);归属表把两张卷分开
+      const hwQid = snap.questions!.map((q) => q.questionId).filter((q) => q !== qid(0) && q !== qid(1));
+      expect(hwQid).toHaveLength(1);
+      expect(snap.practiceBySegment).toEqual([
+        { segmentSeq: 2, questionIds: [qid(0), qid(1)] },
+        { segmentSeq: 4, questionIds: hwQid },
+      ]);
+    } finally {
+      stu.disconnect();
+    }
   });
 
   it('C2#9 进课堂新规则:时间未到但已发布(ready)→ 学生可 join 并开课(scheduled→live,不看时间)', async () => {

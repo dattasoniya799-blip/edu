@@ -649,21 +649,29 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   private async buildLessonContent(
     lessonId: bigint,
     orgId: number,
-  ): Promise<Pick<ClassSnapshot, 'questions' | 'courseware'>> {
+  ): Promise<Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment'>> {
     const segments = await this.prisma.client.lessonSegment.findMany({
       where: { lessonId },
       orderBy: { seq: 'asc' },
       include: { resource: { select: { meta: true, type: true, name: true, ossKey: true } } },
     });
-    const out: { questions?: AttemptQuestionView[]; courseware?: CoursewarePageView[] } = {};
+    const out: Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment'> = {};
 
+    // [2026-10-05 批准·M0-4] 随堂题按 practice 环节归属:questions 仍是扁平全集(形状不变),
+    // practiceBySegment 标出每个环节挂了哪几道,学生端据此只出本环节的题。
     const questions: AttemptQuestionView[] = [];
+    const practiceBySegment: { segmentSeq: number; questionIds: number[] }[] = [];
     for (const seg of segments) {
       if (seg.type === 'practice' && seg.paperId != null) {
-        questions.push(...(await this.attempts.paperQuestionViews(seg.paperId, false)));
+        const views = await this.attempts.paperQuestionViews(seg.paperId, false);
+        questions.push(...views);
+        practiceBySegment.push({ segmentSeq: seg.seq, questionIds: views.map((v) => v.questionId) });
       }
     }
-    if (questions.length) out.questions = questions;
+    if (questions.length) {
+      out.questions = questions;
+      out.practiceBySegment = practiceBySegment;
+    }
 
     const courseware = this.buildCourseware(segments, orgId);
     if (courseware.length) out.courseware = courseware;
@@ -678,6 +686,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
    */
   private buildCourseware(
     segments: {
+      seq: number;
       type: string;
       config: unknown;
       resource: { meta: unknown; type: ResourceType; name: string; ossKey: string } | null;
@@ -693,9 +702,11 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       // ai_courseware 资源从课堂快照一并排除(课堂零残留;原 P1-8 的整页图签名随之移除)。
       // 教师手工的结构化逐页内容(config.pages / 非 AI 资源的 meta.pages)行为不变。
       if (meta.kind === 'ai_courseware') continue;
+      // [2026-10-05 批准·M0-4] 每页打上所属 lecture 环节的 seq:一讲挂多个知识点单元时,
+      // 学生端按当前环节过滤,不再每个讲解环节都显示全部课件。
       const pages = this.coursewarePages(cfg.pages ?? meta.pages);
       if (pages.length) {
-        out.push(...pages);
+        out.push(...pages.map((p) => ({ ...p, segmentSeq: seg.seq })));
         continue;
       }
       // [2026-09-02 批准·走查 B-2] 无结构化逐页内容的普通课件(PDF / PPT / 视频 / 图片 / 互动 HTML):
@@ -708,6 +719,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         body: '',
         narration: '',
         resource: { type: res.type, name: res.name, url: this.signResourceUrl(res.ossKey) },
+        segmentSeq: seg.seq,
       });
     }
     return out;

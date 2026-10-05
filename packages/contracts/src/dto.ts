@@ -201,6 +201,12 @@ export interface CoursewarePageView {
    * 此前快照只组装结构化逐页对象,教师上传的课件在课堂里永远「暂不可用」。
    */
   resource?: { type: ResourceType; name: string; url: string };
+  /**
+   * [2026-10-05 批准·第一批契约申请第 7 项 / M0-4] 本页所属 lecture 环节的 seq。
+   * 一次讲次挂多个知识点单元时,学生端按当前环节只显示本环节的页;
+   * 缺省 = 旧行为(不区分环节,所有讲解环节都显示)。
+   */
+  segmentSeq?: number;
 }
 export interface AnswerDto {
   questionId: number; response: AnswerResponse | null;

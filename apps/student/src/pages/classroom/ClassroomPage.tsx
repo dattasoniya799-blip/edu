@@ -13,6 +13,7 @@ import { FEATURE_PHOTO_PREGRADE, useFeatures } from '../../features/FeaturesProv
 import { Stage } from '../../Stage';
 import { ClassHead } from './ClassHead';
 import { LectureSegment } from './LectureSegment';
+import { coursewareForSegment, practiceScope } from './machine';
 import { PracticeSegment } from './PracticeSegment';
 import { SummarySegment } from './SummarySegment';
 import { useClassroom } from './useClassroom';
@@ -115,6 +116,8 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
 
   // 下课后一律进小结:不管最后一个环节是什么类型(讲次没编排小结段时,此前 end 会把学生停在随堂练上继续答题;2026-09-02 复查发现)
   const segType = state.ended ? 'summary' : (state.session.segments.find((s) => s.seq === state.seg)?.type ?? 'summary');
+  // [2026-10-05 批准·M0-4] 一讲多个随堂练环节时只出本环节的题(快照没给归属 → 照旧全出)
+  const practice = practiceScope(state, state.seg);
 
   return (
     <Stage>
@@ -136,14 +139,14 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
               onNext={() => cls.gotoSegment(state.seg + 1)} />
           )}
           {segType === 'lecture' && (
-            <LectureSegment pages={state.courseware}
+            <LectureSegment key={`lecture-${state.seg}`} pages={coursewareForSegment(state.courseware, state.seg)}
               onTouch={() => cls.touch()}
               onDone={() => cls.gotoSegment(state.seg + 1)} />
           )}
           {segType === 'practice' && (
-            <PracticeSegment state={state} preGrade={preGrade}
+            <PracticeSegment key={`practice-${state.seg}`} state={practice.state} preGrade={preGrade}
               onAnswer={(qid, r) => cls.answer(qid, r)}
-              onGoto={(i) => cls.gotoQuestion(i)}
+              onGoto={(i) => cls.gotoQuestion(practice.toGlobal(i))}
               onFlag={(qid) => cls.flag(qid)}
               onAsk={(t) => cls.aiAsk(t)}
               onTouch={(qid) => cls.touch(qid)}

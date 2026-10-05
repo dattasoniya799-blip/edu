@@ -59,17 +59,19 @@ export const SEGMENT_NARRATIONS: Record<number, string> = {
   4: '小启:本堂课辛苦啦!错的题我已经收进错题本,课后作业里见~',
 };
 
-/** 课件分页(原型 slides 3 页节选;末页带打点小测) */
+/** 课件分页(原型 slides 3 页节选;末页带打点小测)。segmentSeq = 2:都属第 2 环节(lecture),与真实快照口径一致(M0-4) */
 export const CLASS_COURSEWARE: CoursewarePageView[] = [
   {
     title: '什么是直线的平移?',
     body: '把直线 $y=2x+1$ 沿 $y$ 轴方向整体「滑动」——每个点都移动同样的距离,直线的形状与倾斜程度保持不变。',
     narration: '小启:看动画里蓝色直线整体往下「滑」——它的倾斜程度变了吗?想好了告诉我。',
+    segmentSeq: 2,
   },
   {
     title: '向下平移 3 个单位',
     body: '$y=2x+1$ 向下平移 $3$ 个单位得到 $y=2x-2$:$k$ 没变,只有 $b$ 从 $+1$ 变成了 $-2$。',
     narration: '小启:k 没变,只有 b 从 +1 变成了 −2。这就是「上加下减」!',
+    segmentSeq: 2,
   },
   {
     title: '口诀总结',
@@ -85,7 +87,13 @@ export const CLASS_COURSEWARE: CoursewarePageView[] = [
       correct: 'A',
       hint: '再想想:平移不改变倾斜程度($k$)哦',
     },
+    segmentSeq: 2,
   },
+];
+
+/** 随堂练环节归属(M0-4):第 3 环节(practice)挂 CLASS_PAPER 全部题 */
+export const CLASS_PRACTICE_BY_SEGMENT: NonNullable<ClassSnapshot['practiceBySegment']> = [
+  { segmentSeq: 3, questionIds: CLASS_PAPER.map((p) => p.questionId) },
 ];
 
 /** AI 助教 canned 回复(引导式,宪法 §4:mock 不接 LLM;命中关键词,否则默认引导) */

@@ -70,7 +70,9 @@ export function PracticeSegment({ state, onAnswer, onGoto, onFlag, onAsk, onTouc
   const answered = answeredCount(quiz);
   const allDone = answered === quiz.items.length;
   const isBigQ = q.type === 'solution';
-  const practiceMin = state.session?.segments.find((s) => s.type === 'practice')?.durationMin;
+  // 一讲多个随堂练环节时取当前环节的时长(M0-4);找不到再退回第一个随堂练环节
+  const practiceMin = (state.session?.segments.find((s) => s.seq === state.seg && s.type === 'practice')
+    ?? state.session?.segments.find((s) => s.type === 'practice'))?.durationMin;
 
   const confirm = async () => {
     if (!draft || submitting) return;
