@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AssignmentBriefDto, AssignmentDto } from '@qiming/contracts';
+import type { AssignmentBriefDto, AssignmentDto } from '@jingyun/contracts';
 import { dec, iso, num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';

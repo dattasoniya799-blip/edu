@@ -9,8 +9,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { PaperDto, PaperType, QuestionDto } from '@qiming/contracts';
-import { Button, Card, Skeleton, useToast } from '@qiming/ui';
+import type { PaperDto, PaperType, QuestionDto } from '@jingyun/contracts';
+import { Button, Card, Skeleton, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { bizError } from '../lesson/lib/segments';

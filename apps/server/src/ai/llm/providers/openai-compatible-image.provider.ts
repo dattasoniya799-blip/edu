@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AiFeature, AiTestResultDto } from '@qiming/contracts';
+import type { AiFeature, AiTestResultDto } from '@jingyun/contracts';
 import type { ImageProvider, ImageResult } from '../types';
 
 /** 生图供应商标识(路由表 courseware=real 时的 provider 名) */

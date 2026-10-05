@@ -8,7 +8,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-import type { AnswerDto, AttemptDto } from '@qiming/contracts';
+import type { AnswerDto, AttemptDto } from '@jingyun/contracts';
 import { FIXC_PASSWORD, FixcFixture, createFixcOrg, dropFixcOrg } from './fixtures/fixc-comment.fixtures';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

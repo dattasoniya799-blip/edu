@@ -4,7 +4,7 @@
  * 题面沿用 B5-1 学生视图形状(pages/homework/types.ts);课件分页/打点小测为 mock 增量
  * (契约无载体,见 README「契约变更申请 B6-1」),前端对缺失字段已做降级。
  */
-import type { ClassSnapshot } from '@qiming/contracts';
+import type { ClassSnapshot } from '@jingyun/contracts';
 import type { AttemptQuestionView } from '../pages/homework/types';
 import type { CoursewarePageView } from '../pages/classroom/types';
 import * as D from './data';

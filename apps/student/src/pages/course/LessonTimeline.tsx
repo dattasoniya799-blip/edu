@@ -2,8 +2,8 @@
  * 讲次时间线(展示组件,原型 s-course 段):rail 圆点 + 讲次卡 + 订正入口(≥44px)
  * E1:「回看课件」入口已删除 —— 契约的讲次报文里本就没有 resources 字段,这个按钮从来点不亮。
  */
-import type { LessonDto } from '@qiming/contracts';
-import { Button, Tag } from '@qiming/ui';
+import type { LessonDto } from '@jingyun/contracts';
+import { Button, Tag } from '@jingyun/ui';
 import { canEnterClassroom, enterClassLabel } from './lib/entry';
 
 export interface TimelineItem {

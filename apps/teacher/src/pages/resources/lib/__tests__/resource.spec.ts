@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ResourceDto } from '@qiming/contracts';
+import type { ResourceDto } from '@jingyun/contracts';
 import { TYPE_META, formatResourceMeta, formatSize, formatUsedBy } from '../resource';
 
 const base: ResourceDto = {

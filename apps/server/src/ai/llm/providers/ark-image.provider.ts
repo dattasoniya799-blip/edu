@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AiFeature, AiTestResultDto } from '@qiming/contracts';
+import type { AiFeature, AiTestResultDto } from '@jingyun/contracts';
 import type { ImageProvider, ImageResult } from '../types';
 
 /** 火山方舟生图供应商标识(IMAGE_PROVIDER=ark_image 时 courseware=real 的 provider 名) */

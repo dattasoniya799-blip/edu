@@ -8,7 +8,7 @@
  * - 都没有 → 降级占位
  */
 import { useState } from 'react';
-import { Button, EmptyState, TexText, useToast } from '@qiming/ui';
+import { Button, EmptyState, TexText, useToast } from '@jingyun/ui';
 import type { CoursewarePageView } from './types';
 
 /** 按资源类型渲染课件正文(签名直链有效期约 10 分钟;过期由页面刷新拿新快照重签) */

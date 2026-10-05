@@ -8,7 +8,7 @@
  * 竞态:导航令牌只在 goToStep/开关切换处递增;同步点击直接忽略;所有定时器随步清理。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { TexText } from '@qiming/ui';
+import { TexText } from '@jingyun/ui';
 import type { LectureScript } from './script-schema';
 import { CanvasScene } from './CanvasScene';
 import { evalTemplate } from './expr';

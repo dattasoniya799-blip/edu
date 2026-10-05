@@ -1,6 +1,6 @@
 /**
- * @qiming/ui · Tailwind 预设 —— 由 @qiming/contracts 的 design-tokens 生成
- * 三端 tailwind.config.ts 统一 `presets: [qimingPreset]`,组件内禁止裸写十六进制色值。
+ * @jingyun/ui · Tailwind 预设 —— 由 @jingyun/contracts 的 design-tokens 生成
+ * 三端 tailwind.config.ts 统一 `presets: [jingyunPreset]`,组件内禁止裸写十六进制色值。
  * theme.colors 为「整表替换」:除 token 色外不提供任何默认调色板,裸色无法通过类名出现。
  */
 import type { Config } from 'tailwindcss';
@@ -12,7 +12,7 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-export const qimingPreset = {
+export const jingyunPreset = {
   content: [],
   theme: {
     // 整表替换:只允许 design-tokens 中的颜色
@@ -47,4 +47,4 @@ export const qimingPreset = {
   },
 } satisfies Config;
 
-export default qimingPreset;
+export default jingyunPreset;

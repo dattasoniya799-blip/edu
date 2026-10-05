@@ -1,6 +1,6 @@
 /**
  * 首页(HomePage)专用样式。讲题页(白板本身)沿用 styles.css 那套手绘视觉系统;
- * 首页是「产品官网」质感:无衬线字体、qiming design tokens 配色(见 styles.css 的 --qm-* 变量)、
+ * 首页是「产品官网」质感:无衬线字体、jingyun design tokens 配色(见 styles.css 的 --qm-* 变量)、
  * 米白底 + 淡点阵,响应式下限 1280。
  */
 

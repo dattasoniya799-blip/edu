@@ -1,7 +1,7 @@
 /** 二次确认弹窗(重置密码 / 停用 / 解绑等) */
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Button, Modal } from '@qiming/ui';
+import { Button, Modal } from '@jingyun/ui';
 
 export interface ConfirmModalProps {
   open: boolean;

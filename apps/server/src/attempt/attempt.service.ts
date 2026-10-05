@@ -8,7 +8,7 @@ import type {
   QuestionFigure,
   QuestionOptionDto,
   QuestionType,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { dec, iso, num, round1 } from '../admin/helpers';
 import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';

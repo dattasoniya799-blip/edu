@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, Skeleton, useToast } from '@qiming/ui';
+import { Button, Card, EmptyState, Skeleton, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCorrectRate } from '../../lib/format';

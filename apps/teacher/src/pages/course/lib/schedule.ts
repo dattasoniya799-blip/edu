@@ -3,7 +3,7 @@
  * 管理员建课自动生成空讲次,上课时间由教师在「我的课程」逐讲设置)。
  * 纯函数便于单测;页面经 PUT /lessons/{id} 提交(契约已有 scheduledStart/scheduledEnd)。
  */
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 
 export interface ScheduleForm {
   title: string;

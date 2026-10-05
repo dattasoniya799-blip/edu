@@ -6,7 +6,7 @@
  * 白名单(feature_access)仅 beta 阶段生效,replace 语义整表覆写。
  * 后续新功能一律先进本目录(beta 或 off),转正 = 阶段切 ga(涉及导航位调整时另行小改)。
  */
-import type { FeatureStage, Role } from '@qiming/contracts';
+import type { FeatureStage, Role } from '@jingyun/contracts';
 
 export interface FeatureCatalogItem {
   key: string;

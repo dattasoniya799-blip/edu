@@ -11,9 +11,9 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { AssignmentDto } from '@qiming/contracts';
-import { ToastProvider } from '@qiming/ui';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { AssignmentDto } from '@jingyun/contracts';
+import { ToastProvider } from '@jingyun/ui';
 import type { AttemptWithQuestions } from '../types';
 
 const apiGet = vi.hoisted(() => vi.fn());

@@ -4,7 +4,7 @@
  *       AI 流式渐进拼接 / control 暂停⇄恢复/下课 / 环节切换钳位
  */
 import { describe, expect, it } from 'vitest';
-import type { AnswerResult } from '@qiming/contracts';
+import type { AnswerResult } from '@jingyun/contracts';
 import {
   coursewareForSegment, initialClassState, practiceScope, practiceStats, quizFromSnapshot, reduceClass, type ClassState,
 } from '../machine';

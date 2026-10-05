@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, Skeleton, useToast } from '@qiming/ui';
+import { Button, Card, EmptyState, Skeleton, useToast } from '@jingyun/ui';
 import { api, errorMessage } from '../../api';
 import { WrongItemCard } from './WrongItemCard';
 import { deriveSubjects, filterBySubject, type WrongBookItemView } from './subjects';

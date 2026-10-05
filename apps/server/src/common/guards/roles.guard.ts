@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Role } from '@qiming/contracts';
+import type { Role } from '@jingyun/contracts';
 import { ROLES_KEY } from '../decorators';
 
 /** 角色守卫:配合 @Roles();未标注的接口仅要求登录 */

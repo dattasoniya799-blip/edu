@@ -1,6 +1,6 @@
-# @qiming/admin · 管理员端(B2:全部页面)
+# @jingyun/admin · 管理员端(B2:全部页面)
 
-Vite + React18 + TS。类型/客户端来自 `@qiming/contracts`(alias 指向源码),UI 来自 `@qiming/ui`。
+Vite + React18 + TS。类型/客户端来自 `@jingyun/contracts`(alias 指向源码),UI 来自 `@jingyun/ui`。
 
 ## 怎么跑
 
@@ -17,7 +17,7 @@ npm run test:mock    # msw/node 冒烟:登录→/me→列表接口(与浏览器�
 - msw handlers 按 `packages/contracts/openapi.yaml` 全量实现且**有状态**(添加教师/学生/课程、入班/移出、解绑设备、改设置后刷新可见);数据集中在 `src/mocks/data.ts`(W0 seed 口径),禁止散落组件。
 
 ### IMPL2 改动(本批)
-- **学生改密码登录**:学生管理列表「重发/发送登录码」→ **「重置密码」**;`ResetPasswordModal` 调 `POST /admin/students/{id}/reset-password`,弹窗显示返回的明文临时密码(可复制,提示当面告知学生)。删除 `LoginTicketModal`(不再用 QrCode 发登录码;`QrCode` 组件仍保留在 `@qiming/ui`)。档案设备项无绑定显示「未绑定 / 不适用」。
+- **学生改密码登录**:学生管理列表「重发/发送登录码」→ **「重置密码」**;`ResetPasswordModal` 调 `POST /admin/students/{id}/reset-password`,弹窗显示返回的明文临时密码(可复制,提示当面告知学生)。删除 `LoginTicketModal`(不再用 QrCode 发登录码;`QrCode` 组件仍保留在 `@jingyun/ui`)。档案设备项无绑定显示「未绑定 / 不适用」。
 - **入班**:`RosterModal` 增「+ 添加学生」(多选未在课学生 → `POST /admin/courses/{id}/students {studentIds}`)与每行「移出」(`DELETE /admin/courses/{id}/students/{studentId}`),增删即时刷新名单与课程卡。mock `courseMembers` 有状态。
 
 ### C2 改动(本批,管理员域 3 项 bug)
@@ -73,7 +73,7 @@ npm run test:mock    # msw/node 冒烟:登录→/me→列表接口(与浏览器�
   选中集跨页保留,保存 = `PUT /admin/features/{key}/whitelist`,**replace 语义**(取消全部勾选即清空)。
 - mock 见 `src/mocks/features.ts`(服务端功能目录的只读镜像 + 运行态 stage/白名单,有状态,刷新复位)。
 - 测试 `src/pages/__tests__/FeatureLab.spec.tsx`:jsdom 页面级 —— 渲染、详情展开、改阶段、白名单增删与清空、
-  学生向功能改列学生名单。本端首个页面级用例,故 `vitest.config.ts` 补齐 `@qiming/ui` 与 react 别名(口径同学生端)。
+  学生向功能改列学生名单。本端首个页面级用例,故 `vitest.config.ts` 补齐 `@jingyun/ui` 与 react 别名(口径同学生端)。
 
 ## 讲解件实验室(2026-09-06)
 

@@ -17,7 +17,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import type { PaperType } from '@qiming/contracts';
+import type { PaperType } from '@jingyun/contracts';
 
 export const PAPER_TYPES = ['homework', 'exam', 'practice'] as const satisfies readonly PaperType[];
 

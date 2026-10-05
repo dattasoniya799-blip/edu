@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { AiUsageBreakdownDto, AiUsageSummaryDto, MeDto, PageResp } from '@qiming/contracts';
+import type { AiUsageBreakdownDto, AiUsageSummaryDto, MeDto, PageResp } from '@jingyun/contracts';
 import { renderAuditText } from '../audit/audit-text';
 import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../auth/auth.service';

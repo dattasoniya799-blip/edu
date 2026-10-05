@@ -1,5 +1,5 @@
 {
-  "name": "@qiming/server",
+  "name": "@jingyun/server",
   "private": true,
   "scripts": {
     "build": "nest build",

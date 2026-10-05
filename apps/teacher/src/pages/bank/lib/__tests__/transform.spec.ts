@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QuestionDto } from '@qiming/contracts';
+import type { QuestionDto } from '@jingyun/contracts';
 import {
   canPublishQuestion, emptyForm, formToInput, formatDateCn, normalizeOptionLatex, questionToForm,
 } from '../transform';

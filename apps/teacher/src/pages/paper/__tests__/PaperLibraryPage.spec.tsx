@@ -17,12 +17,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { ToastProvider } from '@qiming/ui';
+import { ToastProvider } from '@jingyun/ui';
 import { handlers } from '../../../mocks/handlers';
 
 vi.mock('../../../api', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../../api')>();
-  const { createClient } = await import('@qiming/contracts');
+  const { createClient } = await import('@jingyun/contracts');
   return {
     ...orig,
     api: createClient({

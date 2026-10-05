@@ -4,8 +4,8 @@
  * 事实来源是 GET /features/my(服务端已按 stage + 白名单 + 角色过滤过),
  * 前端只负责「哪个 key 对应哪个页面」以及「拿不到 key 时怎么拦」——不复刻阶段规则。
  */
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { MyFeatureDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { MyFeatureDto } from '@jingyun/contracts';
 
 export const FEATURE_AI_COURSEWARE = 'ai_courseware';
 

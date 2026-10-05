@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ParticipantMonitor } from '@qiming/contracts';
+import type { ParticipantMonitor } from '@jingyun/contracts';
 import { mockAlertsAt, mockRosterFrame, MOCK_QUESTION_TOTAL } from '../../../../mocks/monitorStream';
 import { deriveStats, mergeRoster, pushAlerts, sameParticipant } from '../roster';
 

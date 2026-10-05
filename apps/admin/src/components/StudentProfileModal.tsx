@@ -1,6 +1,6 @@
 /** 学生档案弹窗(原型 modalStuDetail):mini-stats + 在读课程 */
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Modal, Skeleton, Tag } from '@qiming/ui';
+import { Button, Modal, Skeleton, Tag } from '@jingyun/ui';
 import { api, type GetData } from '../api';
 import { formatDurationHM } from '../lib/format';
 import { CLASS_TYPE_LABEL } from '../lib/labels';

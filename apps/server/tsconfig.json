@@ -16,7 +16,7 @@
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
-      "@qiming/contracts": ["../../packages/contracts/src/index"]
+      "@jingyun/contracts": ["../../packages/contracts/src/index"]
     }
   },
   "include": ["src/**/*", "test/**/*", "../../packages/contracts/src/**/*"],

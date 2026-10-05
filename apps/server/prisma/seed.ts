@@ -77,7 +77,7 @@ function demoPdf(lines: string[]): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
-const DB = process.env.DATABASE_URL ?? 'postgresql://qiming:qiming_dev@127.0.0.1:5432/qiming_dev';
+const DB = process.env.DATABASE_URL ?? 'postgresql://jingyun:jingyun_dev@127.0.0.1:5432/jingyun_dev';
 const phase = process.argv[process.argv.indexOf('--phase') + 1] ?? 'base';
 
 // 确定性伪随机

@@ -1,5 +1,5 @@
 import { Route, Routes, useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, MockBadge } from '@qiming/ui';
+import { Button, Card, EmptyState, MockBadge } from '@jingyun/ui';
 import { AuthProvider } from './auth/AuthProvider';
 import { LoginPage } from './pages/LoginPage';
 import { Shell, PageHead } from './pages/Shell';

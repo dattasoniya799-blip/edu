@@ -11,7 +11,7 @@
  *   拿不到 attemptId 才进错误态(errorKind='completed',页面给「回作业列表」)。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AnswerResponse } from '@qiming/contracts';
+import type { AnswerResponse } from '@jingyun/contracts';
 import { api, errorMessage, isConflictAlreadyExists, isConflictAttemptCompleted } from '../../api';
 import * as M from './machine';
 import type { AttemptWithQuestions } from './types';

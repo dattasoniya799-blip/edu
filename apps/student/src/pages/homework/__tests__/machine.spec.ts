@@ -2,7 +2,7 @@
  * 答题器状态机单测:进行中/已答/已标记/续答恢复 等关键转移(任务卡 B5 验收)
  */
 import { describe, expect, it } from 'vitest';
-import type { AttemptDto } from '@qiming/contracts';
+import type { AttemptDto } from '@jingyun/contracts';
 import {
   allAnswered, answeredCount, applyAnswer, deriveItems, firstUnanswered,
   goTo, initQuiz, nextIndex, slotTone, toggleFlag,

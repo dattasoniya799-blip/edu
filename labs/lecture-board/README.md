@@ -1,4 +1,4 @@
-# 讲题白板 · lab 原型(2026-09-17 立项;当日迁入 qiming/labs/lecture-board)
+# 讲题白板 · lab 原型(2026-09-17 立项;当日迁入 jingyun/labs/lecture-board)
 
 > **在验证什么**:给 AI 一道题的截图 + 答案,AI 自动规划并在 HyperKnow 式白板上把题讲完(旁白 + 板书 + 公式 + 配图 + 动画),效果能否达到"可以给学生看"。验收通过后再按 `docs/需求文档/2026-09-17-讲题白板-整体方案.md` §八 适配进主线(排期见 `docs/需求文档/2026-09-29-讲课讲题回顾闭环-总计划.md` M1)。本目录是 lab:不进 `check:all`,不被 `apps/*` 引用。
 > 上位方案:`../../docs/需求文档/2026-09-17-讲题白板-整体方案.md`;内容纪律已落在代码里(`server/src/board-discipline.ts`、`recognize.ts`、`validate.ts`),事件协议见 `shared/protocol.md`。(原 `_lab/讲题PPT/讲解件-*.md` 前身稿已于 2026-09-29 删除。)
@@ -11,7 +11,7 @@
 | 自动程度 | **全自动**:上传后一路到白板开讲;规划过程只展示进度(识题 → 规划 → 出剧本 → 素材),不要人确认、不可编辑 |
 | 开讲时机 | 剧本就绪即开讲;配图 / 音频后台并行,没到就骨架占位 |
 | 讲课模型 | `qwen3.8-flash`(百炼,识题思考开、出剧本思考关);key 复用 `~/.config/edu/bailian.env` |
-| 生图 | **`doubao-seedream-5-0-260128`,2K**(不换 4.0);key 复用 qiming `.env` 的 `IMAGE_API_KEY`;情境图每题 ≤ 2 张,几何/函数图禁止生图,图内不放文字 |
+| 生图 | **`doubao-seedream-5-0-260128`,2K**(不换 4.0);key 复用 jingyun `.env` 的 `IMAGE_API_KEY`;情境图每题 ≤ 2 张,几何/函数图禁止生图,图内不放文字 |
 | 语音 | CosyVoice `cosyvoice-v3-flash` / `longxiaochun_v3`,句级预渲染;公式 tex + speech 双轨,speech 由 LLM 写、转换器校验兜底 |
 | 动画 | 六个现有模板做动画卡(主力)+ 无模板题走 LLM 生成通用 HTML(沙箱 + 三道校验 + 静态降级) |
 | 白板 | 一列一阶段(审题 / 第(n)问 / 总结 / 动手);卡片 9 种;红圈标注;表格;KaTeX;右栏旁白流按动作分段;暂停 / 回看 / 跳步 / 语速 |
@@ -45,7 +45,7 @@ labs/lecture-board/
 - 识题 / 出剧本 / 校验 / TTS / 朗读规范化:`ohmyppt-lecture/src/main/lecture/`(纯 TS 核心,端口注入)
 - 六个动画模板与运行时:`ohmyppt-lecture/resources/lecture-scene/{runtime,templates}`
 - 白板 UI(卡片 / 主题 / 列布局):`_research/OpenHyperKnow/frontend/src/components/board/`、`pages/WhiteboardPage.tsx`
-- Seedream 调用形状:`qiming/apps/server/src/ai/llm/providers/ark-image.provider.ts`
+- Seedream 调用形状:`jingyun/apps/server/src/ai/llm/providers/ark-image.provider.ts`
 
 检查点(每个都能开浏览器看):
 1. 骨架:上传浮力题 → 识题 → v2 剧本 → 白板列/卡静默逐步浮现(web 先用 `shared/sample-buoyancy.json` 独立开发)
@@ -59,7 +59,7 @@ labs/lecture-board/
 ```
 cd labs/lecture-board && npm install && npm run install:all && npm run dev   # server :4310 + web :4311,浏览器开 http://localhost:4311
 ```
-密钥:百炼 `~/.config/edu/bailian.env`(`DASHSCOPE_API_KEY`);Seedream 读 `qiming/apps/server/.env` 的 `IMAGE_API_KEY`。都不复制进本目录。
+密钥:百炼 `~/.config/edu/bailian.env`(`DASHSCOPE_API_KEY`);Seedream 读 `jingyun/apps/server/.env` 的 `IMAGE_API_KEY`。都不复制进本目录。
 
 ## 外部动画素材调研结论(2026-09-17,详见 `_research/中学数理化HTML动画资源调研-2026-09-17.md`)
 

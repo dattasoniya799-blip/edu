@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
-import type { RubricStep } from '@qiming/contracts';
+import type { RubricStep } from '@jingyun/contracts';
 import { num } from '../../admin/helpers';
 import type { JwtUser } from '../../auth/auth.service';
 import { PrismaService } from '../../prisma/prisma.service';

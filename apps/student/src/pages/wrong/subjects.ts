@@ -5,7 +5,7 @@
  * 前端直接读契约字段做学科分组/筛选;视图仅做容错(subject 可能为空串)。
  * MVP 为数学单科 → 学科集合 ≤1 时优雅退化:不渲染学科筛选(isMultiSubject=false)。
  */
-import type { WrongBookItemDto } from '@qiming/contracts';
+import type { WrongBookItemDto } from '@jingyun/contracts';
 
 /** 错题项视图 = 契约 DTO(subject 现为契约正式字段) */
 export type WrongBookItemView = WrongBookItemDto;

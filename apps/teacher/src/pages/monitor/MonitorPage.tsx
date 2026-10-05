@@ -6,8 +6,8 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { ClassControl, ClassSnapshot, LessonDto, ParticipantMonitor, SessionStatus } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, Skeleton, StatCard, Tag, useToast } from '@qiming/ui';
+import type { ClassControl, ClassSnapshot, LessonDto, ParticipantMonitor, SessionStatus } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Modal, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { getToken } from '../../auth/token';
 import { PageHead } from '../Shell';

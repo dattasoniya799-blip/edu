@@ -11,7 +11,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import type { ResourceType } from '@qiming/contracts';
+import type { ResourceType } from '@jingyun/contracts';
 
 export const RESOURCE_TYPES = [
   'ppt',

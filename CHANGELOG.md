@@ -38,6 +38,15 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-10-05 · 全项目改名 + M0-4 课堂分环节(`task/rename-jingyun`、`task/m0-4-segments`,10-05 经批准合并进 `main`)
+
+- **改名**(用户:qiming 是最初的命名错误):`qiming` → `jingyun`、「启明智学」→「鲸云AI教育平台」,333 个文件。
+  包名 `@jingyun/*` / `@jingyun-labs/*`、库名与用户 `jingyun` / `jingyun_dev`、compose 项目 `jingyun-prod`、镜像 `jingyun-*:prod`、
+  nginx `jingyun.conf`、部署目录 `/opt/jingyun`、localStorage 键 `jingyun.*.token`(已登录用户需重登一次);仓库目录 `qiming/` → `jingyun/`。
+  故意不动:已应用的 `prisma/migrations`(校验和)与 `_archive/` 原件。契约形状与 schema 零变化,记录见 `packages/contracts/CHANGELOG.md`。
+- **M0-4**(契约第一批第 7 项):课件页带 `segmentSeq`、快照带 `practiceBySegment`,学生端按当前环节过滤。
+- 门禁:`check:all` + `test:mock` + `check:labs` 绿;鲜库全量 e2e 34 套件 / 362 测绿。
+
 ## 2026-09-29 · M0 收口与地基(`task/m0-foundation`,09-29 经批准合并进 `main`)
 
 - **M0-1 合并**:`task/kg-dual-track`、`task/anim-templates`、`task/docs-cleanup` 经批准进 `main`(`7d9e063` / `df49c83` / `593d53b`),每次合并后门禁全绿。
@@ -159,11 +168,11 @@ src/__smoke__.ts             编译期冒烟:正向推断 + 负向 @ts-expect-er
    - 新增 `POST /admin/teachers/{id}/enable` 与 `POST /admin/students/{id}/enable`(置 `status='active'`,写 `audit_logs`)。
    - `GET /admin/students` 新增 `?status` 过滤;学生无 DELETE 端点,停用经业务置位,同样不写 `deletedAt`。
 
-跑通(库 `qiming_c2a`,Redis 队列前缀 `BULLMQ_PREFIX=c2a`;课堂键前缀保持默认 `a6:`,a6 e2e 硬编码):
+跑通(库 `jingyun_c2a`,Redis 队列前缀 `BULLMQ_PREFIX=c2a`;课堂键前缀保持默认 `a6:`,a6 e2e 硬编码):
 ```bash
-cd apps/server && cp .env.example .env   # DATABASE_URL → .../qiming_c2a;加 BULLMQ_PREFIX=c2a
+cd apps/server && cp .env.example .env   # DATABASE_URL → .../jingyun_c2a;加 BULLMQ_PREFIX=c2a
 npm install && npx prisma generate
-# 灌迁移:cat prisma/migrations/0001_init/migration.sql | docker exec -i <pg> psql -U qiming -d qiming_c2a
+# 灌迁移:cat prisma/migrations/0001_init/migration.sql | docker exec -i <pg> psql -U jingyun -d jingyun_c2a
 npm run db:seed:base && npm run db:import-kp && npm run db:seed:business
 npm test     # e2e 14 套件 / 179 用例;连跑两次全绿
 ```
@@ -278,7 +287,7 @@ base 分支 `task/fix4-contract` 已为 `/student/courses/{id}/lessons` 项补 `
 | 08-20~22 | `task/courseware` → `f66ac42` | **AI 生成课件全链路**:文字稿 → LLM 逐页大纲 → 逐页编辑 → 生图 → 落 Resource(type=ppt);任务态 Redis+BullMQ 24h;契约 4 端点 + 迁移 0003;生图 provider `openai_compatible_image` + mock;含 08-22 三份审查报告修复(P0 3/3、P1 7/8、P2 9/15) |
 | 08-27 | `task/beta-zone` → `8e1998f` | **E1 内测区与功能分级**:lab → beta(白名单)→ ga 三级流水线;契约 4 端点 + 迁移 0004 两表 + 4701 硬门禁 + 审计;三端实验室 UI;存量下线(课件入口迁实验室 / 预批 off / 删「回看课件」死按钮);新增 `apps/lab`;全量 e2e 332/332 |
 | 08-27 | `task/lab-kp-anim` → `4e35b79` | lab 知识点动画生产管线(skill EVAL→PRD→CODE + 17 项校验器 + 车间页)+ 5 个试点动画 |
-| 08-31 | `f28cc3e`…`e715827` | **结构性债务五波**:qiming/docs 建目录(架构总览 + 改动指南);删 StubAiGateway 死代码;README→CHANGELOG;**npm workspaces 迁移**(根统一 lockfile + 编排脚本 check:all,两 Dockerfile 装依赖层重写);**GitHub Actions CI**(checks + e2e);契约收口 3 个 uploads/storage 端点进 openapi(81→84 paths);owner 写校验 e2e 固化;多机构登录改造方案写好待命(`docs/03`) |
+| 08-31 | `f28cc3e`…`e715827` | **结构性债务五波**:jingyun/docs 建目录(架构总览 + 改动指南);删 StubAiGateway 死代码;README→CHANGELOG;**npm workspaces 迁移**(根统一 lockfile + 编排脚本 check:all,两 Dockerfile 装依赖层重写);**GitHub Actions CI**(checks + e2e);契约收口 3 个 uploads/storage 端点进 openapi(81→84 paths);owner 写校验 e2e 固化;多机构登录改造方案写好待命(`docs/03`) |
 | 08-31 | `2924a04`、`f9c5f05` | **假功能全部下线**(经用户决策):ai_courseware 置 off、课堂快照排除历史 AI 课件、narration 停发、AI 诊断默认关、三端假文案清理、管理端三开关改「已下线」;只保留真实闭环(AI 答疑 / 拍照人工批改 / 真实统计);留档 `docs/需求文档/2026-08-31-下线功能需求留档.md`;鲜库 e2e 30 套件/334 用例三轮全绿 |
 | 09-02 | `task/lab-anim-motion` → `14cab1d` | **动画课堂学生端 demo**:讲解剧本 zod 契约(kind/goal/≥5 拍/label/必有动手拍)+ 坐标系 Canvas 缓动播放器 + 五堂课 + check-scripts 质检门;经用户人审 |
 | 09-02 | `task/workspace-tidy` | **仓库结构整理**:`apps/lab` → `labs/playground`(退出 check:all,CI 非阻塞 labs job);宪法拆分进仓库(`docs/00-协作纪律.md` + `packages/contracts/CHANGELOG.md`);`AGENTS.md` 入口;`docs/02` 风格基线迁入修订;开工包归档 |

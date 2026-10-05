@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import { REDIS } from '../../redis/redis.module';
 import { loadAiConfigJson } from '../config-loader';
 import type { Pricing, RouteEntry, RouteTable } from './types';

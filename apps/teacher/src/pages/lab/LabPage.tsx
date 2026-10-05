@@ -4,7 +4,7 @@
  * 「AI 生成课件」从资源库正式入口迁到这里,路由 /courseware/new 不变。
  */
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, Tag } from '@qiming/ui';
+import { Button, Card, EmptyState, Tag } from '@jingyun/ui';
 import { useFeatures } from '../../features/FeaturesProvider';
 import { PageHead } from '../Shell';
 

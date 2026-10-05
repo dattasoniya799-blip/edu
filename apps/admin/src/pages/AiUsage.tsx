@@ -1,7 +1,7 @@
 /** AI 用量与开销(原型 a-ai,按裁剪表:摘要卡 + 日曲线 + 按功能拆分 + 固定告警;按课程拆分延后) */
 import { useCallback, useEffect, useState } from 'react';
-import type { AiUsageBreakdownDto, AiUsageSummaryDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, ProgressBar, Skeleton, StatCard, useToast } from '@qiming/ui';
+import type { AiUsageBreakdownDto, AiUsageSummaryDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Modal, ProgressBar, Skeleton, StatCard, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../api';
 import { BarChart } from '../components/BarChart';
 import { Field, FormRow, Select, TextInput } from '../components/controls';

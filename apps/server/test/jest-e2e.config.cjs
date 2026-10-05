@@ -5,7 +5,7 @@ module.exports = {
   testMatch: ['<rootDir>/test/**/*.e2e-spec.ts'],
   transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }] },
   moduleNameMapper: {
-    '^@qiming/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
+    '^@jingyun/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
   },
   setupFiles: ['dotenv/config'],
   // 2026-09-02:清上一轮残留的 access token 吊销键(uid 复用误杀),见文件头注释

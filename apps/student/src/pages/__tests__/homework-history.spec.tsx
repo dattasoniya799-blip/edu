@@ -9,7 +9,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { AssignmentDto, LessonDto } from '@qiming/contracts';
+import type { AssignmentDto, LessonDto } from '@jingyun/contracts';
 import { LessonTimeline, type TimelineItem } from '../course/LessonTimeline';
 
 const nav = vi.hoisted(() => vi.fn());

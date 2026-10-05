@@ -4,8 +4,8 @@
  * 颜色全部走 design-token 类;接口仅经 contracts client(宪法 §3)
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { AiFeatureRoutesDto, AiProviderConfigDto, AiTestResultDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Switch, Tag, useToast } from '@qiming/ui';
+import type { AiFeatureRoutesDto, AiProviderConfigDto, AiTestResultDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Switch, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { Field, FormRow, RoleNote, TextInput } from '../components/controls';
 import { PageHead } from './Shell';

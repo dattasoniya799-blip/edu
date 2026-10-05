@@ -11,8 +11,8 @@
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { CoursewareJobDto, CoursewareJobPageDto, CoursewareOutlinePageDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, useToast } from '@qiming/ui';
+import type { CoursewareJobDto, CoursewareJobPageDto, CoursewareOutlinePageDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { useFeatureDeny } from '../../features/FeatureGuard';
 import { PageHead } from '../Shell';

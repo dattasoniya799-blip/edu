@@ -16,7 +16,7 @@ import { join } from 'path';
 import request from 'supertest';
 
 // 固定 UPLOAD_ROOT 到临时目录(避免污染仓库),createApp 前设置
-const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'qiming-rev-'));
+const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'jingyun-rev-'));
 process.env.UPLOAD_ROOT = UPLOAD_ROOT;
 
 import { Prisma } from '@prisma/client';

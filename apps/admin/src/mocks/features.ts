@@ -7,7 +7,7 @@
  */
 import type {
   AdminFeatureDto, AdminFeatureWhitelistItemDto, FeatureStage, MeDto, MyFeatureDto, Role,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import * as D from './data';
 
 export interface FeatureCatalogItem {

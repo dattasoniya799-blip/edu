@@ -10,7 +10,7 @@ import type {
   KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   AiDiagnosisDto, CoursewareStyleInput,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 // 界面/资源 mock 的配色取设计令牌(禁止裸写十六进制)。这里直指 design-tokens 模块而非包入口:
 // 包入口是 export * 汇总,tsx(test:mock 冒烟脚本)无法链接其运行时命名导出,只有类型导入可用。
 import { colors } from '../../../../packages/contracts/src/design-tokens';

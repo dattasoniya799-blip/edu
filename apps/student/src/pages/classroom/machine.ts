@@ -6,7 +6,7 @@
  * - 随堂练题格状态复用 B5 答题器 machine(items/答题卡取色等,不改其行为)。
  * - AI 答疑流式:class:ai_chunk 按 requestId 渐进拼接到最后一条 assistant 消息。
  */
-import type { AnswerResponse, AnswerResult, ClassControl, ClassSnapshot, ParticipantSelfState } from '@qiming/contracts';
+import type { AnswerResponse, AnswerResult, ClassControl, ClassSnapshot, ParticipantSelfState } from '@jingyun/contracts';
 import * as M from '../homework/machine';
 import type { AttemptQuestionView } from '../homework/types';
 import type { ClassJoinSnapshot, CoursewarePageView } from './types';

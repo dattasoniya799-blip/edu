@@ -2,8 +2,8 @@
  * 环节④ 小结与下课(原型 s-class-end):end-hero + 本堂表现 + 课后任务 → 下课返回常规导航
  * 课后任务 = REST /student/assignments?status=pending(取数在 ClassroomPage,本组件纯展示)
  */
-import type { AssignmentDto } from '@qiming/contracts';
-import { Button, EmptyState, ProgressBar, Skeleton } from '@qiming/ui';
+import type { AssignmentDto } from '@jingyun/contracts';
+import { Button, EmptyState, ProgressBar, Skeleton } from '@jingyun/ui';
 import { practiceStats, type ClassState } from './machine';
 
 export interface SummarySegmentProps {

@@ -1,5 +1,5 @@
 /**
- * @qiming/contracts · 枚举与核心 DTO
+ * @jingyun/contracts · 枚举与核心 DTO
  * 与 apps/server/prisma/schema.prisma 一一对应 —— 改这里必须同步改 schema(走契约变更单)
  */
 

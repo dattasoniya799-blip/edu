@@ -2,7 +2,7 @@
  * 大纲编辑纯逻辑(向导第 1、2 步)
  * 逐页大纲的增删改序 + 输入校验 + 耗时估算,全部纯函数,vitest 覆盖边界。
  */
-import type { CoursewareOutlinePageDto } from '@qiming/contracts';
+import type { CoursewareOutlinePageDto } from '@jingyun/contracts';
 
 export const PAGE_COUNT_MIN = 3;
 export const PAGE_COUNT_MAX = 20;

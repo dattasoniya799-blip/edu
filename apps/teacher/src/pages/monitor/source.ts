@@ -15,7 +15,7 @@
  *   页面 reducer(lib/roster)与 UI 零改动。
  */
 import { io, type Socket } from 'socket.io-client';
-import type { C2SEvents, ClassControl, ClassSnapshot, S2TEvents } from '@qiming/contracts';
+import type { C2SEvents, ClassControl, ClassSnapshot, S2TEvents } from '@jingyun/contracts';
 import { mockAlertsAt, mockRosterFrame } from '../../mocks/monitorStream';
 import type { AlertEvent, RosterEvent } from './lib/roster';
 

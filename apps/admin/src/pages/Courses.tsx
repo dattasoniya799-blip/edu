@@ -1,7 +1,7 @@
 /** 课程与班级(原型 a-courses):课程卡片 + 新建课程弹窗 + 名单弹窗(→ 学生档案) */
 import { useCallback, useEffect, useState } from 'react';
-import type { CourseDto, TeacherDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@qiming/ui';
+import type { CourseDto, TeacherDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { CourseFormModal } from '../components/CourseFormModal';
 import { RosterModal } from '../components/RosterModal';

@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { PageResp, ResourceDto } from '@qiming/contracts';
+import type { PageResp, ResourceDto } from '@jingyun/contracts';
 import { iso, num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_RESOURCE_IN_USE } from '../course/business.exception';

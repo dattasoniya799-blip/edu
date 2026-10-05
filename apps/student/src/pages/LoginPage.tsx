@@ -5,8 +5,8 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Role } from '@qiming/contracts';
-import { Button } from '@qiming/ui';
+import type { Role } from '@jingyun/contracts';
+import { Button } from '@jingyun/ui';
 import { ROLE_LABEL, useAuth } from '../auth/AuthProvider';
 import { Stage } from '../Stage';
 

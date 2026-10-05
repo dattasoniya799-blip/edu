@@ -2,8 +2,8 @@
  * 资源库纯展示口径(FIX2 问题3:补齐分工缝隙页面)
  * 仅做 ResourceDto → 展示文案/图标的映射,无副作用,便于单测。
  */
-import type { ResourceDto, ResourceType } from '@qiming/contracts';
-import type { TagTone } from '@qiming/ui';
+import type { ResourceDto, ResourceType } from '@jingyun/contracts';
+import type { TagTone } from '@jingyun/ui';
 
 export interface TypeMeta { label: string; icon: string; tone: TagTone }
 

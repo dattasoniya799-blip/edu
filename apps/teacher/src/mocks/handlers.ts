@@ -8,8 +8,8 @@ import type {
   CoursewareStyleInput, FeatureStage, KpContentPackDto,
   LessonSegmentDto, MeDto, PaperDto, PaperType,
   QuestionAnswer, QuestionDto, QuestionOptionDto, QuestionType, RubricStep,
-} from '@qiming/contracts';
-import { ERROR_CODES } from '@qiming/contracts';
+} from '@jingyun/contracts';
+import { ERROR_CODES } from '@jingyun/contracts';
 import { LIMITS as CW_LIMITS } from '../pages/courseware/lib/outline';
 import { CHECKLIST_KEYS, computeChecklist } from '../pages/lesson/lib/segments';
 import * as D from './data';

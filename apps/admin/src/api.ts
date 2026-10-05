@@ -1,5 +1,5 @@
 /** 接口调用唯一入口:contracts createClient(宪法:禁止手写 fetch) */
-import { createClient } from '@qiming/contracts';
+import { createClient } from '@jingyun/contracts';
 import { getToken } from './auth/token';
 
 let unauthorizedHandler: () => void = () => {};

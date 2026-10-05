@@ -1,5 +1,5 @@
 /**
- * FIXC-comment 测试夹具(自建自清,手机号 139594 开头,专属 qiming_fixc 库):
+ * FIXC-comment 测试夹具(自建自清,手机号 139594 开头,专属 jingyun_fixc 库):
  * [2026-07-05 批准·契约] 学生 attempt 视图 answers[].teacherComment 验收
  * - 机构:教师 / 学生 s1、s2(选课)
  * - 题目:qA 单选(客观,即时判分)+ qSol 解答(走教师复核管线)

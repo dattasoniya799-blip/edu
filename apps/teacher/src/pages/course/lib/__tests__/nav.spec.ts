@@ -2,7 +2,7 @@
  * 工作台两入口落点区分(C2 #8)
  */
 import { describe, expect, it } from 'vitest';
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 import { courseArrangeTo, courseListTo, nextArrangeLessonId } from '../nav';
 
 const lesson = (id: number, status: LessonDto['status']): LessonDto => ({

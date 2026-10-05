@@ -14,7 +14,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import type { SegmentType } from '@qiming/contracts';
+import type { SegmentType } from '@jingyun/contracts';
 
 /** 运行时枚举值(contracts 仅导出类型) */
 export const SEGMENT_TYPES = [

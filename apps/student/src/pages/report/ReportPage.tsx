@@ -3,7 +3,7 @@
  * 周数据四卡 + 知识点掌握度条形(绿≥80 / 主色 60–79 / 红<60,ProgressBar auto 规则)
  */
 import { useEffect, useState } from 'react';
-import { Button, Card, EmptyState, ProgressBar, Skeleton, StatCard } from '@qiming/ui';
+import { Button, Card, EmptyState, ProgressBar, Skeleton, StatCard } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { formatCorrectRate } from '../../lib/format';
 

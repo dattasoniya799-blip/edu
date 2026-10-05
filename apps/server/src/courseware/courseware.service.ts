@@ -5,7 +5,7 @@ import type {
   CoursewareJobDto,
   CoursewareJobPageDto,
   CoursewareOutlinePageDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import {
   BizException,
   ERR_COURSEWARE_JOB_NOT_FOUND,

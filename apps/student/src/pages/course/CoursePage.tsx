@@ -4,8 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { AssignmentDto, CourseDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@qiming/ui';
+import type { AssignmentDto, CourseDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { LessonTimeline, type TimelineItem } from './LessonTimeline';
 

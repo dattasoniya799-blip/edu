@@ -5,8 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import type { CourseDto } from '@qiming/contracts';
-import { createClient } from '@qiming/contracts';
+import type { CourseDto } from '@jingyun/contracts';
+import { createClient } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 
 const server = setupServer(...handlers);

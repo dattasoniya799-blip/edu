@@ -1,8 +1,8 @@
 /** 数据总览(原型 a-dash):问候 + 四统计卡 + 最近动态(7 日课次图无契约数据源,按裁剪自然收紧) */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { AiUsageSummaryDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, StatCard } from '@qiming/ui';
+import type { AiUsageSummaryDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, StatCard } from '@jingyun/ui';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { formatMoney, formatRate, greeting } from '../lib/format';

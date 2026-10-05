@@ -21,7 +21,7 @@ npm run typecheck
 | 用途 | 来源 | 变量 |
 |---|---|---|
 | Qwen + CosyVoice | `~/.config/edu/bailian.env` | `DASHSCOPE_API_KEY` |
-| Seedream 生图 | `qiming/apps/server/.env` | `IMAGE_API_KEY` |
+| Seedream 生图 | `jingyun/apps/server/.env` | `IMAGE_API_KEY` |
 
 `GET /api/health` 会回 `{ ok, bailian, seedream }`,两个布尔就是「key 读到没有」。
 

@@ -8,8 +8,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
-import { createClient } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
+import { createClient } from '@jingyun/contracts';
 import { handlers } from '../../../../mocks/handlers';
 import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, graphTrack, graphTrackLabel, pickKnowledgeGraph } from '../knowledge';
 

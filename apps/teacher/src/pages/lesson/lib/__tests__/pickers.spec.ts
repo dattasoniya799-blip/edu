@@ -4,7 +4,7 @@
  * ② 课后作业「选择已有卷」:任意已发布卷都能布置(走查缺陷:只列 type=homework,练习卷被静默排除)
  */
 import { describe, expect, it } from 'vitest';
-import type { KpGraphDto, PaperDto } from '@qiming/contracts';
+import type { KpGraphDto, PaperDto } from '@jingyun/contracts';
 import { arrangeKpGraphId, homeworkPaperChoices } from '../pickers';
 
 const g = (id: number, subject: string, graphType: KpGraphDto['graphType']): KpGraphDto =>

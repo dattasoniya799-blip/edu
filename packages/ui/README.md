@@ -1,4 +1,4 @@
-# @qiming/ui · 共享组件库(B1)
+# @jingyun/ui · 共享组件库(B1)
 
 三端共用的 React 组件 + Tailwind 预设。**以源码形式被消费**:各 app 通过 Vite `resolve.alias` 与 tsconfig `paths` 指到 `packages/ui/src`,不需要构建本包。
 
@@ -16,7 +16,7 @@ npm run check   # tsc --noEmit
 |---|---|
 | `Button / Card / Tag / Table / Modal / ToastProvider+useToast / ProgressBar / StatCard / EmptyState` | 风格基线组件(主按钮实底带投影、tag 胶囊 soft 底、表格灰底表头、进度条 绿≥80/主色60–79/红<60、列表空态等) |
 | `TexText` + `renderMix` | 逐字移植原型 v0.4 的 KaTeX 混排渲染:`$..$` 行内、`$$..$$` 块级、`\ce{}` mhchem;语法错误显示红色 mono 提示 |
-| `tailwind-preset.ts` | 由 `@qiming/contracts` design-tokens 生成 Tailwind 主题(颜色**整表替换**、圆角、阴影、字体、min-h-touch 44px) |
+| `tailwind-preset.ts` | 由 `@jingyun/contracts` design-tokens 生成 Tailwind 主题(颜色**整表替换**、圆角、阴影、字体、min-h-touch 44px) |
 
 ## 覆盖的验收项
 

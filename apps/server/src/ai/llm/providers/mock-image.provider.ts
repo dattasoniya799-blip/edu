@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import type { ImageProvider, ImageResult } from '../types';
 
 /** mock 生图供应商标识(路由表 courseware=mock 时的 provider 名) */

@@ -4,8 +4,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { AnswerResponse, AssignmentDto } from '@qiming/contracts';
-import { Button, Modal, ProgressBar, Skeleton, useToast } from '@qiming/ui';
+import type { AnswerResponse, AssignmentDto } from '@jingyun/contracts';
+import { Button, Modal, ProgressBar, Skeleton, useToast } from '@jingyun/ui';
 import { api, uploadAnswerPhoto } from '../../api';
 import { FEATURE_PHOTO_PREGRADE, useFeatures } from '../../features/FeaturesProvider';
 import { AnswerCard } from './AnswerCard';

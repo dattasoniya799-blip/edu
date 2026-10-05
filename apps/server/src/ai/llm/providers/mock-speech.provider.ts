@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import type { SpeechProvider, SpeechResult } from '../types';
 import { billableChars } from './bailian-cosyvoice.provider';
 import { mp3DurationMs } from './mp3-duration';

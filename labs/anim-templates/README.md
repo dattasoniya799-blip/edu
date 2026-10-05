@@ -9,8 +9,8 @@ node tools/build.mjs                  # 全部模板 → dist/{lecture,playgroun
 node tools/build.mjs linear-shift     # 只构建一种
 ANIM_REQUIRE_FROM=<lecture-board/server> node tools/check.mjs --kind linear-shift
 ANIM_REQUIRE_FROM=<lecture-board/server> node tools/check.mjs --all
-KG_DIR=<qiming/data/knowledge-graphs> node tools/merge-kinds.mjs
-KG_DIR=<qiming/data/knowledge-graphs> node tools/make-instance-jobs.mjs
+KG_DIR=<jingyun/data/knowledge-graphs> node tools/merge-kinds.mjs
+KG_DIR=<jingyun/data/knowledge-graphs> node tools/make-instance-jobs.mjs
 ```
 
 `check` 做壳 diff、静态红线、playground 机械规则、Playwright 双壳运行。

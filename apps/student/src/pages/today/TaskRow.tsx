@@ -1,7 +1,7 @@
 /**
  * 今日任务行(展示组件):图标 + 标题/截止 + 进度 + 状态动作(≥44px)
  */
-import { Button, ProgressBar, Tag } from '@qiming/ui';
+import { Button, ProgressBar, Tag } from '@jingyun/ui';
 
 export interface TodayTask {
   assignmentId: number;

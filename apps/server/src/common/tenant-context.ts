@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import type { Role } from '@qiming/contracts';
+import type { Role } from '@jingyun/contracts';
 
 /** 请求级租户上下文:JwtAuthGuard 验证通过后写入,PrismaService 据此注入 org_id */
 export interface TenantStore {

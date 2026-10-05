@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import type { MyFeatureDto } from '@qiming/contracts';
+import type { MyFeatureDto } from '@jingyun/contracts';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { hasFeature, labEntries, type LabEntry } from './lib/features';

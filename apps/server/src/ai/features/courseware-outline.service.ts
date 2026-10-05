@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@qiming/contracts';
+import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@jingyun/contracts';
 import { BizException, ERR_COURSEWARE_OUTLINE_INVALID } from '../ai.codes';
 import { loadAiConfigJson, loadAiConfigText } from '../config-loader';
 import { LlmGatewayService } from '../llm/llm-gateway.service';

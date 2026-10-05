@@ -17,7 +17,7 @@ process.env.IMAGE_API_KEY = '';
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import type { AdminFeatureDto, AssignmentDto, MyFeatureDto } from '@qiming/contracts';
+import type { AdminFeatureDto, AssignmentDto, MyFeatureDto } from '@jingyun/contracts';
 import { ROUTES_OVERRIDE_KEY } from '../src/ai/llm/route-table.service';
 import { createApp, createOrg2, dropOrg2, loginStudentById, raw, type Org2Fixture } from './fixtures/setup';
 import { createFfOrg, dropFfOrg, FF_PASSWORD, type FfFixture } from './fixtures/feature-flags.fixtures';

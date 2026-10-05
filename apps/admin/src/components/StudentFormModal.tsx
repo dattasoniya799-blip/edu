@@ -1,7 +1,7 @@
 /** 添加学生弹窗(原型 modalStudent):创建后设置初始登录密码 */
 import { useEffect, useState } from 'react';
-import type { CourseDto, StudentDto } from '@qiming/contracts';
-import { Button, Modal, useToast } from '@qiming/ui';
+import type { CourseDto, StudentDto } from '@jingyun/contracts';
+import { Button, Modal, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { CLASS_TYPE_LABEL, GRADES } from '../lib/labels';
 import { validateStudent } from '../lib/validate';

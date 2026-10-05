@@ -10,7 +10,7 @@ import type {
   KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   QuestionFigure,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 
 const ORG = '鲸云演示机构';
 const orgSettings: MeDto['orgSettings'] = {

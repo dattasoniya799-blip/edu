@@ -90,7 +90,7 @@ planning 与 scripting 可以合成一次模型调用,但阶段事件仍要各�
 
 ## Seedream 情境图
 
-- 请求:`POST https://ark.cn-beijing.volces.com/api/v3/images/generations`,`{ model:'doubao-seedream-5-0-260128', prompt, size:'2K', response_format:'b64_json', watermark:false, sequential_image_generation:'disabled', stream:false }`;key 读 `/Users/apple1/Desktop/edu/qiming/apps/server/.env` 的 `IMAGE_API_KEY`(不复制到别处)。
+- 请求:`POST https://ark.cn-beijing.volces.com/api/v3/images/generations`,`{ model:'doubao-seedream-5-0-260128', prompt, size:'2K', response_format:'b64_json', watermark:false, sequential_image_generation:'disabled', stream:false }`;key 读 `/Users/apple1/Desktop/edu/jingyun/apps/server/.env` 的 `IMAGE_API_KEY`(不复制到别处)。
 - 风格前缀(固定拼在 prompt 前):`教学插画,手绘线稿加淡彩,米白纸底,构图简洁,画面里不要出现任何文字、字母、数字或标签。`
 - 实测 2K 一张 20–33 s,回 JPEG;并行发出,不阻塞开讲。
 - 缓存:`server/data/cache/figures/<sha1(风格前缀+prompt)>.jpg`,命中直接复制。

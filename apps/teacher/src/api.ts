@@ -1,6 +1,6 @@
 /** 接口调用唯一入口:contracts createClient(宪法:禁止手写 fetch) */
-import { createClient } from '@qiming/contracts';
-import { resolveOssUrlAsync, type FigureSrcResolver } from '@qiming/ui';
+import { createClient } from '@jingyun/contracts';
+import { resolveOssUrlAsync, type FigureSrcResolver } from '@jingyun/ui';
 import { getToken } from './auth/token';
 
 let unauthorizedHandler: () => void = () => {};
@@ -35,5 +35,5 @@ async function fetchViewUrl(ossKey: string): Promise<string> {
   return r.data.url;
 }
 
-/** 题目插图源解析器(传给 @qiming/ui QuestionFigures / OssImage 的 resolveSrc) */
+/** 题目插图源解析器(传给 @jingyun/ui QuestionFigures / OssImage 的 resolveSrc) */
 export const resolveFigureSrc: FigureSrcResolver = (ossKey) => resolveOssUrlAsync(ossKey, fetchViewUrl);

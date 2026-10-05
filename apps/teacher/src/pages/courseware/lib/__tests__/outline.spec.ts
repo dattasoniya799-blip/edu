@@ -6,7 +6,7 @@ import {
   LIMITS, PAGE_COUNT_DEFAULT, PAGE_COUNT_MAX, PAGE_COUNT_MIN, canInsertPage, clampPageCount, emptyPage,
   estimateSeconds, formatEstimate, insertPage, movePage, removePage, updatePage, validateInput, validateOutline,
 } from '../outline';
-import type { CoursewareOutlinePageDto } from '@qiming/contracts';
+import type { CoursewareOutlinePageDto } from '@jingyun/contracts';
 
 const page = (title: string): CoursewareOutlinePageDto => ({ title, body: `${title} 要点`, imagePrompt: `${title} 画面` });
 const titles = (pages: CoursewareOutlinePageDto[]) => pages.map((p) => p.title);

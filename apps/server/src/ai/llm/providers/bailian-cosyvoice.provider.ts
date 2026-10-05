@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import WebSocket from 'ws';
 import type { SpeechProvider, SpeechResult } from '../types';
 import { ENV_MODEL } from './openai-compatible.provider';
@@ -124,7 +124,7 @@ export class BailianCosyVoiceProvider implements SpeechProvider {
       const taskId = randomUUID();
       const chunks: Buffer[] = [];
       let settled = false;
-      const ws = new WebSocket(this.wsUrl(), { headers: { Authorization: `Bearer ${key}`, 'user-agent': 'qiming-server-tts/1.0' } });
+      const ws = new WebSocket(this.wsUrl(), { headers: { Authorization: `Bearer ${key}`, 'user-agent': 'jingyun-server-tts/1.0' } });
 
       const done = (err: CosyVoiceError | null, audio?: Buffer): void => {
         if (settled) return;

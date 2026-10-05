@@ -1,4 +1,4 @@
-import { Card, EmptyState, Tag } from '@qiming/ui';
+import { Card, EmptyState, Tag } from '@jingyun/ui';
 import { PageHead } from './Shell';
 import { LAB_EXHIBITS, LAB_SERVICES, exhibitHref } from './lab-exhibits';
 

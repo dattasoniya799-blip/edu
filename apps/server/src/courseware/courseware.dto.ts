@@ -18,7 +18,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@qiming/contracts';
+import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@jingyun/contracts';
 import { customStyleId, styleIds } from '../ai/features/courseware-style';
 
 /** 契约 pageCount 3-20;缺省 8(与 openapi minimum/maximum 一致) */

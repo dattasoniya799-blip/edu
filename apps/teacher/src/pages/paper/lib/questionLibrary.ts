@@ -5,7 +5,7 @@
  * 参照 paperLibrary.collectPaperPages 范式,按后端单页上限 50 分页把 published 题拉齐,
  * 客户端搜索(QuestionPicker 内)即可覆盖全部已入库题。留页数上限防题库异常膨胀时无限翻页。
  */
-import type { QuestionDto } from '@qiming/contracts';
+import type { QuestionDto } from '@jingyun/contracts';
 
 /** GET /questions 单页 size(与后端 size 上限一致);组卷选题按此分页拉齐。 */
 export const QUESTION_PICKER_PAGE_SIZE = 50;

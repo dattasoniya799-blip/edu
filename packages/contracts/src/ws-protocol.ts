@@ -1,5 +1,5 @@
 /**
- * @qiming/contracts · 课堂实时 WebSocket 协议
+ * @jingyun/contracts · 课堂实时 WebSocket 协议
  * 对应《后端设计文档》7.3 事件协议 与 7.5 断线恢复 snapshot
  * 命名空间 /classroom;鉴权:握手 auth.token = JWT
  */

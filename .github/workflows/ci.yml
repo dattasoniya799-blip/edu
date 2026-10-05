@@ -1,4 +1,4 @@
-# 启明智学 · CI 门禁(结构性债务 Wave 2,2026-08-31;labs 拆出 2026-09-02)
+# 鲸云AI教育平台 · CI 门禁(结构性债务 Wave 2,2026-08-31;labs 拆出 2026-09-02)
 # 与本地同源:CI 只调用根 package.json 的编排脚本(check:all / test:mock / e2e 同款命令),
 # 本地绿 = CI 绿。三个 job:
 #   checks —— 类型/单测/构建/契约/mock 冒烟(无外部服务);这是主线门禁
@@ -33,7 +33,7 @@ jobs:
       - name: 安装依赖(workspaces 根安装)
         run: npm ci
       - name: 生成 Prisma Client(server 的 nest build 依赖)
-        run: npx -w @qiming/server prisma generate
+        run: npx -w @jingyun/server prisma generate
       - name: 全量门禁 check:all(契约/ui/三端/server)
         run: npm run check:all
       - name: 三端 mock 冒烟
@@ -62,12 +62,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: qiming
-          POSTGRES_PASSWORD: qiming_dev
-          POSTGRES_DB: qiming_dev
+          POSTGRES_USER: jingyun
+          POSTGRES_PASSWORD: jingyun_dev
+          POSTGRES_DB: jingyun_dev
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U qiming -d qiming_dev"
+          --health-cmd "pg_isready -U jingyun -d jingyun_dev"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7

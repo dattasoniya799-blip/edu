@@ -8,9 +8,9 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { GradingAnswerBriefDto, GradingItemDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@qiming/ui';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { GradingAnswerBriefDto, GradingItemDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { bizError, pendingAnswerIds } from '../lesson/lib/segments';

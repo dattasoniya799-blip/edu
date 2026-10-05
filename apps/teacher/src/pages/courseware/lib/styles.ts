@@ -16,7 +16,7 @@
  * 后端实现时:整份风格清单应原样迁到服务端 ai/config 目录,前端只传 style.id / customText
  * (契约 CoursewareStyleInput,2026-08-22 已正式化)。
  */
-import type { CoursewareStyleInput } from '@qiming/contracts';
+import type { CoursewareStyleInput } from '@jingyun/contracts';
 
 /** 预览缩略图与 mock 出图用的取色(不是界面配色) */
 export interface StylePalette {

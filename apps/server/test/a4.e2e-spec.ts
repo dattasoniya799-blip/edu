@@ -12,7 +12,7 @@
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import type { AssignmentDto, CourseDto, LessonDto, PaperDto, ResourceDto } from '@qiming/contracts';
+import type { AssignmentDto, CourseDto, LessonDto, PaperDto, ResourceDto } from '@jingyun/contracts';
 import { AssignmentService } from '../src/assignment/assignment.service';
 import { runAsUser } from '../src/common/tenant-context';
 import { A4_PASSWORD, A4Fixture, createA4Org, dropA4Org } from './fixtures/a4.fixtures';

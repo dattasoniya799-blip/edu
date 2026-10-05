@@ -1,8 +1,8 @@
 /** 平台设置(原型 a-settings,按裁剪表:只留「引导模式开关」可改,其余固定默认值;学生端使用时段 2026-09-29 已取消) */
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import type { OrgSettings } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Switch, Tag, useToast } from '@qiming/ui';
+import type { OrgSettings } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Switch, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { PageHead } from './Shell';
 
@@ -55,7 +55,7 @@ export function Settings() {
             {/* [2026-08-31 假功能下线] 伴学旁白/预批/诊断三项的原开关已移除:
                 伴学旁白服务端已不下发(开关无消费);预批被 photo_pregrade=off 硬门禁挡住(开关无效);
                 诊断当前为模板文案实现,开启即恢复假功能。统一改为「已下线」登记态,
-                重启条件见 qiming/docs/需求文档/2026-08-31-下线功能需求留档.md。 */}
+                重启条件见 jingyun/docs/需求文档/2026-08-31-下线功能需求留档.md。 */}
             <div className="flex flex-col gap-4">
               <SettingRow title="课堂 AI 伴学旁白" desc="已下线:曾为模板拼句,待真实 LLM 伴学落地后重启">
                 <Tag tone="orange">已下线</Tag>

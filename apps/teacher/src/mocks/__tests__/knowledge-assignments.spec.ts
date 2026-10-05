@@ -4,8 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import type { AssignmentBriefDto, KpContentPackDto } from '@qiming/contracts';
-import { createClient } from '@qiming/contracts';
+import type { AssignmentBriefDto, KpContentPackDto } from '@jingyun/contracts';
+import { createClient } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 
 const server = setupServer(...handlers);

@@ -2,8 +2,8 @@
  * 已选题列表 + 逐题分值编辑(讲次版「课后作业组卷」与独立版「试卷库组卷」共用)。
  * 只渲染卡片正文(空态/题行);外层标题与「当前总分」由各页自己控制。
  */
-import type { QuestionDto } from '@qiming/contracts';
-import { Button, EmptyState, TexText } from '@qiming/ui';
+import type { QuestionDto } from '@jingyun/contracts';
+import { Button, EmptyState, TexText } from '@jingyun/ui';
 import { QUESTION_TYPE_LABEL, type PaperItem } from '../lib/paper';
 import { DiffDots } from './DiffDots';
 

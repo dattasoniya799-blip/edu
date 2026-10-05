@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { PageResp, QuestionAnswer, QuestionDto, QuestionFigure } from '@qiming/contracts';
+import type { PageResp, QuestionAnswer, QuestionDto, QuestionFigure } from '@jingyun/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { BizException, ERR_QUESTION_IN_PAPER } from './business.exception';
 import { QuestionInputDto, QuestionListQueryDto } from './question.dto';

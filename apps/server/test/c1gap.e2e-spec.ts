@@ -8,7 +8,7 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import type { AttemptDto, AttemptQuestionView, GradingAnswerBriefDto } from '@qiming/contracts';
+import type { AttemptDto, AttemptQuestionView, GradingAnswerBriefDto } from '@jingyun/contracts';
 import { C1_PASSWORD, C1Fixture, createC1Org, dropC1Org } from './fixtures/c1gap.fixtures';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

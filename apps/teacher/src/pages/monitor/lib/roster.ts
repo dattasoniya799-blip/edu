@@ -2,7 +2,7 @@
  * 监控页纯逻辑:roster 流 reducer(增量合并,保引用 → React 不整页重渲、不闪烁)
  * + 顶部统计派生 + 告警侧栏队列。全部纯函数,vitest 覆盖(验收项「roster 流 reducer」)
  */
-import type { ParticipantMonitor, S2TEvents } from '@qiming/contracts';
+import type { ParticipantMonitor, S2TEvents } from '@jingyun/contracts';
 
 /** monitor:roster / monitor:alert 事件载荷(形状直接取自 ws-protocol.ts,禁止重复定义) */
 export type RosterEvent = Parameters<S2TEvents['monitor:roster']>[0];

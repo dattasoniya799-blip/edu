@@ -1,4 +1,4 @@
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 
 /**
  * 多模态消息部件(OpenAI 兼容 chat/completions 的 content 数组形状)。

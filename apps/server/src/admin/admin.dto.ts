@@ -1,4 +1,4 @@
-/** A2 · /admin/* 请求 DTO(校验规则严格对齐 openapi.yaml,类型对齐 @qiming/contracts) */
+/** A2 · /admin/* 请求 DTO(校验规则严格对齐 openapi.yaml,类型对齐 @jingyun/contracts) */
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
@@ -16,7 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { ClassType, UserStatus } from '@qiming/contracts';
+import type { ClassType, UserStatus } from '@jingyun/contracts';
 
 const USER_STATUS: UserStatus[] = ['active', 'disabled', 'pending'];
 const CLASS_TYPES: ClassType[] = ['group', 'one_on_one', 'one_on_three'];

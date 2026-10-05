@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AiDiagnosisDto, MasteryItemDto } from '@qiming/contracts';
+import type { AiDiagnosisDto, MasteryItemDto } from '@jingyun/contracts';
 import { DiagnosisService } from '../ai/features/diagnosis.service';
 import { daysAgoUtc, iso, num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';

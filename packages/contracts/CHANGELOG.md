@@ -37,7 +37,7 @@
 - [2026-06-13,经仲裁批准] 讲次自由编排:LessonSegment 增可空 `kp_node_id`(schema 迁移)+ DTO 增
   `kpNodeId`(读写)/`kpNodeName`(只读);发布规则放宽——不再强制四类环节齐备,仅要求至少 1 环节 +
   practice/homework 挂的卷须已发布(4201 的 detail 改为 ['empty'] 或含 'practice'|'homework')。
-- [2026-06-13] 全局品牌:启明智学 → 鲸云AI教育平台(代码标识符 @qiming/* 与库名 qiming_* 保留)。
+- [2026-06-13] 全局品牌改为「鲸云AI教育平台」(当时代码标识符与库名仍沿用旧名,2026-10-05 统一改掉,见文末)。
 - [2026-06-13,C1联调缺口] AttemptDto 增必填 `questions: AttemptQuestionView[]`(学生作答题面;
   防作弊:correctAnswer/analysisLatex 仅该题已判或交卷后下发,否则 null);新增
   `GET /grading/assignments/{id}/answers`(教师枚举某作业逐题作答名单,?status=pending|graded)。
@@ -85,7 +85,7 @@
   非空点评时下发;未 finalize / 空点评一律省略字段(与解析同门禁,防提前泄露批改中间态)。
   `openapi.yaml` Answer schema 同步增字段并重新 gen:sdk;**无 schema 迁移**(读现有 grading_records.comment,
   attempt 详情 include grading 批量取,无 N+1)。学生端 ResultView 逐题「我的答案」下有点评时展示「老师点评」块
-  (沿用现有卡片样式);错题本卡片刻意不做(控制变更面)。e2e:fixc-comment 套件(139594 号段,qiming_fixc 库)
+  (沿用现有卡片样式);错题本卡片刻意不做(控制变更面)。e2e:fixc-comment 套件(139594 号段,jingyun_fixc 库)
   验 finalize 前不下发/后下发/空点评不下发;student vitest 两态渲染。
 - [新发现缺口,留二期] wrong_redo 含主观题(solution/公式填空)时交卷停在 submitted 无人批(teacherId=null 不进任何教师批改列表;此前靠"全机构可见"的越权面误掩盖),correct_redo_count 不累计;需产品决策(重做限客观题 or 归口授课教师)。
 
@@ -118,7 +118,7 @@
   `/homework/{id}?attempt={myAttempt.attemptId}` 直接看成绩单;导航栏加「作业」入口(仿今日/课程/错题本/报告)。
   课程时间线「作业 X 分」Tag 在 `myHomework.attemptId` 有值时变为可点(同样跳 `?attempt=`),缺失时保持不可点。
   mock 数据 assignments 补 myAttempt、timeline 补 attemptId。openapi 同步 + gen:sdk + lint:openapi。
-  e2e:student-history 套件(139597 号段,qiming_fixe 库)验学生列表带 myAttempt(graded 有 score/未作答为 null)、
+  e2e:student-history 套件(139597 号段,jingyun_fixe 库)验学生列表带 myAttempt(graded 有 score/未作答为 null)、
   教师侧不带、时间线 attemptId 正确;既有 a4/a5/fix1 的 AssignmentDto/myHomework 键集断言同步更新。
   student vitest 补历史页两组渲染+点击跳转、时间线分数可点两态。
 
@@ -149,7 +149,7 @@
   图片,缺省则按 title/body 文字渲染。**可选、向后兼容、无 schema 迁移**;本波只加字段,**课堂组装(ClassSnapshot
   →courseware)后续接线**。
 - 影响的端:**teacher 主用**(前端已按 mock 实现并走查通过,待把 `pages/courseware/lib/types.ts` 的本地类型
-  切回从 `@qiming/contracts` 导入);**admin** 的 AI 接口管理页需补 `courseware` 真假路由开关(`AiFeatureRoutesDto`
+  切回从 `@jingyun/contracts` 导入);**admin** 的 AI 接口管理页需补 `courseware` 真假路由开关(`AiFeatureRoutesDto`
   必填字段,admin mock/fixture 需同步补该字段否则键集断言失败);**student 课堂**本波不动,仅预留 imageUrl。
 - mock 与 e2e 计划:teacher msw 已有 4 个端点的有状态 mock(形状与本契约一致,唯 `GET jobs/{jobId}` 的
   mock 报文未带 `jobId`,后端实现须按契约补上);admin mock 补 routes 的 courseware 字段;新建 e2e 套件
@@ -219,7 +219,7 @@
 
 ## [2026-08-31,经用户决策·假功能全部下线] 只保留真实闭环;openapi/dto/ws-protocol 零变更
 - 口径:凡真实模式下以 stub/模板/mock 冒充真实能力的呈现,一律下线并留需求档
-  (`qiming/docs/需求文档/2026-08-31-下线功能需求留档.md`:原始需求/可复用资产/重启验收条件)。
+  (`jingyun/docs/需求文档/2026-08-31-下线功能需求留档.md`:原始需求/可复用资产/重启验收条件)。
 - 服务端:`feature-catalog.ts` 的 `ai_courseware` defaultStage beta→**off**(真实生图一并下线);
   课堂快照组装排除历史 ai_courseware 资源(原 P1-8 整页图签名逻辑随之移除,git 可寻);
   课堂作答旁白 narration 不再生成/下发(ack 置 null,协议字段本可空;`class:narration` 事件保留未删);
@@ -265,3 +265,12 @@
 - 影响端:server(`ClassroomService.buildCourseware` 每页打 `seg.seq`,`buildLessonContent` 产出 `practiceBySegment`)、
   student(`ClassroomPage` 按当前环节过滤课件,`practiceScope` 把全局题格裁成本环节子集,mock 快照补字段)、teacher / admin 不读这两个字段,无影响。
 - 验证:a6 e2e 新增「一讲两个知识点单元」用例并补首个 join 用例的归属断言;student `machine.spec` +2、`touch44.classroom.spec` +1。
+
+## [2026-10-05,经用户批准,task/rename-jingyun] 全项目改名:qiming → jingyun(零语义变化)
+- 用户原话:「将所有的 qiming 都去掉,都改成鲸云……qiming 是一开始的命名错误」。
+- 契约包名 `@qiming/contracts` → `@jingyun/contracts`(`packages/contracts/package.json` 的 name;各端 import / vite alias / tsconfig paths / jest moduleNameMapper 同步)。
+  openapi.yaml / dto.ts / ws-protocol.ts / error-codes.ts / design-tokens.ts 的**形状零变化**(只有注释里的旧名),`gen:sdk` 产物不变。
+- `schema.prisma` 只改了文件头注释里的品牌名,表 / 列 / 枚举零变化,无迁移。已应用的 `prisma/migrations/**` 原样不动(改了会让 checksum 失配)。
+- 连带改名(非契约):`@jingyun/ui|server|admin|teacher|student|lab`、`@jingyun-labs/*`、tailwind `jingyunPreset`、
+  开发 / CI / 生产的库名与用户 `jingyun` / `jingyun_dev`、compose 项目 `jingyun-prod`、镜像 `jingyun-server|web:prod`、
+  nginx `deploy/nginx/jingyun.conf`(upstream `jingyun_server`)、部署目录 `/opt/jingyun`、三端登录 token 的 localStorage 键 `jingyun.*.token`(改名后已登录用户需重登一次)。

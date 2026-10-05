@@ -5,8 +5,8 @@
  * 否则页面在后台停留很久后点开预览大概率吃 403(图片直接裂开)。
  */
 import { useState } from 'react';
-import type { CoursewareJobDto, CoursewareJobPageDto, CoursewareStyleInput } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, ProgressBar, Skeleton, Tag } from '@qiming/ui';
+import type { CoursewareJobDto, CoursewareJobPageDto, CoursewareStyleInput } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Modal, ProgressBar, Skeleton, Tag } from '@jingyun/ui';
 import { PAGE_STATUS_LABEL, progressText, type JobProgress } from '../lib/progress';
 import { styleLabel } from '../lib/styles';
 

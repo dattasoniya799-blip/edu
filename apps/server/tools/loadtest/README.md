@@ -33,17 +33,17 @@ npm run loadtest -- --base-url http://127.0.0.1:3100 --vus 20 --duration 60 --ws
 输出:每端点 count / 错误数 / 错误率 / P50 / P95 / P99 / avg / max + 总 RPS。
 退出码:`0` 达标;`1` 错误率 > `--max-error-rate` 或任一端点 P95 > `--max-p95-ms`;`2` 环境/准备失败。
 
-## 本地隔离验证(不碰 :3000 / qiming_dev)
+## 本地隔离验证(不碰 :3000 / jingyun_dev)
 
 ```bash
 # 1. 独立库(容器名按实际 compose project 调整)
-docker exec -i qiming-postgres-1 psql -U qiming -d postgres \
-  -c "DROP DATABASE IF EXISTS qiming_load;" -c "CREATE DATABASE qiming_load;"
-docker exec -i qiming-postgres-1 psql -U qiming -d qiming_load -v ON_ERROR_STOP=1 \
+docker exec -i jingyun-postgres-1 psql -U jingyun -d postgres \
+  -c "DROP DATABASE IF EXISTS jingyun_load;" -c "CREATE DATABASE jingyun_load;"
+docker exec -i jingyun-postgres-1 psql -U jingyun -d jingyun_load -v ON_ERROR_STOP=1 \
   < prisma/migrations/0001_init/migration.sql
 
 # 2. 种子(全部显式传 DATABASE_URL)
-export LOAD_DB=postgresql://qiming:qiming_dev@127.0.0.1:5432/qiming_load
+export LOAD_DB=postgresql://jingyun:jingyun_dev@127.0.0.1:5432/jingyun_load
 DATABASE_URL=$LOAD_DB npm run db:seed:base
 DATABASE_URL=$LOAD_DB npm run db:import-kp
 DATABASE_URL=$LOAD_DB npm run db:seed:business
@@ -57,10 +57,10 @@ NODE_ENV=test DATABASE_URL=$LOAD_DB REDIS_URL=redis://127.0.0.1:6379/4 \
 # 4. 压测 + 清理
 npm run loadtest -- --base-url http://127.0.0.1:3100 --vus 20 --duration 60 --ws
 kill %1
-docker exec -i qiming-postgres-1 psql -U qiming -d postgres -c "DROP DATABASE qiming_load;"
-docker exec -i qiming-redis-1 redis-cli -n 4 flushdb
+docker exec -i jingyun-postgres-1 psql -U jingyun -d postgres -c "DROP DATABASE jingyun_load;"
+docker exec -i jingyun-redis-1 redis-cli -n 4 flushdb
 # 注意:BullMQ 连接只取 REDIS_URL 的 host/port,忽略 /4 库号 → 队列键落在 db0 的 load:* 前缀
-docker exec -i qiming-redis-1 sh -c 'redis-cli -n 0 --scan --pattern "load:*" | xargs -r redis-cli -n 0 del'
+docker exec -i jingyun-redis-1 sh -c 'redis-cli -n 0 --scan --pattern "load:*" | xargs -r redis-cli -n 0 del'
 ```
 
 ## 在服务器上对生产 / 预发跑(上线前验收)

@@ -1,7 +1,7 @@
 /** 学生管理(原型 a-students):筛选 + 列表 + 添加 + 档案 + 重置密码 + 停用 + 解绑(档案内) */
 import { useCallback, useEffect, useState } from 'react';
-import type { CourseDto, StudentDto, UserStatus } from '@qiming/contracts';
-import { Button, Card, EmptyState, Table, Tag, useToast } from '@qiming/ui';
+import type { CourseDto, StudentDto, UserStatus } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Table, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Select, TextInput, Toolbar, LinkButton } from '../components/controls';

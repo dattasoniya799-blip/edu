@@ -1,7 +1,7 @@
 /** 班级名单弹窗(原型 modalRoster):到课 / 作业均分 / 状态 / 档案入口 + 入班(添加/移出) */
 import { useCallback, useEffect, useState } from 'react';
-import type { CourseDto, StudentDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Skeleton, Table, Tag, useToast } from '@qiming/ui';
+import type { CourseDto, StudentDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Skeleton, Table, Tag, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../api';
 import { candidateStudents } from '../lib/roster';
 import { ConfirmModal } from './ConfirmModal';

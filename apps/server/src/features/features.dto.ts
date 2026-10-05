@@ -1,6 +1,6 @@
-/** E1 · /admin/features* 请求 DTO(校验规则严格对齐 openapi.yaml,类型对齐 @qiming/contracts) */
+/** E1 · /admin/features* 请求 DTO(校验规则严格对齐 openapi.yaml,类型对齐 @jingyun/contracts) */
 import { IsArray, IsIn, IsInt } from 'class-validator';
-import type { FeatureStage } from '@qiming/contracts';
+import type { FeatureStage } from '@jingyun/contracts';
 
 const FEATURE_STAGES: FeatureStage[] = ['off', 'beta', 'ga'];
 

@@ -1,7 +1,7 @@
 /** 添加/编辑教师弹窗(原型 modalTeacher) */
 import { useEffect, useState } from 'react';
-import type { TeacherDto } from '@qiming/contracts';
-import { Button, Modal, useToast } from '@qiming/ui';
+import type { TeacherDto } from '@jingyun/contracts';
+import { Button, Modal, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { STAGES, SUBJECTS } from '../lib/labels';
 import { validateTeacher } from '../lib/validate';

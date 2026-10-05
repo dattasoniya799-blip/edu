@@ -6,8 +6,8 @@
  * 辅助查询:搜索匹配 name/chapter/section,结果按章节分组展示(章标题 + 其下节点)。
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Skeleton } from '@qiming/ui';
+import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Skeleton } from '@jingyun/ui';
 import { api } from '../../../api';
 import { GRAPH_LABEL, graphLabel, type TagPick } from '../lib/transform';
 import { filterAndGroupNodes } from '../lib/kpTree';

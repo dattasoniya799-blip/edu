@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AssignmentDto, AssignmentKind, PageResp, WrongBookItemDto } from '@qiming/contracts';
+import type { AssignmentDto, AssignmentKind, PageResp, WrongBookItemDto } from '@jingyun/contracts';
 import { dec, iso, num } from '../admin/helpers';
 import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';

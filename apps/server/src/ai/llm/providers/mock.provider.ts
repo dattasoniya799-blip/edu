@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import { messagesEstTokens, msgText } from '../content';
 import type { Chunk, LlmProvider, Msg } from '../types';
 

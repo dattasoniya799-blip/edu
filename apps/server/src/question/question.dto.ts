@@ -16,9 +16,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { QuestionAnswer, QuestionStatus, QuestionType } from '@qiming/contracts';
+import type { QuestionAnswer, QuestionStatus, QuestionType } from '@jingyun/contracts';
 
-/** 运行时枚举值(镜像 @qiming/contracts 的 type 字面量,contracts 仅导出类型无运行时值) */
+/** 运行时枚举值(镜像 @jingyun/contracts 的 type 字面量,contracts 仅导出类型无运行时值) */
 const QUESTION_TYPES = ['single', 'multi', 'blank', 'solution'] as const satisfies readonly QuestionType[];
 const QUESTION_STATUSES = ['draft', 'published', 'retired'] as const satisfies readonly QuestionStatus[];
 

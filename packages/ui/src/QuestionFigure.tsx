@@ -6,7 +6,7 @@
  * mock 阶段 ossKey 无可签名 URL,降级为占位缩略框(与录题预览一致);
  * 真实后端经 resolveSrc 把 ossKey 解析为签名 URL 后即显示图片。
  */
-import type { QuestionFigure } from '@qiming/contracts';
+import type { QuestionFigure } from '@jingyun/contracts';
 import { OssImage } from './OssImage';
 import type { FigureSrcResolver } from './oss';
 

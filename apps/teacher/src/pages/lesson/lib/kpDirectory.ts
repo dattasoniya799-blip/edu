@@ -11,7 +11,7 @@
  * 只处理 graphType='curriculum_knowledge' 的图谱(教材知识点,带 subject/grade/chapter);
  * 能力/策略图谱不参与分组(节点没有 grade/chapter 语义)。
  */
-import type { KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@jingyun/contracts';
 
 export const UNCATEGORIZED = '未归类';
 export const UNGRADED = '未标年级';

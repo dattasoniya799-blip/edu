@@ -3,8 +3,8 @@
  * 把 GET /courseware/jobs/{jobId} 的响应折成页面直接用的派生量:
  * 百分比、失败页、是否还需轮询、是否可重试。纯函数,vitest 覆盖。
  */
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { CoursewareJobDto, CoursewareJobPageDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { CoursewareJobDto, CoursewareJobPageDto } from '@jingyun/contracts';
 
 export interface JobProgress {
   /** 0–100(total=0 时为 0) */

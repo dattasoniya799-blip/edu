@@ -1,4 +1,4 @@
-import type { RubricStep } from '@qiming/contracts';
+import type { RubricStep } from '@jingyun/contracts';
 
 /**
  * AI 预批网关接口(任务卡 A5,形状按《后端设计文档》§8.1/§8.2):

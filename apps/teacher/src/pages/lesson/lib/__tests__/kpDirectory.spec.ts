@@ -6,7 +6,7 @@
  * ④ 试卷分组路径:学科(契约已聚合)› 类型。
  */
 import { describe, expect, it } from 'vitest';
-import type { KpGraphDto, KpNodeDto, PaperDto } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto, PaperDto } from '@jingyun/contracts';
 import {
   UNCATEGORIZED, UNGRADED, buildKpDirectory, curriculumGraphs, paperGrade, paperGroupPath, resourceGroupPath,
 } from '../kpDirectory';

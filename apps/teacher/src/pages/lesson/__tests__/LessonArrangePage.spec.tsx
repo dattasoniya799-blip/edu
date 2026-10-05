@@ -10,13 +10,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupServer } from 'msw/node';
-import { ToastProvider } from '@qiming/ui';
+import { ToastProvider } from '@jingyun/ui';
 import { handlers } from '../../../mocks/handlers';
 
 /** 同 apps/admin FeatureLab.spec.tsx 的口径:api 单例换成绝对地址的同款客户端,由 msw 拦截 */
 vi.mock('../../../api', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../../api')>();
-  const { createClient } = await import('@qiming/contracts');
+  const { createClient } = await import('@jingyun/contracts');
   return {
     ...orig,
     api: createClient({
