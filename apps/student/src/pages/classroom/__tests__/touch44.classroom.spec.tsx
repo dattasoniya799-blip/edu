@@ -15,7 +15,7 @@ import { ToastProvider } from '@qiming/ui';
 import { CLASS_COURSEWARE, CLASS_LESSON_TITLE, CLASS_MODE, CLASS_QUESTIONS, CLASS_SEGMENTS, CLASS_SESSION_ID, NARRATION_PRE_GRADE } from '../../../mocks/class-data';
 import { ClassHead } from '../ClassHead';
 import { LectureSegment } from '../LectureSegment';
-import { initialClassState, reduceClass } from '../machine';
+import { coursewareForSegment, initialClassState, reduceClass } from '../machine';
 import { PracticeSegment, PreGradeCard } from '../PracticeSegment';
 import { SummarySegment } from '../SummarySegment';
 import { TutorPanel } from '../TutorPanel';
@@ -82,6 +82,18 @@ describe('课堂模式可点目标 ≥44px(min-h-touch)', () => {
     const host = mount(<LectureSegment pages={CLASS_COURSEWARE} onTouch={noop} onDone={noop} />);
     assertTouch44(host, 'lecture');
     expect(host.textContent).toContain('第 1 / 3 页');
+  });
+
+  it('环节②课件按环节过滤(M0-4):两个讲解环节各自只出本环节的页', () => {
+    const pages = [
+      { title: '单元一页', body: '', narration: '', segmentSeq: 2 },
+      { title: '单元二页', body: '', narration: '', segmentSeq: 5 },
+    ];
+    const host = mount(<LectureSegment pages={coursewareForSegment(pages, 5)} onTouch={noop} onDone={noop} />);
+    assertTouch44(host, 'lecture-seg5');
+    expect(host.textContent).toContain('单元二页');
+    expect(host.textContent).not.toContain('单元一页');
+    expect(host.textContent).toContain('第 1 / 1 页');
   });
 
   it('环节③随堂练:题卡选项/答题卡/AI 助教 chips 与输入', () => {

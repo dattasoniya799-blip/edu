@@ -166,7 +166,7 @@ export function attachClassroomMock(
       joined = true;
       void socket.join(`session:${state.session.id}`);
       // 真实模式下 ClassSnapshot 已含可选 questions/courseware([2026-06-14 批准·B6课堂]),类型自然通过,无需强制转换
-      ack({ ...snapshotOf(hot), questions: CD.CLASS_QUESTIONS, courseware: CD.CLASS_COURSEWARE });
+      ack({ ...snapshotOf(hot), questions: CD.CLASS_QUESTIONS, courseware: CD.CLASS_COURSEWARE, practiceBySegment: CD.CLASS_PRACTICE_BY_SEGMENT });
       socket.emit('class:state', selfStateOf(hot));
       later(narrationDelayMs, () => {
         if (socket.connected) socket.emit('class:narration', { text: CD.SEGMENT_NARRATIONS[hot.segment] ?? '' });

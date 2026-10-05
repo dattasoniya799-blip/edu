@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnswerResult } from '@qiming/contracts';
 import {
-  initialClassState, practiceStats, quizFromSnapshot, reduceClass, type ClassState,
+  coursewareForSegment, initialClassState, practiceScope, practiceStats, quizFromSnapshot, reduceClass, type ClassState,
 } from '../machine';
 import type { ClassJoinSnapshot } from '../types';
 import { CLASS_COURSEWARE, CLASS_QUESTIONS, CLASS_SEGMENTS, CLASS_MODE, CLASS_SESSION_ID, CLASS_LESSON_TITLE } from '../../../mocks/class-data';
@@ -174,5 +174,47 @@ describe('AI 流式(class:ai_chunk 渐进拼接)', () => {
     s = reduceClass(s, { type: 'ai_chunk', requestId: 'r2', delta: '新问题', done: false });
     expect(s.chat).toHaveLength(3);
     expect(s.chat.at(-1)).toMatchObject({ role: 'assistant', text: '新问题', streaming: true });
+  });
+});
+
+describe('按环节下发(M0-4:一讲多个知识点单元)', () => {
+  // 两个知识点单元:lecture 2 / practice 3 属单元一,lecture 5 / practice 6 属单元二
+  const twoUnits = (): ClassJoinSnapshot => ({
+    ...snap({ segment: 3 }),
+    courseware: [
+      { title: '单元一 · 第 1 页', body: '', narration: '', segmentSeq: 2 },
+      { title: '单元一 · 第 2 页', body: '', narration: '', segmentSeq: 2 },
+      { title: '单元二 · 第 1 页', body: '', narration: '', segmentSeq: 5 },
+    ],
+    practiceBySegment: [
+      { segmentSeq: 3, questionIds: [1, 2, 3] },
+      { segmentSeq: 6, questionIds: [5, 4] },
+    ],
+  });
+
+  it('课件:每个讲解环节只出本环节的页;没标环节的页(旧快照)照旧全出', () => {
+    const s = reduceClass(initialClassState, { type: 'snapshot', snap: twoUnits(), resumed: false });
+    expect(coursewareForSegment(s.courseware, 2).map((p) => p.title)).toEqual(['单元一 · 第 1 页', '单元一 · 第 2 页']);
+    expect(coursewareForSegment(s.courseware, 5).map((p) => p.title)).toEqual(['单元二 · 第 1 页']);
+    expect(coursewareForSegment(CLASS_COURSEWARE.map(({ segmentSeq: _x, ...p }) => p), 5)).toHaveLength(3);
+  });
+
+  it('随堂练:按归属裁出本环节的题,局部下标换回全局;旧快照不分环节', () => {
+    let s = reduceClass(initialClassState, { type: 'snapshot', snap: twoUnits(), resumed: false });
+    const u1 = practiceScope(s, 3);
+    expect(u1.state.questions.map((q) => q.questionId)).toEqual([1, 2, 3]);
+    expect(u1.state.quiz.items).toHaveLength(3);
+    const u2 = practiceScope(s, 6);
+    expect(u2.state.questions.map((q) => q.questionId)).toEqual([5, 4]);
+    expect(u2.state.quiz.current).toBe(0); // 全局当前题(第 1 题)不在单元二 → 本环节第一道未答
+    expect(u2.toGlobal(1)).toBe(4);         // 单元二第 2 题 = 卷面第 5 题(questionId 4)
+    // 本环节作答只动全局题格里对应那一格
+    s = reduceClass(s, { type: 'answered', questionId: 5, response: { choice: 'A' }, result: okResult(5) });
+    expect(practiceScope(s, 6).state.quiz.items[0].response).toEqual({ choice: 'A' });
+    expect(practiceScope(s, 3).state.quiz.items.every((it) => it.response == null)).toBe(true);
+    // 旧快照(无 practiceBySegment)→ 原样
+    const old = joined();
+    expect(old.practiceBySegment).toEqual([]);
+    expect(practiceScope(old, 3).state).toBe(old);
   });
 });

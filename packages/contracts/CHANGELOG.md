@@ -253,3 +253,15 @@
 - 影响端:teacher(试卷库 / 编排三处选卷面板按学科筛,组卷页保存草稿 / 发布,mock 数据补 subject/kpNodes)、
   student(LectureSegment 按 resource.type 渲染,mock 快照可选补)、admin 无。
 - 验证:gen:sdk + lint:openapi(85 paths / 105 operations)+ contracts check 三连;server 侧 paper/e2e 见 task/walk-contract 后续提交。
+
+## [2026-10-05,经用户批准,task/m0-4-segments] 课堂按环节下发课件与随堂题(第一批申请第 7 项 / M0-4)
+- 批准原文:用户 2026-10-05「第七项可以批」;口径以 `docs/需求文档/2026-09-29-契约变更申请-第一批.md` §7 为准。第 1–6 项仍待批,逐功能定方案时分别批。
+- [契约·WS] `CoursewarePageView` 增**可选** `segmentSeq?: number`(本页所属 lecture 环节的 seq);
+  `ClassSnapshot` 增**可选** `practiceBySegment?: { segmentSeq: number; questionIds: number[] }[]`(每个 practice 环节挂的题)。
+  `questions` 仍是扁平全集,形状不变;随堂题归属放在快照层,不加到与作业共用的 `AttemptQuestionView` 上。
+- 缘由:一次讲次挂多个知识点单元时,每个讲解环节都显示全部课件、每个随堂练环节都显示整堂课的题;快照只在 join 时下发一次、
+  切环节没有新快照,只改服务端或只改前端都修不了。按环节 `seq` 归属(比按知识点准:同一单元里也可能有两个 lecture 环节)。
+- 向后兼容:两个字段缺省 = 旧行为(不分环节,全显示)。openapi.yaml / dto 其余部分 / schema.prisma **零变化**,无迁移,`gen:sdk` 无需重跑(两类型只在 TS 契约里)。
+- 影响端:server(`ClassroomService.buildCourseware` 每页打 `seg.seq`,`buildLessonContent` 产出 `practiceBySegment`)、
+  student(`ClassroomPage` 按当前环节过滤课件,`practiceScope` 把全局题格裁成本环节子集,mock 快照补字段)、teacher / admin 不读这两个字段,无影响。
+- 验证:a6 e2e 新增「一讲两个知识点单元」用例并补首个 join 用例的归属断言;student `machine.spec` +2、`touch44.classroom.spec` +1。
