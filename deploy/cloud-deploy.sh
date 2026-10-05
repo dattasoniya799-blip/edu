@@ -3,7 +3,7 @@
 # 鲸云AI教育平台 · 一键生产部署(在服务器上直接运行,供 Workbench / 云助手使用)
 # 适用场景:客户端 SSH 被边缘封锁,改由服务器自身拉取代码并部署。
 #
-# 用法(在服务器 /opt/qiming 仓库根执行,机密项用环境变量传入,勿写进公开仓库):
+# 用法(在服务器 /opt/jingyun 仓库根执行,机密项用环境变量传入,勿写进公开仓库):
 #   LLM_API_KEY='sk-xxx' ORG_NAME='某某教育' ADMIN_NAME='王校长' ADMIN_PHONE='139xxxxxxxx' \
 #     bash deploy/cloud-deploy.sh
 #
@@ -58,10 +58,10 @@ if [ ! -f "$ENVFILE" ]; then
   JWT="$(openssl rand -base64 48 | tr -d '\n')"
   cat > "$ENVFILE" <<EOF
 NODE_ENV=production
-POSTGRES_USER=qiming
-POSTGRES_DB=qiming
+POSTGRES_USER=jingyun
+POSTGRES_DB=jingyun
 POSTGRES_PASSWORD=${PG_PW}
-DATABASE_URL=postgresql://qiming:${PG_PW}@postgres:5432/qiming
+DATABASE_URL=postgresql://jingyun:${PG_PW}@postgres:5432/jingyun
 REDIS_URL=redis://redis:6379
 PORT=3000
 JWT_SECRET=${JWT}

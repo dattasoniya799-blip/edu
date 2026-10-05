@@ -15,8 +15,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     resolve: {
       alias: {
-        '@qiming/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
-        '@qiming/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
+        '@jingyun/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
+        '@jingyun/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
       },
       dedupe: ['react', 'react-dom'],
     },

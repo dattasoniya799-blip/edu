@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { CourseDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, ProgressBar, StatCard, Tag } from '@qiming/ui';
+import type { CourseDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, ProgressBar, StatCard, Tag } from '@jingyun/ui';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { PageHead } from './Shell';

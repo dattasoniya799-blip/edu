@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CoursewareStyleInput } from '@qiming/contracts';
+import type { CoursewareStyleInput } from '@jingyun/contracts';
 import type Redis from 'ioredis';
 import { REDIS } from '../redis/redis.module';
 

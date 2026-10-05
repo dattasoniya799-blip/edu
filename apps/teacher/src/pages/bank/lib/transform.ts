@@ -1,7 +1,7 @@
 /**
- * 编辑器表单 ↔ 契约数据 的纯变换(类型全部来自 @qiming/contracts,便于单测)
+ * 编辑器表单 ↔ 契约数据 的纯变换(类型全部来自 @jingyun/contracts,便于单测)
  */
-import type { GraphType, QuestionDto, QuestionFigure, QuestionType, RubricStep } from '@qiming/contracts';
+import type { GraphType, QuestionDto, QuestionFigure, QuestionType, RubricStep } from '@jingyun/contracts';
 
 /** 插图锚点(方案 A,2026-06-13 批准):缺省=题干 */
 export type FigureAnchor = NonNullable<QuestionFigure['anchor']>;

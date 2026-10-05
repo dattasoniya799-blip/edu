@@ -8,8 +8,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { AssignmentBriefDto, PaperDto, QuestionType } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@qiming/ui';
+import type { AssignmentBriefDto, PaperDto, QuestionType } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import {

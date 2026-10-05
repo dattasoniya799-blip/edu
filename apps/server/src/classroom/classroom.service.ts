@@ -15,7 +15,7 @@ import type {
   ResourceType,
   SegmentType,
   SessionStatus,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { dec, num } from '../admin/helpers';
 import { QaService } from '../ai/features/qa.service';
 import { AssignmentService } from '../assignment/assignment.service';

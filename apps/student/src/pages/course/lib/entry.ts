@@ -3,7 +3,7 @@
  * 只要讲次已发布(ready / in_progress)即可进;未发布(draft)与已结课(finished)不可进。
  * 纯函数便于单测。
  */
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 
 /** 已发布且仍在进行 → 可进课堂 */
 export function canEnterClassroom(lesson: Pick<LessonDto, 'status'>): boolean {

@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net';
 import type { Socket as NetSocket } from 'node:net';
 import { io as connectTo, type Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AnswerResult, C2SEvents, ClassControl, S2CEvents } from '@qiming/contracts';
+import type { AnswerResult, C2SEvents, ClassControl, S2CEvents } from '@jingyun/contracts';
 import * as CM from '../../pages/classroom/machine';
 import type { ClassJoinSnapshot } from '../../pages/classroom/types';
 import { ClassroomWsClient, type WsExceptionPayload } from '../../pages/classroom/ws/client';

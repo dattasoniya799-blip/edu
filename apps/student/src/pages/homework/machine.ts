@@ -2,7 +2,7 @@
  * 答题器状态机(纯函数,vitest 单测覆盖)
  * 状态:进行中 / 已答 / 已标记 / 续答恢复(restored);全部不可变更新。
  */
-import type { AnswerResponse, AttemptDto } from '@qiming/contracts';
+import type { AnswerResponse, AttemptDto } from '@jingyun/contracts';
 
 /** 单题确认后的判分反馈(来源:PUT answers 的 SubmitAnswerResult,或续答快照) */
 export interface Feedback {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MeDto, Role } from '@qiming/contracts';
+import type { MeDto, Role } from '@jingyun/contracts';
 import { api, setUnauthorizedHandler } from '../api';
 import { getToken, setToken } from './token';
 

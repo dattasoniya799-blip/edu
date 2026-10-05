@@ -1,5 +1,5 @@
 {
-  "name": "@qiming-labs/lecture-board",
+  "name": "@jingyun-labs/lecture-board",
   "private": true,
   "version": "0.1.0",
   "description": "讲题白板:上传题目截图+答案 → Qwen 规划 → Excalidraw 白板讲题(Seedream 配图 / 模板与 HTML 动画 / CosyVoice 语音)。实验区,不进主线门禁、不部署。",

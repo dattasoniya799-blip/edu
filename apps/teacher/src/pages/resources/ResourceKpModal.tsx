@@ -4,8 +4,8 @@
  * 上传成功后自动弹出(可跳过);卡片上也可随时改 / 清除。
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { KpGraphDto, KpNodeDto, ResourceDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Skeleton, useToast } from '@qiming/ui';
+import type { KpGraphDto, KpNodeDto, ResourceDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Skeleton, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { curriculumSubjects, pickKnowledgeGraph } from '../knowledge/lib/knowledge';
 

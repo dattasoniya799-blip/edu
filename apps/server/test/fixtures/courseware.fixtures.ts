@@ -1,5 +1,5 @@
 /**
- * AI 生成课件 e2e 夹具(自建自清,手机号 139599 段 / studentNo 前缀 CW-,专属 qiming_cw 库):
+ * AI 生成课件 e2e 夹具(自建自清,手机号 139599 段 / studentNo 前缀 CW-,专属 jingyun_cw 库):
  * - 机构:教师 t1(任务发起人)/ 教师 t2(同机构他人,验归属 404)/ 学生 s1(验角色 403)
  * - 一门课 + 一讲 + 一张迷你图谱的 1 个知识点(验 lessonId/kpNodeId 锚点与知识点上下文)
  * seed 数据只读;afterAll 逆依赖全量清理(含本 org 生成的 Resource)。

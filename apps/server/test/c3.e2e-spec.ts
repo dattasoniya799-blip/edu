@@ -25,7 +25,7 @@ import type {
   ClassSnapshot,
   KpContentPackDto,
   ResourceDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { C3_PASSWORD, C3Fixture, createC3Org, dropC3Org } from './fixtures/c3.fixtures';
 import { createApp, createOrg2, dropOrg2, loginStudentById, Org2Fixture, raw } from './fixtures/setup';
 

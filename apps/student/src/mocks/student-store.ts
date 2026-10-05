@@ -13,7 +13,7 @@
  */
 import type {
   AnswerResponse, AssignmentDto, AttemptDto, AttemptStatus, QuestionDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 // 错题项视图含 subject(FIX3 问题5,WrongBookItem 契约暂无,mock 先行)
 import type { WrongBookItemView } from './data';
 import { CLASS_SESSION_ID } from './class-data';
@@ -49,7 +49,7 @@ interface State {
   nextAttemptId: number; nextAssignmentId: number; nextPaperId: number; nextWrongId: number;
 }
 
-const KEY = 'qiming-student-mock-state-v2';
+const KEY = 'jingyun-student-mock-state-v2';
 
 function seedState(): State {
   return {

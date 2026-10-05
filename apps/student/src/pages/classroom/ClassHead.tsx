@@ -3,7 +3,7 @@
  * 深色底 = token ink(#1E2A44,原型 .class-head 同源色);辅助文字用 card 色加透明度派生
  */
 import { useEffect, useState } from 'react';
-import type { ClassSnapshot } from '@qiming/contracts';
+import type { ClassSnapshot } from '@jingyun/contracts';
 
 const STEP_LABELS: Record<string, string> = {
   warmup: '开场回顾', lecture: '课件讲解', practice: '随堂练', summary: '小结巩固',

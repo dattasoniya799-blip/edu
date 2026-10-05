@@ -7,8 +7,8 @@
  * E1:「AI 生成课件」是内测功能,入口已从本页迁到实验室分区(路由 /courseware/new 不变)。
  */
 import { useEffect, useRef, useState } from 'react';
-import type { ResourceDto, ResourceType } from '@qiming/contracts';
-import { Button, EmptyState, Skeleton, Tag, useToast } from '@qiming/ui';
+import type { ResourceDto, ResourceType } from '@jingyun/contracts';
+import { Button, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api, resolveFigureSrc } from '../../api';
 import { PageHead } from '../Shell';
 import { ACCEPT_RESOURCE, TYPE_META, formatResourceMeta, formatUsedBy } from './lib/resource';

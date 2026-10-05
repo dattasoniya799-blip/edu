@@ -5,8 +5,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { AssignmentBriefDto, AssignmentKind } from '@qiming/contracts';
-import { Button, Card, EmptyState, ProgressBar, Skeleton, Tag } from '@qiming/ui';
+import type { AssignmentBriefDto, AssignmentKind } from '@jingyun/contracts';
+import { Button, Card, EmptyState, ProgressBar, Skeleton, Tag } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { fmtDateTime } from '../course/lib/format';

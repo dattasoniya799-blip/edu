@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import { REDIS } from '../../../redis/redis.module';
-import type { AiTestResultDto } from '@qiming/contracts';
+import type { AiTestResultDto } from '@jingyun/contracts';
 import { messagesEstTokens } from '../content';
 import type { Chunk, LlmProvider, Msg } from '../types';
 import { readOpenAiSse } from './openai-sse';

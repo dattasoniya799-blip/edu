@@ -1,5 +1,5 @@
 # =============================================================================
-# 启明智学 · 生产编排(D3)
+# 鲸云AI教育平台 · 生产编排(D3)
 #
 # 用法(在仓库根执行;.env.prod 从 deploy/.env.prod.example 复制并填好,绝不入库):
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod build
@@ -11,7 +11,7 @@
 #   - 日志统一 json-file + 轮转,防磁盘打满。
 # =============================================================================
 
-name: qiming-prod   # 默认项目名;本机验证用 -p 覆盖(如 -p qiming-prod-test),与 dev 栈完全隔离
+name: jingyun-prod   # 默认项目名;本机验证用 -p 覆盖(如 -p jingyun-prod-test),与 dev 栈完全隔离
 
 x-logging: &default-logging
   driver: json-file
@@ -24,19 +24,19 @@ services:
     image: postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-qiming}
+      POSTGRES_USER: ${POSTGRES_USER:-jingyun}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env.prod 设置 POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-qiming}
+      POSTGRES_DB: ${POSTGRES_DB:-jingyun}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qiming} -d ${POSTGRES_DB:-qiming}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jingyun} -d ${POSTGRES_DB:-jingyun}"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 20s
     logging: *default-logging
-    # 不暴露宿主端口(内网互联);排障需临时进库:docker compose exec postgres psql -U qiming -d qiming
+    # 不暴露宿主端口(内网互联);排障需临时进库:docker compose exec postgres psql -U jingyun -d jingyun
 
   redis:
     image: redis:7
@@ -56,7 +56,7 @@ services:
     build:
       context: ..                        # 仓库根:apps 引用 packages/ 源码,上下文必须包含 packages/
       dockerfile: apps/server/Dockerfile
-    image: qiming-server:prod
+    image: jingyun-server:prod
     restart: unless-stopped
     env_file:
       - .env.prod                        # 相对本 compose 文件(deploy/.env.prod)
@@ -74,7 +74,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
-    image: qiming-web:prod
+    image: jingyun-web:prod
     restart: unless-stopped
     depends_on:
       - server

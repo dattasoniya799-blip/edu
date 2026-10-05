@@ -2,8 +2,8 @@
  * 向导第 1 步 · 输入文字稿 / 内容范围 + 选 PPT 风格(由 CoursewareWizardPage 拆出)
  * 纯受控展示组件:所有状态在父页,这里只负责表单与上限提示。
  */
-import type { CoursewareStyleInput } from '@qiming/contracts';
-import { Button, Card, Skeleton, Tag } from '@qiming/ui';
+import type { CoursewareStyleInput } from '@jingyun/contracts';
+import { Button, Card, Skeleton, Tag } from '@jingyun/ui';
 import {
   LIMITS, PAGE_COUNT_MAX, PAGE_COUNT_MIN, clampPageCount, estimateSeconds, formatEstimate,
 } from '../lib/outline';

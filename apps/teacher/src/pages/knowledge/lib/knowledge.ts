@@ -1,5 +1,5 @@
 /** 知识点内容库的纯逻辑(学科 / 图谱选择、关键词过滤),便于单测 */
-import type { CourseDto, KpGraphDto, KpNodeDto } from '@qiming/contracts';
+import type { CourseDto, KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 
 /** 有教材知识图谱的学科(按图谱顺序去重);知识点库的学科切换项来源 */
 export function curriculumSubjects(graphs: readonly KpGraphDto[]): string[] {

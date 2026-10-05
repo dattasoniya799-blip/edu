@@ -9,9 +9,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ERROR_CODES } from '@qiming/contracts';
-import type { KpGraphDto, KpNodeDto, PaperDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, Skeleton, Tag, useToast } from '@qiming/ui';
+import { ERROR_CODES } from '@jingyun/contracts';
+import type { KpGraphDto, KpNodeDto, PaperDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Modal, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { useFeatures } from '../../features/FeaturesProvider';
 import { FEATURE_AI_COURSEWARE } from '../../features/lib/features';

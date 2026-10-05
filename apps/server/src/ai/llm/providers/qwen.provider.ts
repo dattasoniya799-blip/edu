@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AiFeature, AiTestResultDto } from '@qiming/contracts';
+import type { AiFeature, AiTestResultDto } from '@jingyun/contracts';
 import { messagesEstTokens } from '../content';
 import type { ChatOptions, Chunk, LlmProvider, Msg } from '../types';
 import { ENV_MODEL } from './openai-compatible.provider';

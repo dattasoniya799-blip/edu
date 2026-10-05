@@ -11,7 +11,7 @@ import { Client } from 'pg';
 import * as fs from 'fs';
 import * as path from 'path';
 
-const DB = process.env.DATABASE_URL ?? 'postgresql://qiming:qiming_dev@127.0.0.1:5432/qiming_dev';
+const DB = process.env.DATABASE_URL ?? 'postgresql://jingyun:jingyun_dev@127.0.0.1:5432/jingyun_dev';
 
 type Node = Record<string, any>;
 type Edge = Record<string, any>;

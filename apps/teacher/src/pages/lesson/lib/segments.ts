@@ -6,8 +6,8 @@
  * 发布唯一硬门槛 = 已存在的 practice / homework 环节必须挂「已发布」试卷;
  * 其余环节(warmup/lecture/summary)缺失不再拦截。
  */
-import { ApiError } from '@qiming/contracts';
-import type { LessonSegmentDto, SegmentType } from '@qiming/contracts';
+import { ApiError } from '@jingyun/contracts';
+import type { LessonSegmentDto, SegmentType } from '@jingyun/contracts';
 
 /** 发布门槛键(仅这两类挂卷会拦截发布;顺序即展示顺序) */
 export const CHECKLIST_KEYS = ['practice', 'homework'] as const;

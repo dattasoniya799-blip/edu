@@ -3,7 +3,7 @@
  * manifest 由 `npm run validate:anim` 生成,这里不做任何校验,只忠实显示校验结果。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState, Tag } from '@qiming/ui';
+import { EmptyState, Tag } from '@jingyun/ui';
 import { PAPER_SHELL_CSS } from '../shared/paper-shell';
 
 /**

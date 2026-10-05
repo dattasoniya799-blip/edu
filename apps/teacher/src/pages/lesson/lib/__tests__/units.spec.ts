@@ -2,7 +2,7 @@
  * 知识点单元 ↔ lesson_segments 往返(C2 #5)
  */
 import { describe, expect, it } from 'vitest';
-import type { LessonSegmentDto } from '@qiming/contracts';
+import type { LessonSegmentDto } from '@jingyun/contracts';
 import {
   mergeSegments, newUnit, openingFromLesson, openingToConfig, outsideSegments,
   segmentsToUnits, unitWarnings, unitsDuration, unitsToSegments, type KpUnit,

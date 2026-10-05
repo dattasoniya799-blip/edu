@@ -9,8 +9,8 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import { createClient } from '@qiming/contracts';
-import type { PaperDto, QuestionDto } from '@qiming/contracts';
+import { createClient } from '@jingyun/contracts';
+import type { PaperDto, QuestionDto } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 import {
   toPaperInput, toggleQuestion, totalScore, validatePaper, type PaperItem,

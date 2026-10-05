@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
  * QuestionPanel 渲染:题目插图(anchor 多位置)+ 公式填空「待批改」反馈态。
- * - figures 按 anchor 落到 题干 / 选项 / 解析(走 @qiming/ui QuestionFigures)
+ * - figures 按 anchor 落到 题干 / 选项 / 解析(走 @jingyun/ui QuestionFigures)
  * - 公式填空(judged=false)显示「待批改」,而非即时对错(与解答题待批改视觉一致)
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { QuestionFigure } from '@qiming/contracts';
+import type { QuestionFigure } from '@jingyun/contracts';
 import { QuestionPanel } from '../QuestionPanel';
 import type { AttemptQuestionView } from '../types';
 import type { ItemState } from '../machine';

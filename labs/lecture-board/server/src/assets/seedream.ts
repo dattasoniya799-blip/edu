@@ -1,5 +1,5 @@
 /**
- * Seedream 情境图(形状取自 qiming/apps/server/src/ai/llm/providers/ark-image.provider.ts)。
+ * Seedream 情境图(形状取自 jingyun/apps/server/src/ai/llm/providers/ark-image.provider.ts)。
  *  - 必须显式 response_format:"b64_json",缺省回 URL;size 用档位 "2K";回的是 JPEG 不是 PNG;
  *  - watermark 关(教学图不带平台水印),sequential_image_generation 恒 disabled;
  *  - 超时 120 s;错误体最多截 120 字符且过 redact。

@@ -5,8 +5,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AssignmentDto, WrongBookItemDto } from '@qiming/contracts';
-import { Button, useToast } from '@qiming/ui';
+import type { AssignmentDto, WrongBookItemDto } from '@jingyun/contracts';
+import { Button, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { FEATURE_PHOTO_PREGRADE, useFeatures } from '../../features/FeaturesProvider';

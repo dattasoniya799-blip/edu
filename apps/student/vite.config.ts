@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** B6:mock 模式把课堂 WS 假服务挂到 vite dev server(同源 /socket.io,npm run dev 即生效) */
 const mockClassroomWs = (enabled: boolean): Plugin => ({
-  name: 'qiming-mock-classroom-ws',
+  name: 'jingyun-mock-classroom-ws',
   configureServer(server) {
     if (!enabled || !server.httpServer) return;
     attachClassroomMock(server.httpServer as import('node:http').Server);
@@ -25,8 +25,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), mockClassroomWs(useMock)],
     resolve: {
       alias: {
-        '@qiming/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
-        '@qiming/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
+        '@jingyun/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
+        '@jingyun/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
       },
       dedupe: ['react', 'react-dom'],
     },

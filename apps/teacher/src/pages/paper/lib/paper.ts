@@ -1,7 +1,7 @@
 /**
  * 组卷页纯逻辑:分值汇总 / 发布前校验 / PaperInput 变换(vitest 覆盖,验收项「分值汇总」)
  */
-import type { PaperType, QuestionType } from '@qiming/contracts';
+import type { PaperType, QuestionType } from '@jingyun/contracts';
 
 export interface PaperItem {
   questionId: number;

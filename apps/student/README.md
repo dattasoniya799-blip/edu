@@ -1,4 +1,4 @@
-# @qiming/student · 学生端(B1 脚手架 + B5 常规五页 + B6 课堂模式 + FIX3 走查修复,平板)
+# @jingyun/student · 学生端(B1 脚手架 + B5 常规五页 + B6 课堂模式 + FIX3 走查修复,平板)
 
 Vite + React18 + TS。按 **1180×820 横屏视口**设计(`src/Stage.tsx` 等比缩放适配),触控目标 ≥ 44px(`min-h-touch`)。
 
@@ -47,7 +47,7 @@ npm run test:mock    # msw/node 冒烟(同一份 handlers,含学号密码登录 
 | 数学内容一律 TexText | 题干/选项/解析/正确答案全走 `<TexText/>`;touch44.spec 断言渲染出 `.katex` |
 | 空态与加载骨架 | 五页均有 `<Skeleton/>` + `<EmptyState/>`(无任务/无课程/无讲次/无错题/无掌握度) |
 | iPad 1180×820 适配 | B1 Stage 等比缩放;页面内容 max-w 1080,双栏 grid 在视口内无横向滚动 |
-| 颜色只来自 design-tokens | 全部类名出自 `qimingPreset`(整表替换,裸色值无法成类) |
+| 颜色只来自 design-tokens | 全部类名出自 `jingyunPreset`(整表替换,裸色值无法成类) |
 | build / vitest | `npm run build` 绿;`npm run test` 43/43 绿;`npm run test:mock` 绿 |
 
 ### mock 口径(与 seed 一致)与简化
@@ -183,7 +183,7 @@ ws-protocol 的 `ClassSnapshot` 不含任何可渲染内容:`me.answers` 仅 que
 三项契约变更已批准并重新生成 SDK,本轮把学生端/课堂接成真功能。
 
 ### 处置
-- **题目插图按 anchor 渲染**:新增 `@qiming/ui` 的 `QuestionFigures`(`selectFigures`/`hasFigureAt`),按 `figures[].anchor` 把图落到 题干/选项/解析/参考答案 各位置(缺省 anchor=题干);`QuestionPanel`(作业 + 课堂随堂练/大题共用)渲染题干、选项内联、解析插图,`ResultView` 渲染题干/参考答案/解析插图;`AttemptQuestionView.figures` 改为契约 `QuestionFigure[]`,题面经 `student-store` 原样下发。错题本同口径已就绪,但 `WrongBookItemDto` 无 figures 字段,错题卡暂不渲染插图(见遗留)。
+- **题目插图按 anchor 渲染**:新增 `@jingyun/ui` 的 `QuestionFigures`(`selectFigures`/`hasFigureAt`),按 `figures[].anchor` 把图落到 题干/选项/解析/参考答案 各位置(缺省 anchor=题干);`QuestionPanel`(作业 + 课堂随堂练/大题共用)渲染题干、选项内联、解析插图,`ResultView` 渲染题干/参考答案/解析插图;`AttemptQuestionView.figures` 改为契约 `QuestionFigure[]`,题面经 `student-store` 原样下发。错题本同口径已就绪,但 `WrongBookItemDto` 无 figures 字段,错题卡暂不渲染插图(见遗留)。
 - **公式填空作答反馈**:`student-store.isFormulaBlank`(参考答案含 LaTeX 控制符即判公式填空,与后端口径一致)→ `putAnswer` 返回 `isCorrect=null / judged=false`,交卷置 `submitted`(待教师复核),客观题分照常结算;`QuestionPanel` 的 `FeedbackPanel` 对 `judged=false` 的填空显示「已提交 · 待批改」(与解答题待批改同视觉),简单填空即时判分不变。前端不自判公式对错,一律以后端 `isCorrect` 为准。
 - **错题本学科**:`WrongBookItemDto.subject` 已是契约正式字段;`pages/wrong/subjects.ts` 的 view 直接读真实字段(去掉「契约暂无」容错说明),mock 形状对齐;单科优雅退化(学科集合 ≤1 不渲染筛选)不变。
 

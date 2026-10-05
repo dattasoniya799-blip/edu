@@ -1,8 +1,8 @@
 /** 教师管理(原型 a-teachers):筛选 + 列表 + 添加/编辑 + 重置密码 + 停用 */
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { TeacherDto, UserStatus } from '@qiming/contracts';
-import { Button, Card, EmptyState, Table, Tag, useToast } from '@qiming/ui';
+import type { TeacherDto, UserStatus } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Table, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { LinkButton, Select, TextInput, Toolbar } from '../components/controls';

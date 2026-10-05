@@ -5,8 +5,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import { ApiError, ERROR_CODES, createClient } from '@qiming/contracts';
-import type { MyFeatureDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES, createClient } from '@jingyun/contracts';
+import type { MyFeatureDto } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 import * as F from '../features';
 

@@ -3,8 +3,8 @@
  * 数学内容一律 <TexText/>;全部可点目标 ≥44px(min-h-touch,touch44.spec 断言)
  */
 import { useId, useState, type ChangeEvent } from 'react';
-import type { AnswerResponse } from '@qiming/contracts';
-import { MathInput, QuestionFigures, Tag, TexText } from '@qiming/ui';
+import type { AnswerResponse } from '@jingyun/contracts';
+import { MathInput, QuestionFigures, Tag, TexText } from '@jingyun/ui';
 import { resolveFigureSrc } from '../../api';
 import type { ItemState } from './machine';
 import type { AttemptQuestionView } from './types';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QuestionDto } from '@qiming/contracts';
+import type { QuestionDto } from '@jingyun/contracts';
 import {
   QUESTION_PICKER_MAX_PAGES,
   QUESTION_PICKER_PAGE_SIZE,

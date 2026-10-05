@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { QuestionFigure } from '@qiming/contracts';
+import type { QuestionFigure } from '@jingyun/contracts';
 import { QuestionFigures, selectFigures, hasFigureAt } from '../QuestionFigure';
 
 const figs: QuestionFigure[] = [

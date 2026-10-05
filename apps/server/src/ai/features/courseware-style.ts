@@ -1,4 +1,4 @@
-import type { CoursewareStyleInput } from '@qiming/contracts';
+import type { CoursewareStyleInput } from '@jingyun/contracts';
 import { loadAiConfigJson } from '../config-loader';
 
 /**

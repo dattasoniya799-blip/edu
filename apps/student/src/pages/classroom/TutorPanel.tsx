@@ -3,7 +3,7 @@
  * class:ai_ask → class:ai_chunk 流式逐字渲染(streaming 时打字光标)
  */
 import { useEffect, useRef, useState } from 'react';
-import { TexText } from '@qiming/ui';
+import { TexText } from '@jingyun/ui';
 import type { ChatMsg } from './machine';
 
 const CHIPS = ['给我一点提示', '知识点没学懂', '举个类似例子'];

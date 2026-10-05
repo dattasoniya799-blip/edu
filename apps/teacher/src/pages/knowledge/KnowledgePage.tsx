@@ -8,8 +8,8 @@
  * 资源选择可按 kpNode 过滤(ResourceDto.kpNodeId)。
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { KpContentPackDto, KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } from '@qiming/ui';
+import type { KpContentPackDto, KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { paperQuestions } from '../paper/lib/paperLibrary';

@@ -8,7 +8,7 @@ import type {
   AiProviderConfigDto,
   AiProviderConfigInput,
   AiTestResultDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../auth/auth.service';
 import { REDIS } from '../redis/redis.module';

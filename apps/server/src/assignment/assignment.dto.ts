@@ -9,7 +9,7 @@ import {
   IsOptional,
   ValidateNested,
 } from 'class-validator';
-import type { AssignmentKind } from '@qiming/contracts';
+import type { AssignmentKind } from '@jingyun/contracts';
 
 /** GET /assignments 作业总览查询(C3-back #C):courseId/lessonId/status 均选填 */
 export class AssignmentListQueryDto {

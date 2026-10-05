@@ -1,5 +1,5 @@
 import { SetMetadata, createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { Role } from '@qiming/contracts';
+import type { Role } from '@jingyun/contracts';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 /** 免登录接口(login/student/login/refresh/healthz) */

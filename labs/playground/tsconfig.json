@@ -12,8 +12,8 @@
     "useDefineForClassFields": true,
     "baseUrl": ".",
     "paths": {
-      "@qiming/contracts": ["../../packages/contracts/src/index.ts"],
-      "@qiming/ui": ["../../packages/ui/src/index.ts"]
+      "@jingyun/contracts": ["../../packages/contracts/src/index.ts"],
+      "@jingyun/ui": ["../../packages/ui/src/index.ts"]
     },
     "types": ["vite/client"]
   },

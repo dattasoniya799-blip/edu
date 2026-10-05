@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { KpNodesQueryDto } from './kp.dto';
 

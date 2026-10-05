@@ -10,7 +10,7 @@ import type {
   KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   AiProviderConfigDto, AiFeatureRoutesDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 
 const ORG = '鲸云演示机构';
 /** 全机构设置(各 Me 共享同一引用;PUT /admin/settings 时由 handlers 原地修改) */

@@ -2,7 +2,7 @@
  * 试卷库纯逻辑:类型中文/徽标色、状态文案、按 type+试卷名过滤、分类计数(vitest 覆盖)。
  * 中文口径沿用项目既有:practice=随堂练 / homework=课后作业 / exam=考试(seed 与讲次编排同口径)。
  */
-import type { PaperDto, PaperType } from '@qiming/contracts';
+import type { PaperDto, PaperType } from '@jingyun/contracts';
 
 /** 后端 PaperListQueryDto.size 的上限;试卷库按该上限分页拉齐全量。 */
 export const PAPER_LIBRARY_PAGE_SIZE = 50;

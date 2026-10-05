@@ -2,7 +2,7 @@
  * 讲次排期表单纯函数(设置/调整上课时间,MVP 手动逐讲排课口径)
  */
 import { describe, expect, it } from 'vitest';
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 import { schedulePayload, scheduleFormFrom, validateSchedule, type ScheduleForm } from '../schedule';
 
 const lesson = (patch: Partial<LessonDto> = {}): LessonDto => ({

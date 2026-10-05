@@ -1,4 +1,4 @@
-# @qiming/teacher · 教师端(B1 脚手架 + B3 题库/录题编辑器 + B4 课程/编排/组卷/批改/监控)
+# @jingyun/teacher · 教师端(B1 脚手架 + B3 题库/录题编辑器 + B4 课程/编排/组卷/批改/监控)
 
 Vite + React18 + TS,结构与 admin 端一致(`src/auth` + `src/api.ts` + `src/mocks` 全量 msw)。
 
@@ -66,7 +66,7 @@ mock 说明:`src/mocks/` 中 `/questions*` 为**有状态** mock(POST/PUT/DELETE
 
 ### monitor source 抽象(A6 联调替换点)
 
-- `pages/monitor/source.ts`:页面只依赖 `MonitorSource { connect(handlers) → stop }` 接口;事件载荷类型直接取自 `@qiming/contracts` 的 `S2TEvents`(`monitor:roster` / `monitor:alert`),mock 帧由 `src/mocks/monitorStream.ts` 按 tick 确定性生成(单测逐字段断言与 ws-protocol.ts 一致)。
+- `pages/monitor/source.ts`:页面只依赖 `MonitorSource { connect(handlers) → stop }` 接口;事件载荷类型直接取自 `@jingyun/contracts` 的 `S2TEvents`(`monitor:roster` / `monitor:alert`),mock 帧由 `src/mocks/monitorStream.ts` 按 tick 确定性生成(单测逐字段断言与 ws-protocol.ts 一致)。
 - A6 接入 = 在 `createMonitorSource()` 的真实分支返回 socket.io 实现(`io('/classroom', { auth: { token } })` + `socket.on('monitor:roster'|'monitor:alert', …)`),页面与 reducer 零改动。
 - 不闪烁实现:`pages/monitor/lib/roster.ts` 的 `mergeRoster` 增量合并(未变化的学生沿用旧对象引用,全员无变化返回原数组)+ `memo` 学生卡 → 5s 刷新只重渲变化的卡片。
 
@@ -130,7 +130,7 @@ FIX2-CR-01 的「方案 A」已批准并重新生成 SDK(`QuestionFigure.anchor?
 - `npm run build` 绿;`npm run test` 68/68 绿;`npm run test:mock` 绿。
 
 ### 与后端对接假设
-- figures 形状:`QuestionFigure = { ossKey, position, anchor?: { target, ref? } }`;缺省 anchor=题干。渲染统一走 `@qiming/ui` 的 `QuestionFigures`(ossKey 经 `resolveSrc` 解析为签名 URL;mock 无 URL 时降级占位框)。
+- figures 形状:`QuestionFigure = { ossKey, position, anchor?: { target, ref? } }`;缺省 anchor=题干。渲染统一走 `@jingyun/ui` 的 `QuestionFigures`(ossKey 经 `resolveSrc` 解析为签名 URL;mock 无 URL 时降级占位框)。
 - 遗留:`GradingItemDto` 无 figures 字段,复核页暂不渲染题目插图(仅题面 LaTeX)。(`/grading/assignments/{id}/answers` 列举端点已落地,见文末「C1GAP-front」。)
 
 ## C1GAP-front · 批改名单改用真实端点(契约已落地 2026-06-13·C1)

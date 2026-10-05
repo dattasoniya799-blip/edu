@@ -1,5 +1,5 @@
 /**
- * 课堂 WS 客户端封装(事件名/负载形状逐字遵守 @qiming/contracts ws-protocol.ts)
+ * 课堂 WS 客户端封装(事件名/负载形状逐字遵守 @jingyun/contracts ws-protocol.ts)
  *
  * - 命名空间 /classroom,握手 auth.token = JWT(A6 口径)
  * - connect → class:join ack 取 ClassSnapshot 渲染;重连后再次 join,用快照无感恢复
@@ -13,7 +13,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type {
   AnswerResponse, AnswerResult, ClassControl, ParticipantSelfState, S2CEvents, C2SEvents,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import type { ClassJoinSnapshot } from '../types';
 import {
   DEFAULT_BACKOFF, initialConn, reduceConn,

@@ -5,7 +5,7 @@
  * ③ 组卷按知识点筛题的级联目录(curriculumGraphForSubject / chaptersOf / nodesInChapter)
  */
 import { describe, expect, it } from 'vitest';
-import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 import {
   chaptersOf,
   curriculumGraphForSubject,

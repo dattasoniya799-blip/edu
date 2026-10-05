@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
-import { MockBadge } from '@qiming/ui';
+import { MockBadge } from '@jingyun/ui';
 import { AuthProvider } from './auth/AuthProvider';
 import { FeaturesProvider } from './features/FeaturesProvider';
 import { LoginPage } from './pages/LoginPage';

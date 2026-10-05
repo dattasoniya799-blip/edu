@@ -4,7 +4,7 @@
  * 取代旧的「短信发码」流程:管理员当场拿到临时密码,当面告知本人。
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Modal, useToast } from '@qiming/ui';
+import { Button, Modal, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { copyText } from '../lib/copyText';
 

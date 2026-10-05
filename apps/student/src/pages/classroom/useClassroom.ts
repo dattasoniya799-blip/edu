@@ -3,7 +3,7 @@
  * join 快照渲染 / 心跳 10s / 断线指数退避重连 / 重连快照无感恢复(全部在 ws/client + machine)
  */
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import type { AnswerResponse } from '@qiming/contracts';
+import type { AnswerResponse } from '@jingyun/contracts';
 import { getToken } from '../../auth/token';
 import { initialClassState, reduceClass, type ClassState } from './machine';
 import { ClassroomWsClient, type ClassWsOptions } from './ws/client';

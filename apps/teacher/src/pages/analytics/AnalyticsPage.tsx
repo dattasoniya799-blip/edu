@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, Skeleton, StatCard, Tag, useToast } from '@qiming/ui';
+import { Button, Card, EmptyState, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
 import { api, type GetData, type PostData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { PageHead } from '../Shell';

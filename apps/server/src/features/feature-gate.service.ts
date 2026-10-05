@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { FeatureStage } from '@qiming/contracts';
+import type { FeatureStage } from '@jingyun/contracts';
 import type { JwtUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BizException, ERR_FEATURE_NOT_ENABLED } from './business.exception';

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
-# 启明智学 · 前端三端(student/admin/teacher)+ nginx 生产镜像 —— D3(2026-08-31 npm workspaces)
+# 鲸云AI教育平台 · 前端三端(student/admin/teacher)+ nginx 生产镜像 —— D3(2026-08-31 npm workspaces)
 #
 # 构建上下文必须是【仓库根】(三端经 vite alias + tsconfig paths 引用 packages/ 源码):
 #   docker build -f deploy/web.Dockerfile .
@@ -58,11 +58,11 @@ RUN npm run build
 
 # ---------- nginx:三端静态托管 + API/WS/上传回看反代 ----------
 FROM nginx:1.27-alpine
-COPY deploy/nginx/qiming.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/jingyun.conf /etc/nginx/conf.d/default.conf
 COPY --from=build-student /repo/apps/student/dist /usr/share/nginx/html/student
 COPY --from=build-admin   /repo/apps/admin/dist   /usr/share/nginx/html/admin
 COPY --from=build-teacher /repo/apps/teacher/dist /usr/share/nginx/html/teacher
-# 单端口·路径分端:80 端口下 / 学生、/admin/ 管理、/teacher/ 教师(见 nginx/qiming.conf)
+# 单端口·路径分端:80 端口下 / 学生、/admin/ 管理、/teacher/ 教师(见 nginx/jingyun.conf)
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:80/ || exit 1

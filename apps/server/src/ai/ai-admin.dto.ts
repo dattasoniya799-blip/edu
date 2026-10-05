@@ -1,6 +1,6 @@
-/** AI 接口管理(admin)请求 DTO —— 校验规则对齐 @qiming/contracts 的 Input 形状 */
+/** AI 接口管理(admin)请求 DTO —— 校验规则对齐 @jingyun/contracts 的 Input 形状 */
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import type { AiFeatureMode } from '@qiming/contracts';
+import type { AiFeatureMode } from '@jingyun/contracts';
 
 const MODES: AiFeatureMode[] = ['real', 'mock'];
 

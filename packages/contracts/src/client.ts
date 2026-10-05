@@ -1,5 +1,5 @@
 /**
- * @qiming/contracts · 类型化 fetch 客户端
+ * @jingyun/contracts · 类型化 fetch 客户端
  * 类型来源:src/generated/api-types.ts(由 openapi.yaml 生成,npm run gen:sdk 重新生成)
  * 三端统一使用本客户端;mock 模式下由 msw 按同一份 openapi.yaml 拦截。
  */

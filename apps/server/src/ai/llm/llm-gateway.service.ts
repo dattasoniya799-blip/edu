@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type Redis from 'ioredis';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import { periodOf, round4 } from '../../admin/helpers';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';

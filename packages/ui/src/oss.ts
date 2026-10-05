@@ -14,7 +14,7 @@
  *   - 真实模式 → resolveOssUrlAsync(ossKey, fetchViewUrl):异步取签名直链,按 ossKey 缓存
  *   ────────────────────────────────────────────────────────────────────
  */
-import { colors } from '@qiming/contracts';
+import { colors } from '@jingyun/contracts';
 
 /**
  * mock 模式判定(与三端 main.tsx 口径一致:仅 VITE_USE_MOCK === 'true' 即 mock,opt-in)。

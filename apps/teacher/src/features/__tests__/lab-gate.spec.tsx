@@ -11,8 +11,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { MyFeatureDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { MyFeatureDto } from '@jingyun/contracts';
 
 const featuresState = vi.hoisted(() => ({ current: null as MyFeatureDto[] | null }));
 vi.mock('../FeaturesProvider', async (importOriginal) => {

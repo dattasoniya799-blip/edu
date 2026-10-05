@@ -9,7 +9,7 @@
  * 读取:按 unitSeq 分组还原为单元卡(无 unitSeq 的旧环节各自落为独立单元,避免丢数据)。
  * 全部纯函数,vitest 覆盖单元编排往返。
  */
-import type { LessonDto, LessonSegmentDto, SegmentType } from '@qiming/contracts';
+import type { LessonDto, LessonSegmentDto, SegmentType } from '@jingyun/contracts';
 
 /**
  * 环节报文的「读」形状。openapi 把 `kpNodeName` 标了 `readOnly: true`,生成类型里因此是

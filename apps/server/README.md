@@ -1,4 +1,4 @@
-# @qiming/server · A1 交付(后端骨架 + 认证 + 多租户 + RBAC)
+# @jingyun/server · A1 交付(后端骨架 + 认证 + 多租户 + RBAC)
 
 ## 怎么跑
 
@@ -101,7 +101,7 @@ openapi.yaml 全部 `/admin/*` 接口,代码集中在 `src/admin/`(仅在 app.mo
 | dashboard 数字与 seed 对账 | `dashboard 数字与库一致` |
 | ai-usage 数字与 seed 对账 | `ai-usage/summary 与 seed 8 条 ai_calls 对账`(13480 tokens / ¥0.18)、`ai-usage/daily 零填充且与库逐日一致`、`ai-usage/breakdown 按功能与库一致、占比合计≈100` |
 | 重置密码写 audit_logs | `重置密码 → 写 audit_logs(验收项)且短信仅日志模拟` |
-| 响应结构与 openapi 逐字段一致 | 全部用例:`@qiming/contracts` 类型断言 + `exactKeys` 精确键集合比对(Teacher/Student/Course/Mastery/Summary/Breakdown/Dashboard/Roster/Me 等) |
+| 响应结构与 openapi 逐字段一致 | 全部用例:`@jingyun/contracts` 类型断言 + `exactKeys` 精确键集合比对(Teacher/Student/Course/Mastery/Summary/Breakdown/Dashboard/Roster/Me 等) |
 | 跨租户 404(宪法 §7) | `跨租户互查 → 404;列表彼此不可见`、`创建课程引用他租户教师/学生 → 404` |
 | 其余 CRUD/过滤/登录码/解绑/额度/设置/审计 | teachers/students/courses/ai-quota/settings/audit-logs 各 describe |
 
@@ -212,7 +212,7 @@ e2e 以服务层断言(runAsUser 注入学生租户上下文)+ assignments 表�
 | progress 对账 | `progress:totalStudents/submitted/主观题复核进度逐项对账` |
 | resources 被引用禁删 4303 + usedByLessons 反查 | `resources:usedByLessons 反查;被引用禁删 → 4303;解除引用后软删成功(验收项)` |
 | 跨租户 404(宪法 §7,course/lesson/segments/paper/assignment/resource 全覆盖) | 各用例内的 seedTeacher/teacherA 双向 404 断言 |
-| 响应结构与 openapi 逐字段一致 | 全部用例:`@qiming/contracts` 类型断言 + exactKeys(Course/Lesson/Segment/Paper/Assignment/Resource/Progress) |
+| 响应结构与 openapi 逐字段一致 | 全部用例:`@jingyun/contracts` 类型断言 + exactKeys(Course/Lesson/Segment/Paper/Assignment/Resource/Progress) |
 
 测试夹具:`test/fixtures/a4.fixtures.ts` 自建专属机构(手机号 **1393** 开头)+ 课程/讲次/题目,afterAll 逆依赖全量清理,seed 数据只读;套件可重复执行(连跑多次全绿)。
 
@@ -727,7 +727,7 @@ mock 预批规则与原 stub 完全一致(第 1 步恒 ok、其余看 `√{step}
 | 放宽发布:无 homework 也可发布、checklist 按实际标记 | a4:`验收:自由编排 publish —— 无 homework 环节也可发布(放宽规则),prep_checklist 按实际类型标记` |
 | 挂未发布 paper → 4201 含 practice;空编排 → 4201 含 empty | a4:`publish:practice 挂的 paper 未 published(draft)→ 4201,detail 含 practice` |
 
-测试夹具:涉及学生登录的既有 e2e 统一改走 `test/fixtures/setup.ts#loginStudentById`(为夹具学生写已知密码+active 后 POST `/auth/student/login`);`a4.fixtures.ts` 新增本 org 一张教材图谱 + 1 个 kp_node(`kpNodeId/kpNodeName`)供环节知识点读写,`afterAll` 增 kpNode/kpGraph 清理。本波次 `.env` 设 `BULLMQ_PREFIX=impl2`,专属库 `qiming_impl2`,Redis 队列键 `impl2:` 前缀(禁 FLUSHALL)。
+测试夹具:涉及学生登录的既有 e2e 统一改走 `test/fixtures/setup.ts#loginStudentById`(为夹具学生写已知密码+active 后 POST `/auth/student/login`);`a4.fixtures.ts` 新增本 org 一张教材图谱 + 1 个 kp_node(`kpNodeId/kpNodeName`)供环节知识点读写,`afterAll` 增 kpNode/kpGraph 清理。本波次 `.env` 设 `BULLMQ_PREFIX=impl2`,专属库 `jingyun_impl2`,Redis 队列键 `impl2:` 前缀(禁 FLUSHALL)。
 
 ## 与前端的对接点
 
@@ -746,7 +746,7 @@ mock 预批规则与原 stub 完全一致(第 1 步恒 ok、其余看 `√{step}
 
 # C1GAP 交付 · C1 两项联调缺口后端(题面 + 批改名单)
 
-负责目录:`src/attempt/`、`src/grading/` + `test/c1gap.e2e-spec.ts`、`test/fixtures/c1gap.fixtures.ts`。契约+SDK 已在 `c1gap-contract` 改好(本卡不改 `packages/contracts` 与 `schema.prisma`)。专属库 `qiming_c1gap`,`.env` 设 `BULLMQ_PREFIX=c1gap`,Redis 队列键 `c1gap:` 前缀(禁 FLUSHALL)。
+负责目录:`src/attempt/`、`src/grading/` + `test/c1gap.e2e-spec.ts`、`test/fixtures/c1gap.fixtures.ts`。契约+SDK 已在 `c1gap-contract` 改好(本卡不改 `packages/contracts` 与 `schema.prisma`)。专属库 `jingyun_c1gap`,`.env` 设 `BULLMQ_PREFIX=c1gap`,Redis 队列键 `c1gap:` 前缀(禁 FLUSHALL)。
 
 ## #A `AttemptDto.questions`(作答题面)
 
@@ -801,7 +801,7 @@ mock 预批规则与原 stub 完全一致(第 1 步恒 ok、其余看 `√{step}
 
 # C2-back-redesign(3 项重设计 · 后端)
 
-承接契约 `c2-contract`(`LessonSegment.unitSeq` / `Lesson.openingConfig` / `Question.analysisBrief|DetailLatex`)。本节实现 3 项重设计后端,**不改契约/schema**,DB 走库 `qiming_c2b`(Redis 键 `c2b:`,BullMQ 前缀 `c2b`)。
+承接契约 `c2-contract`(`LessonSegment.unitSeq` / `Lesson.openingConfig` / `Question.analysisBrief|DetailLatex`)。本节实现 3 项重设计后端,**不改契约/schema**,DB 走库 `jingyun_c2b`(Redis 键 `c2b:`,BullMQ 前缀 `c2b`)。
 
 ## #5 知识点单元(讲解·随堂练·小结)—— unitSeq 分组
 
@@ -904,7 +904,7 @@ mock 预批规则与原 stub 完全一致(第 1 步恒 ok、其余看 `√{step}
 
 ## REV-back(代码审核确认的 7 个后端真问题修复)
 
-修复范围:`src/{admin,auth,common,paper,upload,attempt,lesson,grading}` 及 e2e(不改 contracts/schema)。专属库 `qiming_rev`,`.env` 设 `BULLMQ_PREFIX=rev`(Redis 队列键 `rev:` 前缀,随既有 globalTeardown 自清,禁 FLUSHALL)。
+修复范围:`src/{admin,auth,common,paper,upload,attempt,lesson,grading}` 及 e2e(不改 contracts/schema)。专属库 `jingyun_rev`,`.env` 设 `BULLMQ_PREFIX=rev`(Redis 队列键 `rev:` 前缀,随既有 globalTeardown 自清,禁 FLUSHALL)。
 
 | # | 真问题 | 处置 |
 |---|---|---|
@@ -938,7 +938,7 @@ mock 预批规则与原 stub 完全一致(第 1 步恒 ok、其余看 `√{step}
 
 契约基线:`packages/contracts` 的 4 个 `/courseware` 端点 + `Courseware*` DTO + `AiFeature` 加 `courseware`
 (见 packages/contracts/CHANGELOG.md 2026-08-22 记录)。负责目录 `apps/server`,不动 contracts / 三个前端。
-专属库 `qiming_cw`,`.env` 设 `BULLMQ_PREFIX=cw`(队列键 `cw:courseware:*`,随 globalTeardown 自清,禁 FLUSHALL)。
+专属库 `jingyun_cw`,`.env` 设 `BULLMQ_PREFIX=cw`(队列键 `cw:courseware:*`,随 globalTeardown 自清,禁 FLUSHALL)。
 
 ### 链路
 
@@ -994,7 +994,7 @@ POST /courseware/jobs/{id}/retry  只重新入队 status=failed 的页
 `studentHours` 取 00:00–23:59 使套件与运行时刻无关;`afterAll` 逆依赖全量清理(含本 org 生成的 Resource / ai_calls)。
 套件开头 `DEL a7:ai:routes` 并把 `IMAGE_API_KEY` 置为定义态空串 → 生图恒走 `mock_image`,零网络、确定性。
 
-全量 `npm test`(`E2E_LLM_ISOLATION=1`,库 `qiming_cw`,`BULLMQ_PREFIX=cw`):**29 套件 / 308 用例,28 套件 306 用例通过**。
+全量 `npm test`(`E2E_LLM_ISOLATION=1`,库 `jingyun_cw`,`BULLMQ_PREFIX=cw`):**29 套件 / 308 用例,28 套件 306 用例通过**。
 唯一失败 `fixc-comment`(2 用例)与本波无关:该夹具 `studentHours=06:00–22:30`,本次执行时刻为本地 05:12 → 学生登录 403,
 属**时刻依赖**的既有用例(在 06:00–22:30 之间跑即通过)。
 
@@ -1018,7 +1018,7 @@ POST /courseware/jobs/{id}/retry  只重新入队 status=failed 的页
 
 依据 `_archive/审核报告-2026-08-22/` 的 1 号(后端架构)与 3 号(courseware 变更缺陷)两份报告。
 负责目录 `apps/server`(含 `test/`);不动 `packages/contracts`、`prisma/schema.prisma`、三个前端。
-专属库 `qiming_cw`,`BULLMQ_PREFIX=cw`,`E2E_LLM_ISOLATION=1`。
+专属库 `jingyun_cw`,`BULLMQ_PREFIX=cw`,`E2E_LLM_ISOLATION=1`。
 
 ### P0
 

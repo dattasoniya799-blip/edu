@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { PageResp, PaperDto } from '@qiming/contracts';
+import type { PageResp, PaperDto } from '@jingyun/contracts';
 import { num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_PAPER_ASSIGNED } from '../course/business.exception';

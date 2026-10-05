@@ -4,8 +4,8 @@
  * 调小仅当多余讲次为未编排空草稿时后端允许(否则 409 提示)。
  */
 import { useEffect, useState } from 'react';
-import type { ClassType, CourseDto, TeacherDto } from '@qiming/contracts';
-import { Button, Modal, useToast } from '@qiming/ui';
+import type { ClassType, CourseDto, TeacherDto } from '@jingyun/contracts';
+import { Button, Modal, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { CLASS_TYPE_LABEL, STAGES, SUBJECTS } from '../lib/labels';
 import { validateCourse } from '../lib/validate';

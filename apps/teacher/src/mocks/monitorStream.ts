@@ -5,7 +5,7 @@
  * 剧本(seed 口径 12 名学生,环节③ 随堂练 5 题):
  *   tick2 许诺卡住(tick8 恢复) · tick3 刘思琪举手 · tick4 周子航卡住 · tick5 李一诺离线
  */
-import type { ParticipantMonitor, ParticipantState } from '@qiming/contracts';
+import type { ParticipantMonitor, ParticipantState } from '@jingyun/contracts';
 import type { AlertEvent, RosterEvent } from '../pages/monitor/lib/roster';
 import { STUDENT_NAMES } from './data';
 

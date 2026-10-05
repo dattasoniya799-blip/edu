@@ -9,8 +9,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { CourseDto, LessonDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Skeleton, Tag, useToast } from '@qiming/ui';
+import type { CourseDto, LessonDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { CHECKLIST_KEYS, CHECKLIST_LABEL } from '../lesson/lib/segments';

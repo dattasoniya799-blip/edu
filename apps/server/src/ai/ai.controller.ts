@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpException, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { AiFeature } from '@qiming/contracts';
+import type { AiFeature } from '@jingyun/contracts';
 import type { JwtUser } from '../auth/auth.service';
 import { CurrentUser, Roles } from '../common/decorators';
 import { QaAskDto } from './ai.dto';

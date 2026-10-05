@@ -7,8 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { KpGraphDto, QuestionDto, QuestionType } from '@qiming/contracts';
-import { Button, EmptyState, OssImage, Skeleton, TexText, useToast } from '@qiming/ui';
+import type { KpGraphDto, QuestionDto, QuestionType } from '@jingyun/contracts';
+import { Button, EmptyState, OssImage, Skeleton, TexText, useToast } from '@jingyun/ui';
 import { api, resolveFigureSrc } from '../../api';
 import { TagPickerModal } from './components/TagPickerModal';
 import { chaptersOf, curriculumGraphForSubject } from './lib/kpTree';

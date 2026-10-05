@@ -5,8 +5,8 @@
  * 选中集跨页保留:名单里的人可能不在当前页,勾选状态与列表分页解耦。
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminFeatureDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Skeleton, Tag, useToast } from '@qiming/ui';
+import type { AdminFeatureDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { TextInput } from './controls';
 import { Pager } from './Pager';

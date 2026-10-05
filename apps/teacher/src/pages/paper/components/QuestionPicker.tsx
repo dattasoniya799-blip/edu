@@ -6,8 +6,8 @@
  * 选中态由父级 items 决定,点题回调 onToggle 切换。
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { KpGraphDto, KpNodeDto, QuestionDto } from '@qiming/contracts';
-import { Button, EmptyState, Modal, Tag, TexText } from '@qiming/ui';
+import type { KpGraphDto, KpNodeDto, QuestionDto } from '@jingyun/contracts';
+import { Button, EmptyState, Modal, Tag, TexText } from '@jingyun/ui';
 import { api } from '../../../api';
 import { SUBJECTS } from '../../bank/lib/transform';
 import { chaptersOf, curriculumGraphForSubject, nodesInChapter } from '../../bank/lib/kpTree';

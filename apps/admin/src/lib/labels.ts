@@ -1,6 +1,6 @@
 /** 枚举 → 中文文案与语义色(色名只指向 design-tokens 派生的 Tag tone) */
-import type { ClassType, UserStatus } from '@qiming/contracts';
-import type { TagTone } from '@qiming/ui';
+import type { ClassType, UserStatus } from '@jingyun/contracts';
+import type { TagTone } from '@jingyun/ui';
 
 export const STAGES = ['初中', '高中'] as const;
 export const SUBJECTS = ['数学', '物理', '化学', '语文', '英语'] as const;

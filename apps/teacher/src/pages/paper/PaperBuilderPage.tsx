@@ -6,9 +6,9 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ERROR_CODES } from '@qiming/contracts';
-import type { QuestionDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@qiming/ui';
+import { ERROR_CODES } from '@jingyun/contracts';
+import type { QuestionDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { PageHead } from '../Shell';
 import { bizError, newSegment, reseq } from '../lesson/lib/segments';

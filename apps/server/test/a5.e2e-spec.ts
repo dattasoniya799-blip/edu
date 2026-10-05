@@ -9,7 +9,7 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import type { AssignmentDto, AttemptDto, GradingItemDto, WrongBookItemDto } from '@qiming/contracts';
+import type { AssignmentDto, AttemptDto, GradingItemDto, WrongBookItemDto } from '@jingyun/contracts';
 import { A5_PASSWORD, A5_RUBRIC, A5Fixture, createA5Org, dropA5Org } from './fixtures/a5.fixtures';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

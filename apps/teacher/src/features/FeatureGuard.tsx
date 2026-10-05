@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from 'react';
 import { createContext, useCallback, useContext, useState } from 'react';
-import { Button, Card, EmptyState } from '@qiming/ui';
+import { Button, Card, EmptyState } from '@jingyun/ui';
 import { useNavigate } from 'react-router-dom';
 import { PageHead } from '../pages/Shell';
 import { useFeatures } from './FeaturesProvider';

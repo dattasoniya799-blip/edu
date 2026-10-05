@@ -4,8 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import type { LessonDto, LessonSegmentDto } from '@qiming/contracts';
-import { createClient } from '@qiming/contracts';
+import type { LessonDto, LessonSegmentDto } from '@jingyun/contracts';
+import { createClient } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 import { newUnit, segmentsToUnits, unitsToSegments, type KpUnit } from '../../pages/lesson/lib/units';
 

@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, EmptyState, Skeleton, Tag } from '@qiming/ui';
+import { Button, Card, EmptyState, Skeleton, Tag } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { PageHead } from '../Shell';
 

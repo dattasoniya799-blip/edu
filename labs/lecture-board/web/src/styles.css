@@ -32,7 +32,7 @@
   --col-gap: 60px;
   --card-gap: 24px;
 
-  /* 品牌令牌(鲸云AI教育平台):值拷自 qiming/packages/contracts/src/design-tokens.ts,
+  /* 品牌令牌(鲸云AI教育平台):值拷自 jingyun/packages/contracts/src/design-tokens.ts,
      只读参考,不 import —— 这里的变量名带 --qm- 前缀,跟白板自己的 --purple 系区分开。 */
   --qm-bg: #f4f6fb;
   --qm-card: #ffffff;

@@ -7,7 +7,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 import { QuestionPanel } from '../homework/QuestionPanel';
 import type { AttemptQuestionView } from '../homework/types';
 import type { ItemState } from '../homework/machine';

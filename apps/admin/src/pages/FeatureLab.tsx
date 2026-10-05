@@ -7,8 +7,8 @@
  * 每条功能的登记说明(已知缺陷 / 转正验收条件)在详情区展开看,转正与否照它判。
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminFeatureDto, FeatureStage, Role } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Table, Tag, useToast } from '@qiming/ui';
+import type { AdminFeatureDto, FeatureStage, Role } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Table, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { LinkButton, Select } from '../components/controls';
 import { FeatureWhitelistModal } from '../components/FeatureWhitelistModal';

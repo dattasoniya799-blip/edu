@@ -3,8 +3,8 @@
  * 增删调序 + 逐页改写,输入框上限与后端 DTO 同数(见 lib/outline.ts LIMITS)。
  */
 import { Fragment } from 'react';
-import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@qiming/contracts';
-import { Button, EmptyState, Tag } from '@qiming/ui';
+import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@jingyun/contracts';
+import { Button, EmptyState, Tag } from '@jingyun/ui';
 import {
   LIMITS, canInsertPage, estimateSeconds, formatEstimate, insertPage, movePage, removePage, updatePage,
 } from '../lib/outline';

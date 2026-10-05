@@ -3,8 +3,8 @@
  * 数学内容 TexText;可点目标 ≥44px
  */
 import { useState } from 'react';
-import type { WrongBookItemDto } from '@qiming/contracts';
-import { AnalysisView, Button, Tag, TexText } from '@qiming/ui';
+import type { WrongBookItemDto } from '@jingyun/contracts';
+import { AnalysisView, Button, Tag, TexText } from '@jingyun/ui';
 
 const TYPE_LABEL: Record<string, string> = { single: '单选题', multi: '多选题', blank: '填空题', solution: '解答题' };
 

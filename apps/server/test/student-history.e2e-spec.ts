@@ -8,7 +8,7 @@
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import type { AssignmentDto } from '@qiming/contracts';
+import type { AssignmentDto } from '@jingyun/contracts';
 import { hashPassword } from '../src/auth/password.util';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

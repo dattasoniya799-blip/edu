@@ -2,8 +2,8 @@
  * 生成进度归约(向导第 3 步):百分比 / 失败页 / 是否轮询 / 是否可重试 / 任务过期识别
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { CoursewareJobDto, CoursewareJobPageDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { CoursewareJobDto, CoursewareJobPageDto } from '@jingyun/contracts';
 import { deriveProgress, isJobExpired, progressText } from '../progress';
 
 const job = (

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { WrongBookItemDto } from '@qiming/contracts';
+import type { WrongBookItemDto } from '@jingyun/contracts';
 import { AnswerCard } from '../homework/AnswerCard';
 import { initQuiz } from '../homework/machine';
 import { QuestionPanel } from '../homework/QuestionPanel';

@@ -5,7 +5,7 @@
  * 对账:IMPORT_REPORT.md(能力 41 / 策略 35)。仅取标注所需字段,树形由 parentCode 表达。
  * 自动生成,勿手改;扩充图谱时重跑生成脚本(见 README「FIX2」段)。
  */
-import type { KpNodeDto } from '@qiming/contracts';
+import type { KpNodeDto } from '@jingyun/contracts';
 
 /** 能力/策略维度无教材正文(content);统一补 null,满足契约 KpNodeDto.content。 */
 const withContent = (n: Omit<KpNodeDto, 'content'>): KpNodeDto => ({ ...n, content: null });

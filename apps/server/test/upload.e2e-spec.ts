@@ -11,7 +11,7 @@ import { join, resolve } from 'path';
 import request from 'supertest';
 
 // 在 import AppModule(createApp)之前固定上传根目录到临时目录,避免污染仓库
-const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'qiming-a3-upload-'));
+const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'jingyun-a3-upload-'));
 process.env.UPLOAD_ROOT = UPLOAD_ROOT;
 
 import { A3_PASSWORD, A3Fixture, createA3Org, dropA3Org } from './fixtures/a3.fixtures';

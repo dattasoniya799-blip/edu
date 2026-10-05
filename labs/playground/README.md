@@ -1,12 +1,12 @@
 # labs/playground · 前端实验区(永不部署)
 
-`labs/playground`(包名 `@qiming/lab`,2026-09-02 自 `apps/lab` 迁入)是功能三级流水线
+`labs/playground`(包名 `@jingyun/lab`,2026-09-02 自 `apps/lab` 迁入)是功能三级流水线
 「本地实验(lab)→ 系统内测(beta,白名单)→ 正式(ga)」的第一级:
 在这里试新想法、搭一次性原型、验证交互,**跑通了再进服务端功能目录(`apps/server/src/features/feature-catalog.ts`)**
 以 `off` 或 `beta` 起步,由管理端「实验室管理」放行。
 
 `apps/` 只放可部署的四个应用;`labs/` 下每个目录是一个独立的实验项目(仍是 npm workspace,
-能直接 import `@qiming/ui` / `@qiming/contracts` 源码)。本项目是前端交互实验的公共外壳,
+能直接 import `@jingyun/ui` / `@jingyun/contracts` 源码)。本项目是前端交互实验的公共外壳,
 按 `src/experiments/registry.ts` 登记多个实验;需要完全不同技术栈的实验再开 `labs/<另一个>`。
 
 ## 边界(改之前先看)
@@ -23,7 +23,7 @@
 
 ```bash
 npm install                    # 在仓库根执行一次即可(workspaces)
-npm -w @qiming/lab run dev     # http://localhost:5176
+npm -w @jingyun/lab run dev     # http://localhost:5176
 npm run check:labs             # 仓库根:check:scripts + validate:anim + build 三连
 ```
 
@@ -32,8 +32,8 @@ npm run check:labs             # 仓库根:check:scripts + validate:anim + build
 契约类型与 UI 组件按三端同一口径引用(vite / tsconfig 别名):
 
 ```ts
-import type { MyFeatureDto } from '@qiming/contracts';
-import { Button, Card } from '@qiming/ui';
+import type { MyFeatureDto } from '@jingyun/contracts';
+import { Button, Card } from '@jingyun/ui';
 ```
 
 ## 加一个实验

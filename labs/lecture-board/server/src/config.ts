@@ -43,13 +43,13 @@ export const TIMEOUT_COSYVOICE_MS = 30_000
 
 /**
  * 生图 key 所在的 .env:优先 env `LECTURE_SEEDREAM_ENV`;否则按本目录位置猜——
- * 在 qiming/labs/lecture-board/server 时是 ../../../apps/server/.env,在 _lab/讲题白板/server 时是工作区里的 qiming/apps/server/.env。
+ * 在 jingyun/labs/lecture-board/server 时是 ../../../apps/server/.env,在 _lab/讲题白板/server 时是工作区里的 jingyun/apps/server/.env。
  */
 function seedreamEnvFile(): string {
   if (process.env.LECTURE_SEEDREAM_ENV) return process.env.LECTURE_SEEDREAM_ENV
   const candidates = [
-    resolve(LAB_ROOT, '../../apps/server/.env'), // qiming/labs/lecture-board → qiming/apps/server/.env
-    resolve(LAB_ROOT, '../../qiming/apps/server/.env') // _lab/讲题白板 → edu/qiming/apps/server/.env
+    resolve(LAB_ROOT, '../../apps/server/.env'), // jingyun/labs/lecture-board → jingyun/apps/server/.env
+    resolve(LAB_ROOT, '../../jingyun/apps/server/.env') // _lab/讲题白板 → edu/jingyun/apps/server/.env
   ]
   return candidates.find((p) => existsSync(p)) ?? candidates[0]
 }
@@ -89,7 +89,7 @@ export function bailianKey(): string {
 /** Seedream key(以 ark- 开头) */
 export function seedreamKey(): string {
   const key = loadKey('seedream')
-  if (!key) throw new Error(`没读到生图 key:请确认 qiming 的 .env 里有 ${KEY_FILES.seedream.name}=…`)
+  if (!key) throw new Error(`没读到生图 key:请确认 jingyun 的 .env 里有 ${KEY_FILES.seedream.name}=…`)
   return key
 }
 

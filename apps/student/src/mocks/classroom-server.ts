@@ -18,7 +18,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import type {
   AnswerResult, C2SEvents, ClassControl, ClassSnapshot, ParticipantSelfState, ParticipantState, S2CEvents,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import * as CD from './class-data';
 import * as D from './data';
 import { formatCorrectAnswer, judge } from './student-store';

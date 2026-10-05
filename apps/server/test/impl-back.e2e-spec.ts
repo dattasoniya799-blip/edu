@@ -8,7 +8,7 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import type { AttemptDto, GradingItemDto, QuestionDto, WrongBookItemDto } from '@qiming/contracts';
+import type { AttemptDto, GradingItemDto, QuestionDto, WrongBookItemDto } from '@jingyun/contracts';
 import { IMPL_PASSWORD, ImplFixture, createImplOrg, dropImplOrg } from './fixtures/impl-back.fixtures';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

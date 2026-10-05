@@ -3,7 +3,7 @@
  * 统一响应包 {code,message,data};未带合法 Bearer → 401 {code:4011}
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
-import type { FeatureStage, MeDto } from '@qiming/contracts';
+import type { FeatureStage, MeDto } from '@jingyun/contracts';
 import * as D from './data';
 import * as F from './features';
 import * as S from './student-store';

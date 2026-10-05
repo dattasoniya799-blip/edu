@@ -5,7 +5,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { WrongBookItemDto } from '@qiming/contracts';
+import type { WrongBookItemDto } from '@jingyun/contracts';
 import { deriveSubjects, isMultiSubject, filterBySubject, type WrongBookItemView } from '../subjects';
 import { WrongItemCard } from '../WrongItemCard';
 

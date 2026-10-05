@@ -6,7 +6,7 @@
  * ④单页失败不中断其他页 + retry 恢复;⑤同机构他教师 / 跨机构 GET job 一律 404(宪法 §7);
  * ⑥student 调 outline 403;⑦ai_calls 记 feature=courseware 的账。
  *
- * 隔离:专属 qiming_cw 库 + 独立 BULLMQ_PREFIX + 手机号 139599 段;运行态键 a7:courseware:*
+ * 隔离:专属 jingyun_cw 库 + 独立 BULLMQ_PREFIX + 手机号 139599 段;运行态键 a7:courseware:*
  * 由 globalTeardown 统一清。生图恒走 mock_image(本套件开头清掉 a7:ai:routes 覆盖并把
  * IMAGE_API_KEY 置为定义态空串 → 默认表 courseware=mock_image),故零网络、确定性。
  */
@@ -15,7 +15,7 @@ process.env.IMAGE_API_KEY = '';
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import type { CoursewareJobDto, CoursewareOutlinePageDto } from '@qiming/contracts';
+import type { CoursewareJobDto, CoursewareOutlinePageDto } from '@jingyun/contracts';
 import { mockImageFailOnce } from '../src/ai/llm/providers/mock-image.provider';
 import { ROUTES_OVERRIDE_KEY } from '../src/ai/llm/route-table.service';
 import {

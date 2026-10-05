@@ -7,8 +7,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { KpGraphDto, KpNodeDto, QuestionDto, QuestionStatus, QuestionType } from '@qiming/contracts';
-import { Button, EmptyState, Skeleton, Tag, TexText, useToast } from '@qiming/ui';
+import type { KpGraphDto, KpNodeDto, QuestionDto, QuestionStatus, QuestionType } from '@jingyun/contracts';
+import { Button, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { DIFF_LABEL, STATUS_LABEL, SUBJECTS, TYPE_LABEL, TYPE_TONE, formatDateCn, graphLabel } from './lib/transform';

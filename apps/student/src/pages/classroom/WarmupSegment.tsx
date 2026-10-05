@@ -2,8 +2,8 @@
  * 环节① 开场回顾(原型 s-class-warm):错题卡列表(warmup.config source=auto_wrong)
  * 数据 = REST /student/wrong-book(open)前 count 道(取数在 ClassroomPage,本组件纯展示)
  */
-import type { WrongBookItemDto } from '@qiming/contracts';
-import { Button, EmptyState, Skeleton, Tag, TexText } from '@qiming/ui';
+import type { WrongBookItemDto } from '@jingyun/contracts';
+import { Button, EmptyState, Skeleton, Tag, TexText } from '@jingyun/ui';
 
 export interface WarmupSegmentProps {
   /** null = 加载中 */

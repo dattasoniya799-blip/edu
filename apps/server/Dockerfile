@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
-# 启明智学 · 后端(NestJS + Prisma)生产镜像 —— D3(2026-08-31 迁移至 npm workspaces)
+# 鲸云AI教育平台 · 后端(NestJS + Prisma)生产镜像 —— D3(2026-08-31 迁移至 npm workspaces)
 #
 # 构建上下文必须是【仓库根】(server 经 tsconfig paths 引用 ../../packages/contracts 源码):
 #   docker build -f apps/server/Dockerfile .
@@ -16,7 +16,7 @@
 #
 # 运行时布局(WORKDIR /app,等价于源码树的 apps/server/):
 #   node_modules/                  由仓库根 node_modules 整体拷入(hoist 后依赖都在这层;
-#                                  其中 @qiming/* 是指向 ../../apps|packages 的悬空符号链接,
+#                                  其中 @jingyun/* 是指向 ../../apps|packages 的悬空符号链接,
 #                                  运行时无人引用 —— contracts 走 tsconfig-paths 的 dist 映射)
 #   dist/apps/server/src/main.js   nest build 产物(rootDir 跨仓库根,故有 apps/server 前缀)
 #   dist/packages/contracts/...    共享契约编译产物(tsconfig-paths 运行时按 tsconfig.json 映射解析)
@@ -82,7 +82,7 @@ RUN npx prisma generate
 # ---------- 阶段 3:运行时 ----------
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production \
-    # start 脚本同款:tsconfig-paths 以 dist/apps/server 为 baseUrl 解析 @qiming/contracts
+    # start 脚本同款:tsconfig-paths 以 dist/apps/server 为 baseUrl 解析 @jingyun/contracts
     TS_NODE_BASEURL=./dist/apps/server \
     PORT=3000 \
     # 进程时区与机构时区一致(日志时间、Date 本地方法);业务判定(学习时段)另经 ORG_TIMEZONE 显式取值

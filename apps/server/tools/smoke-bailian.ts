@@ -58,7 +58,7 @@ async function main(): Promise<void> {
 
   // 2) CosyVoice 单句
   const text = arg('text', '同学们好,我们来看这道潜艇上浮的浮力题。');
-  const out = resolve(arg('out', join(tmpdir(), `qiming-smoke-cosyvoice-${Date.now()}.mp3`)));
+  const out = resolve(arg('out', join(tmpdir(), `jingyun-smoke-cosyvoice-${Date.now()}.mp3`)));
   const started = Date.now();
   try {
     const s = await tts.synthesize({ model: 'env', text, feature: 'qa' });

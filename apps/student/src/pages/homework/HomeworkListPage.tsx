@@ -5,8 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { AssignmentDto } from '@qiming/contracts';
-import { Button, Card, EmptyState, Skeleton, Tag } from '@qiming/ui';
+import type { AssignmentDto } from '@jingyun/contracts';
+import { Button, Card, EmptyState, Skeleton, Tag } from '@jingyun/ui';
 import { api } from '../../api';
 
 const KIND_LABEL: Record<string, string> = {

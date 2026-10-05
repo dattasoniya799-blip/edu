@@ -2,7 +2,7 @@
  * 题库目录(知识体系)的纯逻辑:学科↔目录联动 + 节点辅助查询(vitest 覆盖)。
  * 展示层把「图谱」称作「知识体系」(对教师更直白);代码标识符仍沿用 graph。
  */
-import type { KpGraphDto, KpNodeDto } from '@qiming/contracts';
+import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 
 /**
  * 学科筛选下可见的知识体系列表:

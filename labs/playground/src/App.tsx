@@ -3,7 +3,7 @@
  * 清单来自 src/experiments/registry.ts;选中一条就在右侧渲染它自己的界面。
  */
 import { useState } from 'react';
-import { Button, Card, EmptyState, Tag } from '@qiming/ui';
+import { Button, Card, EmptyState, Tag } from '@jingyun/ui';
 import { EXPERIMENTS, type Experiment } from './experiments/registry';
 
 const STATUS_TAG: Record<Experiment['status'], { tone: 'primary' | 'orange' | 'green'; label: string }> = {

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { KpContentPackDto } from '@qiming/contracts';
+import type { KpContentPackDto } from '@jingyun/contracts';
 import { num } from '../admin/helpers';
 import { PrismaService } from '../prisma/prisma.service';
 import { ContentPackInputDto } from './knowledge.dto';

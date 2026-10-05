@@ -9,7 +9,7 @@
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import type { ApiResp, StudentDto } from '@qiming/contracts';
+import type { ApiResp, StudentDto } from '@jingyun/contracts';
 import { createApp, raw } from './fixtures/setup';
 
 const SEED_ADMIN = { phone: '13800000001', password: 'Admin@123' };

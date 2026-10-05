@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { ErrorBoundary, ToastProvider } from '@qiming/ui';
+import { ErrorBoundary, ToastProvider } from '@jingyun/ui';
 import { App } from './App';
 import './index.css';
 

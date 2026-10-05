@@ -5,7 +5,7 @@
  * 请求体类型从 api.post 的签名反推(见 PostBody),响应类型由客户端按契约推导 ——
  * 前端不再本地重声明任何报文形状,契约一改这里立刻编译报错。
  */
-import type { CoursewareJobDto, CoursewareOutlinePageDto } from '@qiming/contracts';
+import type { CoursewareJobDto, CoursewareOutlinePageDto } from '@jingyun/contracts';
 import { api } from '../../../api';
 
 /** 契约请求体类型(从类型化客户端反推,避免本地重复声明报文) */

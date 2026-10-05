@@ -1,5 +1,5 @@
 /** token 存内存 + localStorage(任务卡 B1 要求) */
-const KEY = 'qiming.student.token';
+const KEY = 'jingyun.student.token';
 
 let token: string | null = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
 

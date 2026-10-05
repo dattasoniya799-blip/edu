@@ -1,5 +1,5 @@
 /**
- * @qiming/contracts · 设计令牌(从原型 v0.4 的 CSS 变量抽取,前端唯一视觉事实)
+ * @jingyun/contracts · 设计令牌(从原型 v0.4 的 CSS 变量抽取,前端唯一视觉事实)
  * Tailwind 配置与 packages/ui 均从此导入;禁止在组件内写裸十六进制色值
  */
 export const colors = {

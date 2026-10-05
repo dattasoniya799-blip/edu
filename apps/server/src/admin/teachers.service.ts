@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
-import type { PageResp, TeacherDto } from '@qiming/contracts';
+import type { PageResp, TeacherDto } from '@jingyun/contracts';
 import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../auth/auth.service';
 import { hashPassword, randomReadablePassword } from '../auth/password.util';

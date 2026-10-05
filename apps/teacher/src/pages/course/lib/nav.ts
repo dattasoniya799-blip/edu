@@ -3,7 +3,7 @@
  *  - 讲次列表 = 看某课所有讲次时间线
  *  - 编排课堂 = 直接进入该课「下一讲」的编排页(经讲次时间线中转解析 lessonId)
  */
-import type { LessonDto } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
 
 /** 讲次时间线 */
 export function courseListTo(courseId: number): string {

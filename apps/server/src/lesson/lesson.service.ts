@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { LessonDto, LessonSegmentDto } from '@qiming/contracts';
+import type { LessonDto, LessonSegmentDto } from '@jingyun/contracts';
 import { iso, num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { latestOpenSessions } from '../common/session-lookup';

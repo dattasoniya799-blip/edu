@@ -5,7 +5,7 @@ import type {
   GradingAnswerBriefDto,
   GradingItemDto,
   RubricStep,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { dec, num, round1 } from '../admin/helpers';
 import {
   AssignmentAnchor,

@@ -4,7 +4,7 @@
  * ② 课后作业「选择已有卷」的候选卷(任意已发布卷都能布置,2026-07 用户批准)。
  * 复用 bank/lib/kpTree 与 paper/lib/questionLibrary 的既有工具,勿另造。
  */
-import type { KpGraphDto, PaperDto } from '@qiming/contracts';
+import type { KpGraphDto, PaperDto } from '@jingyun/contracts';
 import { resolveGraphForSubject } from '../../bank/lib/kpTree';
 import { resolveDefaultSubject } from '../../paper/lib/questionLibrary';
 

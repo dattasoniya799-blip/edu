@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PaperDto } from '@qiming/contracts';
+import type { PaperDto } from '@jingyun/contracts';
 import {
   PAPER_LIBRARY_PAGE_SIZE,
   PAPER_TABS,

@@ -8,7 +8,7 @@
 - 完成态:全部页缩略图可点开放大;「去资源库查看」能看到新课件(`type=ppt`、`meta.kind=ai_courseware`、`meta.pages`);从编排页进入时另有「返回编排课堂」。
 - 页面图片是 mock 内联 SVG(`src/mocks/data.ts` 的 `slideImage`),**横版 1264×848**、配色版式随所选风格变(深色科技=深底浅字、瑞士网格=黑白直角、手绘=米纸马克笔…),不是真图,仅供版式走查。
 - 进度可恢复:第 3 步会把 jobId 写进地址栏 `?job=`(保留 `lessonId/kpNodeId`),刷新或离开再回来直接续上轮询;任务不在了(mock 内存表刷新即失效,真实后端 Redis 存 24h)→ 404 4040 → 提示「任务已过期,请重新生成」并可一键回第 1 步。
-- 契约已正式化(2026-08-22):报文类型一律从 `@qiming/contracts` 取(`CoursewareStyleInput` / `CoursewareOutlinePageDto` / `CoursewareJobPageDto` / `CoursewareJobDto`),原 `lib/types.ts` 已删;`lib/coursewareApi.ts` 走 `api.get/api.post` 类型化路径,无类型放宽。
+- 契约已正式化(2026-08-22):报文类型一律从 `@jingyun/contracts` 取(`CoursewareStyleInput` / `CoursewareOutlinePageDto` / `CoursewareJobPageDto` / `CoursewareJobDto`),原 `lib/types.ts` 已删;`lib/coursewareApi.ts` 走 `api.get/api.post` 类型化路径,无类型放宽。
 
 ## 真实链路提示词规范(给后端实现固化用,2026-08 实测口径)
 

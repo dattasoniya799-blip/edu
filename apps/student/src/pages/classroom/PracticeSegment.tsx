@@ -6,8 +6,8 @@
  * E1:预批结果卡按 photo_pregrade 门禁显示(当前 off = 对所有人隐藏);拍照上传本身不受影响。
  */
 import { useState } from 'react';
-import type { AnswerResponse } from '@qiming/contracts';
-import { Button, EmptyState, ProgressBar, Tag, TexText, useToast } from '@qiming/ui';
+import type { AnswerResponse } from '@jingyun/contracts';
+import { Button, EmptyState, ProgressBar, Tag, TexText, useToast } from '@jingyun/ui';
 import { uploadAnswerPhoto } from '../../api';
 import { AnswerCard } from '../homework/AnswerCard';
 import { TutorPanel } from './TutorPanel';

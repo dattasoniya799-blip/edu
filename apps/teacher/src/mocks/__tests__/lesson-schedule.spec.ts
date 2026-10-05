@@ -5,8 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import type { LessonDto } from '@qiming/contracts';
-import { createClient } from '@qiming/contracts';
+import type { LessonDto } from '@jingyun/contracts';
+import { createClient } from '@jingyun/contracts';
 import { handlers } from '../handlers';
 import { schedulePayload, scheduleFormFrom } from '../../pages/course/lib/schedule';
 

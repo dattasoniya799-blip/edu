@@ -22,7 +22,7 @@ import type {
   ClassSnapshot,
   ParticipantMonitor,
   ParticipantSelfState,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { A6_PASSWORD, A6_STUCK_ALERT_MIN, A6Fixture, createA6Org, dropA6Org } from './fixtures/a6.fixtures';
 import { createApp, loginStudentById, raw } from './fixtures/setup';
 

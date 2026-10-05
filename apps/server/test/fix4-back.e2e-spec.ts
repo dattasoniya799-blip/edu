@@ -15,7 +15,7 @@ import { dirname, join } from 'path';
 import request from 'supertest';
 
 // createApp 前固定上传根目录到临时目录(同 A3/FIX1 模式),避免污染仓库
-const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'qiming-fix4-storage-'));
+const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'jingyun-fix4-storage-'));
 process.env.UPLOAD_ROOT = UPLOAD_ROOT;
 
 import { storageSig } from '../src/upload/storage/storage-sign.util';

@@ -3,7 +3,7 @@
  * - 创建课程 → lessons 表自动出现 N 条 seq 连续记录
  * - 学生档案 mastery(mastery_snapshots)与 wrongOpenCount 与 seed 手算一致
  * - dashboard / ai-usage 数字与 seed 对账;重置密码写 audit_logs
- * - 全部接口响应结构与 openapi 逐字段一致(用 @qiming/contracts 类型断言 + 精确键集合)
+ * - 全部接口响应结构与 openapi 逐字段一致(用 @jingyun/contracts 类型断言 + 精确键集合)
  * - 宪法 §7:跨租户互查 → 404
  * 夹具纪律:自建数据用 1391 开头手机号,afterAll 全量清理;seed 数据只读对账。
  */
@@ -19,7 +19,7 @@ import type {
   PageResp,
   StudentDto,
   TeacherDto,
-} from '@qiming/contracts';
+} from '@jingyun/contracts';
 import { hashPassword } from '../src/auth/password.util';
 import { createApp, raw } from './fixtures/setup';
 

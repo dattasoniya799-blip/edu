@@ -1,8 +1,8 @@
 /**
  * 交卷结果 / 看解析(展示组件):得分汇总 + 逐题判定 + 正确答案与解析(TexText)
  */
-import { AnalysisView, QuestionFigures, Tag, TexText } from '@qiming/ui';
-import type { AnswerResponse, AssignmentDto, QuestionAnswer } from '@qiming/contracts';
+import { AnalysisView, QuestionFigures, Tag, TexText } from '@jingyun/ui';
+import type { AnswerResponse, AssignmentDto, QuestionAnswer } from '@jingyun/contracts';
 import { resolveFigureSrc } from '../../api';
 import { TYPE_LABEL } from './QuestionPanel';
 import type { AttemptWithQuestions } from './types';

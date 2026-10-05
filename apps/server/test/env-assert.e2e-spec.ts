@@ -13,7 +13,7 @@ import { DEV_JWT_SECRET, assertProductionEnv, getJwtSecret } from '../src/common
 /** production 下全部合规的 env 基线(逐项剔除制造缺失场景) */
 const okProdEnv = (): NodeJS.ProcessEnv => ({
   NODE_ENV: 'production',
-  DATABASE_URL: 'postgresql://user:pass@db:5432/qiming',
+  DATABASE_URL: 'postgresql://user:pass@db:5432/jingyun',
   REDIS_URL: 'redis://redis:6379',
   JWT_SECRET: 'a-strong-random-secret-0123456789abcdef',
   CORS_ORIGINS: 'https://app.example.com,https://admin.example.com',

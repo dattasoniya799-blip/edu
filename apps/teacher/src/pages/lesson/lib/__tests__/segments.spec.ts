@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, ERROR_CODES } from '@qiming/contracts';
-import type { LessonSegmentDto } from '@qiming/contracts';
+import { ApiError, ERROR_CODES } from '@jingyun/contracts';
+import type { LessonSegmentDto } from '@jingyun/contracts';
 import {
   CHECKLIST_KEYS, bizError, computeChecklist, missingLabels, missingMessages, pendingAnswerIds,
   moveSegment, newSegment, pendingPaperKeys, removeSegment, reseq, totalDuration,

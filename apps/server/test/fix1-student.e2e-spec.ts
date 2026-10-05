@@ -25,7 +25,7 @@ import request from 'supertest';
 import { REDIS } from '../src/redis/redis.module';
 
 // 在 createApp 之前固定上传根目录到临时目录(同 A3 upload.e2e 模式),避免污染仓库
-const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'qiming-fix1-view-'));
+const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'jingyun-fix1-view-'));
 process.env.UPLOAD_ROOT = UPLOAD_ROOT;
 
 import { FIX1_PASSWORD, Fix1Fixture, createFix1Org, dropFix1Org } from './fixtures/fix1.fixtures';

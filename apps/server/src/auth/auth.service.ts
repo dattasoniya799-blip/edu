@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type Redis from 'ioredis';
-import type { MeDto, OrgSettings, Role } from '@qiming/contracts';
+import type { MeDto, OrgSettings, Role } from '@jingyun/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import { AuditService } from '../audit/audit.service';

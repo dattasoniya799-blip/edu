@@ -1,5 +1,5 @@
 /**
- * IMPL-back 测试夹具(自建自清,手机号 1399 开头,专属 qiming_impl 库):
+ * IMPL-back 测试夹具(自建自清,手机号 1399 开头,专属 jingyun_impl 库):
  * - 机构:admin / 教师 / 学生 s1(选课)
  * - 小型教材图谱(curriculum_knowledge)+ 节点 N1(录题打标 / 掌握度对账用)
  * - 三道填空题:
