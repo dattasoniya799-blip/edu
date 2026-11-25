@@ -17,7 +17,7 @@
     "check:student": "npm -w @jingyun/student run build && npm -w @jingyun/student run test",
     "check:server": "npm -w @jingyun/server run build",
     "check:all": "npm run check:contracts && npm run check:ui && npm run check:admin && npm run check:teacher && npm run check:student && npm run check:server",
-    "check:labs": "npm -w @jingyun/lab run check:scripts && npm -w @jingyun/lab run validate:anim && npm -w @jingyun/lab run build",
+    "check:labs": "npm -w @jingyun/lab run check:scripts && node labs/anim-library/tools/build.mjs && npm -w @jingyun/lab run build",
     "test:mock": "npm -w @jingyun/admin run test:mock && npm -w @jingyun/teacher run test:mock && npm -w @jingyun/student run test:mock",
     "e2e": "npm -w @jingyun/server run test"
   }

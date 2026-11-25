@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教学动画库 · 数学、物理、化学</title>
+<style>
+/*@jy.css*/
+/*@gallery.css*/
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>教学动画库</h1>
+      <p id="lead"></p>
+    </div>
+    <div class="tools">
+      <div><span class="seglabel" id="skinlabel">舞台外观</span><span class="seg" role="group" aria-labelledby="skinlabel">
+        <button type="button" id="skin-paper" aria-pressed="true">坐标纸</button><button type="button" id="skin-board" aria-pressed="false">黑板</button></span></div>
+    </div>
+  </header>
+  <div class="pick"><select id="pick" aria-label="选择动画"></select></div>
+  <div class="layout">
+    <nav class="side" aria-label="动画目录">
+      <input type="search" id="q" placeholder="搜名称或知识点" aria-label="搜索动画">
+      <div id="tree"></div>
+    </nav>
+    <main>
+      <div class="head"><h2 id="t-title"></h2><small id="t-meta"></small><p id="t-desc"></p></div>
+      <div id="root"></div>
+    </main>
+  </div>
+</div>
+<script>
+/*@jy.js*/
+</script>
+<script>
+/*@templates*/
+</script>
+<script>
+window.JY_ORDER = /*@order.json*/;
+/*@gallery.js*/
+</script>
+</body>
+</html>

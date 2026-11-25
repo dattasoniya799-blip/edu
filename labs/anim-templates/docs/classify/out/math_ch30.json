@@ -1,9 +1,0 @@
-[
-{"zk_code":"MATH-ZK-30-01-K01","name":"算术平均数","need":"yes","reason_type":"需要","cognitive":"累积","kind_id":"stats-chart","kind_name":"统计图","notes":"动的是拖动数轴上的数据点(含拉出一个极端值),平均数被每个点拉动,同时对照中位数、众数几乎不动,需要亲手改数据才理解平均数易受异常值影响"},
-{"zk_code":"MATH-ZK-30-01-K02","name":"加权平均数","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"stats-chart","kind_name":"统计图","notes":"动的是各数据的权,加权平均向权大的一侧滑动,当权全相等时它落回算术平均,需要改权才看见权就是重要程度"},
-{"zk_code":"MATH-ZK-30-01-K03","name":"中位数","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"排序后取中间、极端值几乎拉动不了中位数,已在同节K01与平均数对照的动画里呈现"},
-{"zk_code":"MATH-ZK-30-01-K04","name":"众数","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"出现次数最多的数随重复次数变化,已在同节K01对照动画里呈现"},
-{"zk_code":"MATH-ZK-30-01-K05","name":"平均数、中位数、众数的联系与区别","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"三者代表一般、中等、多数水平的对比就是同节K01动画的读图结论"},
-{"zk_code":"MATH-ZK-30-02-K01","name":"方差与标准差","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"stats-chart","kind_name":"统计图","notes":"动的是把两组均数相同的数据点向外散开或向均数聚拢,方差随之变大变小,需要对比两团点的离散程度才理解方差描述波动"},
-{"zk_code":"MATH-ZK-30-02-K02","name":"极差","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"最大值减最小值是同节K01方差动画里波动范围的粗读,不需要另做"}
-]

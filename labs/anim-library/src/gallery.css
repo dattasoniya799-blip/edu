@@ -1,0 +1,34 @@
+/* 动画库总览页的页面样式（播放器本身的样式在 jy.css） */
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:15px;line-height:1.6}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 20px 32px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+header.top h1{font-size:22px;font-weight:700;margin:0;letter-spacing:.02em}
+header.top p{margin:2px 0 0;color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;padding:6px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--panel)}
+.seglabel{color:var(--muted);margin-right:8px;font-size:14px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+nav.side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:8px}
+nav.side input{font:inherit;font-size:14px;width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--text)}
+nav.side h2{font-size:13px;color:var(--muted);font-weight:700;margin:6px 4px 0;letter-spacing:.04em}
+nav.side details{border-top:1px solid var(--line)}
+nav.side details:first-of-type{border-top:0}
+nav.side summary{cursor:pointer;padding:6px 4px;font-weight:500;display:flex;justify-content:space-between;gap:8px;list-style:none}
+nav.side summary::-webkit-details-marker{display:none}
+nav.side summary span{color:var(--muted);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums}
+nav.side ul{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:1px}
+nav.side li button{font:inherit;font-size:14px;width:100%;text-align:left;border:0;background:transparent;color:var(--text);padding:4px 8px;border-radius:6px;cursor:pointer}
+nav.side li button:hover{background:var(--chip)}
+nav.side li button[aria-current="true"]{background:var(--text);color:var(--panel)}
+.none{color:var(--muted);font-size:14px;padding:4px}
+.pick{display:none}
+.pick select{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 10px}
+.head h2{font-size:19px;margin:0;font-weight:700}
+.head small{color:var(--muted);font-size:14px}
+.head p{margin:0;color:var(--muted);flex-basis:100%;max-width:60em}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:1000px){ .layout{grid-template-columns:1fr} nav.side{display:none} .pick{display:block} }

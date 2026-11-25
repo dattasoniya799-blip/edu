@@ -1,6 +1,5 @@
 /**
  * 通用 HTML 动画的校验(protocol.md「server 侧 html 动画校验」):
- *  0. 模板起点:壳 diff(只允许改 PRD/META/PARAMS/SCENE);
  *  1. 静态:体积上限、无网络/外链、暴露 window.lecture 并在 load 时 postMessage lecture:ready;
  *  2. 运行:Playwright headless 打开 srcDoc,3 s 内收到 ready 且无 pageerror / console.error;
  *  3. 动作:剧本里用到的每个 do.name 各发一次 lecture:do,不抛错。
@@ -8,12 +7,8 @@
  *
  * 静态扫描是纯函数(有单测);运行/动作两道要起浏览器,只在流水线里跑。
  */
-import { instanceShellDiff, shellDiff } from './shell-regions'
-
 /** 自包含 HTML 体积上限(现场从零生成) */
 export const HTML_MAX_BYTES = 30 * 1024
-/** 从已验收模板出发时的体积上限(壳本身约 8–10 KB) */
-export const HTML_MAX_BYTES_TEMPLATE = 48 * 1024
 /** 等 lecture:ready 的时间 */
 export const READY_TIMEOUT_MS = 3_000
 /** 每个动作之后等一会儿看有没有报错 */
@@ -54,28 +49,14 @@ function checkCanvasSizing(html: string): string[] {
   return []
 }
 
-export interface HtmlStaticOpts {
-  /** 模板源 HTML(含 {{PRD}} 等槽位);有则先做第 0 道壳 diff,体积上限改用 48 KB */
-  templateHtml?: string
-  /** 期望的 BRIDGE 源码(与 templateHtml 配套) */
-  expectedBridge?: string
-}
-
-/** 第 0+1 道:静态扫描。返回问题列表,空 = 通过 */
-export function checkHtmlStatic(html: string, opts?: HtmlStaticOpts): string[] {
+/** 第 1 道:静态扫描。返回问题列表,空 = 通过 */
+export function checkHtmlStatic(html: string): string[] {
   const issues: string[] = []
   const src = String(html ?? '')
   if (!src.trim()) return ['动画 HTML 是空的']
-  const limit = opts?.templateHtml ? HTML_MAX_BYTES_TEMPLATE : HTML_MAX_BYTES
+  const limit = HTML_MAX_BYTES
   const bytes = Buffer.byteLength(src, 'utf8')
   if (bytes > limit) issues.push(`动画 HTML ${(bytes / 1024).toFixed(1)} KB,超过 ${limit / 1024} KB 上限`)
-  if (opts?.templateHtml) {
-    const shellIssues =
-      opts.templateHtml.includes('{{PRD}}') && opts.expectedBridge !== undefined
-        ? shellDiff(opts.templateHtml, src, opts.expectedBridge)
-        : instanceShellDiff(opts.templateHtml, src)
-    issues.push(...shellIssues)
-  }
   for (const [re, message] of FORBIDDEN) if (re.test(src)) issues.push(message)
   if (!/window\.lecture/.test(src)) issues.push('没有在 window.lecture 上暴露 { do, unlock, reset }')
   if (!/lecture:ready/.test(src)) issues.push('加载完没有 postMessage { type: "lecture:ready" }')

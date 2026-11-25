@@ -10,6 +10,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BoardScript, LessonState } from '../../shared/schema'
+import { loadAnimLibrary } from './assets/anim-library'
 import { buildHtmlAnimation, isAnimationReady, usedActionNames } from './assets/animation'
 import { prerenderAudio } from './assets/audio'
 import { generateFigure } from './assets/seedream'
@@ -248,13 +249,30 @@ async function buildAnimations(state: LessonState, script: BoardScript, port: Ch
       note(`动画 ${anim.id}:${anim.kind}${anim.template ? `(${anim.template})` : ''} 直接就绪`)
       continue
     }
+    if (anim.library) {
+      // 动画库:不调模型,模板 + 参数直接拼成卡片(参数在出剧本校验时已验过)
+      try {
+        const lib = loadAnimLibrary()
+        if (!lib) throw new Error('找不到动画库 labs/anim-library')
+        anim.html = lib.renderCard(anim.library, (anim.params ?? {}) as Record<string, unknown>)
+        anim.kind = 'html'
+        anim.status = 'ready'
+        emit(state.id, { type: 'animation', id: anim.id, status: 'ready', kind: 'html', html: anim.html })
+        note(`动画 ${anim.id}:动画库 ${anim.library} 直接出卡片`)
+        await logCall(state.id, { kind: 'animation-result', ok: true, extra: { id: anim.id, path: 'library', library: anim.library } })
+        await saveState(state)
+        continue
+      } catch (error) {
+        note(`动画 ${anim.id}:动画库 ${anim.library} 出卡片失败(${redact(error, 120)}),改为现场生成`)
+        anim.library = undefined
+      }
+    }
     try {
       const result = await buildHtmlAnimation(port, {
         purpose: anim.purpose,
         actionNames: usedActionNames(script, anim.id),
         problemText: script.problem.text,
         answerText: script.problem.answer,
-        templateKind: anim.templateKind,
         timeoutMs: TIMEOUT_QWEN_MS,
         onCall: (info) => void logCall(state.id, { kind: info.label, ms: info.ms, ok: true, messages: info.messages, response: info.raw })
       })
