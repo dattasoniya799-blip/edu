@@ -52,7 +52,9 @@ try {
 
   // ===== B3 录题全链路:图谱 → 直传两步流 → 录入原型含图解答题 → 入库 → 列表回显 =====
   const graphs = await api.get('/kp/graphs');
-  assert(graphs.data.length === 3, '/kp/graphs 三维图谱(教材/能力/策略)');
+  assert(graphs.data.length >= 3 && graphs.data.some((g) => g.code.includes('kb53')), '/kp/graphs 三维图谱(含《53》统一主干)');
+  const edges = await api.get('/kp/edges', { query: { graphId: 4, includeCrossSubject: true } });
+  assert(edges.data.length > 0 && edges.data.some((e) => e.crossSubject), '/kp/edges 返回先修/关联与跨学科边');
   const kpNodes = await api.get('/kp/nodes', { query: { graphId: 1 } });
   assert(kpNodes.data.length === 6, '/kp/nodes 教材图谱 6 节点');
   const ablNodes = await api.get('/kp/nodes', { query: { graphId: 2 } });
@@ -209,7 +211,9 @@ try {
 
   const g41 = await api.get('/grading/answers/{id}', { params: { id: 41 } });
   assert(g41.data.studentName === '许诺' && g41.data.aiScore === 7 && g41.data.finalScore === null, '单份详情:许诺 AI 预批 7/10');
-  await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向' } });
+  await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向', errorCause: 'concept' } });
+  const g41After = await api.get('/grading/answers/{id}', { params: { id: 41 } });
+  assert(g41After.data.errorCause === 'concept', '批改复核锁定教师错因 errorCause=concept');
   const pending1 = await api.get('/grading/pending');
   assert(pending1.data[0]?.pendingCount === 3, '改分确认后 pending 数下降 4→3(验收项)');
   // 其余 3 份逐份采纳 AI 分(此前调的 /grading/assignments/{id}/adopt-ai 是幽灵端点:

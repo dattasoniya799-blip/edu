@@ -38,6 +38,14 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-11-26 · Stage 2《53 初中知识清单》三科全量接入 + `ts-fsrs` 科学记忆闭环(`task/stage2-kb53-fsrs`)
+
+- **目录与数据归位**:`data/kb53/` 迁入仓库承载《53 初中知识清单》(数学/物理/化学)经 Stage 1 核修充实后的 `book.json` 与 `relations.json`;离线教研对照查看器迁入 `labs/kb53-viewer/`;2,349 张裁切插图按 `.gitignore` 落存储卷同步,2.4GB 原书扫描页留仓外 `../知识清单/原书/`。
+- **契约与 Schema(C-1 + C-2,经用户批准)**:迁移 `0005_assignment_kind_review`(`AssignmentKind` 增 `review`)与 `0006_kb53_fsrs_error_cause`(`kp_nodes.meta`、`wrong_book_entries` 错因三列、新表 `review_cards`);OpenAPI 升至 90 路径 / 110 操作,记录已同提交追加至 `packages/contracts/CHANGELOG.md`。
+- **C-1 后端与全量导入器**:新增 `GET /kp/edges`(支持跨学科先修边与跨租户 404),`GET /kp/nodes` 非空透出 `meta`;新增 `npm run db:import-kb53`(`tools/import-kb53.ts`),全量幂等导入 1,919 个节点(65 章 + 210 节 + 1,644 个 K/F/E)、5,210 条关系边、2,349 张插图与 1,409 道原书典例(零孤儿题)。
+- **C-2 FSRS 记忆调度与错因四分类**:接入 `ts-fsrs` v6,新增 `FlashcardModule`(`GET /student/flashcards/today` 冷启动自动播种《53》自测闪卡、`POST /student/flashcards/:id/rate` 四档评分更新记忆曲线、`POST /student/flashcards/review-assignment` 物化到期错题复考单);错题入账自动建 `wrong_question` 卡;新增 `PUT /student/wrong-book/cause` 与批改复核 `errorCause`(教师定因具防覆盖优先权)。
+- **双端 UI 与 MSW**:学生端今日页上线「每日 3 分钟速刷闪卡」、错题本上线四分类错因胶囊与下次复考时间;教师端知识库与题库默认优先切《53》统一主干图谱、结构化展示直观导读/图示精要/一句话自测/侧栏及跨科先修边,批改复核页支持错因定性。
+
 ## 2026-10-05 · 全项目改名 + M0-4 课堂分环节(`task/rename-jingyun`、`task/m0-4-segments`,10-05 经批准合并进 `main`)
 
 - **改名**(用户:qiming 是最初的命名错误):`qiming` → `jingyun`、「启明智学」→「鲸云AI教育平台」,333 个文件。

@@ -1,8 +1,8 @@
-import { Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, UseFilters } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query, UseFilters } from '@nestjs/common';
 import type { JwtUser } from '../auth/auth.service';
 import { CurrentUser, Roles } from '../common/decorators';
 import { BizExceptionFilter } from '../grading/business.exception';
-import { WrongBookQueryDto } from './wrongbook.dto';
+import { WrongBookCauseDto, WrongBookQueryDto } from './wrongbook.dto';
 import { WrongBookService } from './wrongbook.service';
 
 /** openapi /student/wrong-book* [student] */
@@ -15,6 +15,11 @@ export class WrongBookController {
   @Get()
   list(@CurrentUser() user: JwtUser, @Query() q: WrongBookQueryDto) {
     return this.wrongBook.list(user, q);
+  }
+
+  @Put('cause')
+  setCause(@CurrentUser() user: JwtUser, @Body() dto: WrongBookCauseDto) {
+    return this.wrongBook.setCause(user, dto);
   }
 
   @Post(':id/redo')

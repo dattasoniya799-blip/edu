@@ -1,12 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AssignmentDto, AssignmentKind, PageResp, WrongBookItemDto } from '@jingyun/contracts';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type {
+  AssignmentDto,
+  AssignmentKind,
+  ErrorCause,
+  PageResp,
+  WrongBookItemDto,
+} from '@jingyun/contracts';
+import { createEmptyCard, fsrs, Rating, State, type Card } from 'ts-fsrs';
 import { dec, iso, num } from '../admin/helpers';
 import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_WRONG_NOT_REDOABLE } from '../grading/business.exception';
 import { questionNeedsReview } from '../grading/formula-blank.util';
 import { PrismaService } from '../prisma/prisma.service';
-import { WrongBookQueryDto } from './wrongbook.dto';
+import { WrongBookCauseDto, WrongBookQueryDto } from './wrongbook.dto';
 
 /** finalize 错题入账的单题视图(由 GradingService 组装) */
 export interface AccountItem {
@@ -26,7 +33,53 @@ export interface AccountItem {
 }
 
 /** redo 类作业(答对累计 correct_redo_count) */
-const REDO_KINDS: AssignmentKind[] = ['wrong_redo', 'correction'];
+const REDO_KINDS: AssignmentKind[] = ['wrong_redo', 'correction', 'review'];
+
+const FSRS_SCHEDULER = fsrs();
+
+function formatQuestionBackText(q: { analysisLatex: string | null; answer: unknown }): string {
+  if (q.analysisLatex && q.analysisLatex.trim()) return q.analysisLatex.trim();
+  const ans = q.answer as {
+    choice?: string;
+    choices?: string[];
+    texts?: string[];
+    referenceLatex?: string;
+  } | null;
+  if (ans?.choice) return `参考答案：${ans.choice}`;
+  if (Array.isArray(ans?.choices) && ans.choices.length) return `参考答案：${ans.choices.join('、')}`;
+  if (Array.isArray(ans?.texts) && ans.texts.length) return `参考答案：${ans.texts.join('；')}`;
+  if (ans?.referenceLatex) return ans.referenceLatex;
+  return '请查看错题解析';
+}
+
+function toFsrsCard(row: {
+  due: Date;
+  stability: number;
+  difficulty: number;
+  scheduledDays: number;
+  reps: number;
+  lapses: number;
+  state: number;
+  lastReview: Date | null;
+}): Card {
+  const learningSteps =
+    row.state === State.Learning &&
+    row.lastReview != null &&
+    row.due.getTime() - row.lastReview.getTime() >= 8 * 60_000
+      ? 1
+      : 0;
+  return {
+    due: row.due,
+    stability: row.stability,
+    difficulty: row.difficulty,
+    scheduled_days: row.scheduledDays,
+    learning_steps: learningSteps,
+    reps: row.reps,
+    lapses: row.lapses,
+    state: row.state as State,
+    ...(row.lastReview ? { last_review: row.lastReview } : {}),
+  };
+}
 
 /**
  * 错题本(任务卡 A5):
@@ -91,11 +144,22 @@ export class WrongBookService {
         kpNamesByQ.set(k, [...(kpNamesByQ.get(k) ?? []), t.node.name]);
       }
     }
+    const dueByQ = new Map<string, string>();
+    if (qIds.length) {
+      const cards = await this.prisma.client.reviewCard.findMany({
+        where: { studentId: BigInt(user.uid), cardKey: { in: qIds.map((id) => `wq:${id}`) } },
+        select: { questionId: true, due: true },
+      });
+      for (const c of cards) {
+        if (c.questionId != null) dueByQ.set(String(c.questionId), iso(c.due));
+      }
+    }
     return {
       items: rows.map((r) => {
         const question = qMap.get(String(r.questionId));
         const aiTags = (r.errorTags as string[]) ?? [];
         const errorTags = aiTags.length ? aiTags : (kpNamesByQ.get(String(r.questionId)) ?? []);
+        const nextReviewAt = dueByQ.get(String(r.questionId));
         return {
           id: num(r.id),
           questionId: num(r.questionId),
@@ -111,10 +175,34 @@ export class WrongBookService {
           sourceName: r.sourceAnswer.attempt.assignment.paper.name,
           createdAt: iso(r.createdAt),
           subject: question?.subject ?? '', // [2026-06-13] 错题本按学科分组,源自题目 subject
+          errorCause: (r.errorCause as ErrorCause | null) ?? undefined,
+          errorCauseBy: (r.errorCauseBy as 'student' | 'teacher' | null) ?? undefined,
+          nextReviewAt: nextReviewAt ?? undefined,
         };
       }),
       total,
     };
+  }
+
+  /** PUT /student/wrong-book/cause —— 学生标记错因(教师已标过不可覆盖) */
+  async setCause(user: JwtUser, dto: WrongBookCauseDto): Promise<null> {
+    const entry = await this.prisma.client.wrongBookEntry.findFirst({
+      where: { studentId: BigInt(user.uid), questionId: BigInt(dto.questionId) },
+      select: { id: true, errorCauseBy: true },
+    });
+    if (!entry) throw new NotFoundException('错题记录不存在');
+    if (entry.errorCauseBy === 'teacher') {
+      throw new ConflictException('教师已复核标注错因，学生不可覆盖');
+    }
+    await this.prisma.client.wrongBookEntry.update({
+      where: { id: entry.id },
+      data: {
+        errorCause: dto.cause,
+        errorCauseBy: 'student',
+        errorCauseAt: new Date(),
+      },
+    });
+    return null;
   }
 
   /** POST /student/wrong-book/:id/redo —— 单题重做 */
@@ -151,6 +239,8 @@ export class WrongBookService {
     items: AccountItem[],
   ): Promise<void> {
     const isRedo = REDO_KINDS.includes(kind);
+    const wrongQuestionIds: bigint[] = [];
+    const reviewCorrectQuestionIds: bigint[] = [];
     for (const item of items) {
       // 需复核题(solution / 公式填空):对错由复核分判;客观题:由 is_correct 判
       const wrong = item.needsReview
@@ -173,6 +263,7 @@ export class WrongBookService {
             status: 'open',
           } as never,
         });
+        wrongQuestionIds.push(item.questionId);
       } else if (correct && isRedo) {
         const entry = await this.prisma.client.wrongBookEntry.findFirst({
           where: { studentId, questionId: item.questionId, status: 'open' },
@@ -184,7 +275,130 @@ export class WrongBookService {
             data: { correctRedoCount: redoCount, status: redoCount >= 2 ? 'cleared' : 'open' },
           });
         }
+        if (kind === 'review') reviewCorrectQuestionIds.push(item.questionId);
       }
+    }
+
+    if (wrongQuestionIds.length) {
+      await this.syncWrongReviewCards(studentId, wrongQuestionIds);
+    }
+    if (reviewCorrectQuestionIds.length) {
+      await this.advanceReviewCardsOnPass(studentId, reviewCorrectQuestionIds);
+    }
+  }
+
+  /**
+   * 错题自动入 FSRS 卡片(Stage 2 C-2):
+   * - 仅当题目存在至少一个 QuestionTag 时入卡(取 curriculum_knowledge 优先或首个 tag 的 nodeId);
+   * - 无标签的旧测试题安全跳过;
+   * - 已存在则按 Rating.Again 重排复习时间,不存在则 createEmptyCard(now) 新建。
+   */
+  private async syncWrongReviewCards(studentId: bigint, questionIds: bigint[]): Promise<void> {
+    const uniqIds = [...new Set(questionIds)];
+    const questions = await this.prisma.client.question.findMany({
+      where: { id: { in: uniqIds } },
+      select: {
+        id: true,
+        stemLatex: true,
+        analysisLatex: true,
+        answer: true,
+        tags: {
+          orderBy: { id: 'asc' },
+          select: { nodeId: true, node: { select: { graph: { select: { graphType: true } } } } },
+        },
+      },
+    });
+    const tagged = questions.filter((q) => q.tags.length > 0);
+    if (!tagged.length) return;
+
+    const cardKeys = tagged.map((q) => `wq:${q.id}`);
+    const existing = await this.prisma.client.reviewCard.findMany({
+      where: { studentId, cardKey: { in: cardKeys } },
+    });
+    const existingByKey = new Map(existing.map((c) => [c.cardKey, c]));
+    const now = new Date();
+
+    for (const q of tagged) {
+      const cardKey = `wq:${q.id}`;
+      const pickedTag =
+        q.tags.find((t) => t.node.graph.graphType === 'curriculum_knowledge') ?? q.tags[0];
+      const cur = existingByKey.get(cardKey);
+      if (cur) {
+        const elapsedDays = cur.lastReview
+          ? Math.max(0, Math.floor((now.getTime() - cur.lastReview.getTime()) / 86400_000))
+          : 0;
+        const next = FSRS_SCHEDULER.next(toFsrsCard(cur), now, Rating.Again).card;
+        await this.prisma.client.reviewCard.update({
+          where: { id: cur.id },
+          data: {
+            frontText: q.stemLatex,
+            backText: formatQuestionBackText(q),
+            state: next.state,
+            due: next.due,
+            stability: next.stability,
+            difficulty: next.difficulty,
+            elapsedDays,
+            scheduledDays: next.scheduled_days,
+            reps: next.reps,
+            lapses: next.lapses,
+            lastReview: next.last_review ?? now,
+          },
+        });
+      } else {
+        const empty = createEmptyCard(now);
+        await this.prisma.client.reviewCard
+          .create({
+            data: {
+              studentId,
+              cardKey,
+              cardKind: 'wrong_question',
+              kpNodeId: pickedTag.nodeId,
+              questionId: q.id,
+              frontText: q.stemLatex,
+              backText: formatQuestionBackText(q),
+              state: empty.state,
+              due: empty.due,
+              stability: empty.stability,
+              difficulty: empty.difficulty,
+              elapsedDays: 0,
+              scheduledDays: empty.scheduled_days,
+              reps: empty.reps,
+              lapses: empty.lapses,
+              lastReview: null,
+            } as never,
+          })
+          .catch(() => undefined); // 并发幂等保护
+      }
+    }
+  }
+
+  /** review 复考单答对时顺带推进对应错题卡(Rating.Good) */
+  private async advanceReviewCardsOnPass(studentId: bigint, questionIds: bigint[]): Promise<void> {
+    const uniqKeys = [...new Set(questionIds)].map((id) => `wq:${id}`);
+    const cards = await this.prisma.client.reviewCard.findMany({
+      where: { studentId, cardKey: { in: uniqKeys } },
+    });
+    if (!cards.length) return;
+    const now = new Date();
+    for (const cur of cards) {
+      const elapsedDays = cur.lastReview
+        ? Math.max(0, Math.floor((now.getTime() - cur.lastReview.getTime()) / 86400_000))
+        : 0;
+      const next = FSRS_SCHEDULER.next(toFsrsCard(cur), now, Rating.Good).card;
+      await this.prisma.client.reviewCard.update({
+        where: { id: cur.id },
+        data: {
+          state: next.state,
+          due: next.due,
+          stability: next.stability,
+          difficulty: next.difficulty,
+          elapsedDays,
+          scheduledDays: next.scheduled_days,
+          reps: next.reps,
+          lapses: next.lapses,
+          lastReview: next.last_review ?? now,
+        },
+      });
     }
   }
 

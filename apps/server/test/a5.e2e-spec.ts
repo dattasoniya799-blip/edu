@@ -21,7 +21,7 @@ const ANSWER_KEYS = ['questionId', 'response', 'isCorrect', 'score', 'flagged'];
 const SUBMIT_RESULT_KEYS = ['judged', 'isCorrect', 'correctAnswer', 'analysisLatex'];
 const PENDING_KEYS = ['assignmentId', 'paperName', 'pendingCount', 'aiAvgScore'];
 const GRADING_ITEM_KEYS = ['answerId', 'studentId', 'studentName', 'questionId', 'stemLatex', 'rubric', 'photoUrl', 'textResponse', 'aiScore', 'aiSteps', 'aiErrorTags', 'finalScore', 'comment'];
-const WRONG_ITEM_KEYS = ['id', 'questionId', 'type', 'stemLatex', 'analysisLatex', 'wrongCount', 'correctRedoCount', 'errorTags', 'status', 'sourceName', 'createdAt', 'subject'];
+const WRONG_ITEM_KEYS = ['id', 'questionId', 'type', 'stemLatex', 'analysisLatex', 'wrongCount', 'correctRedoCount', 'errorTags', 'status', 'sourceName', 'createdAt', 'subject', 'nextReviewAt'];
 const ASSIGNMENT_KEYS = ['id', 'paperId', 'paperName', 'lessonId', 'kind', 'target', 'publishAt', 'dueAt', 'scoreCounted', 'questionCount', 'totalScore'];
 // [2026-07-06 契约] 学生视角作业列表项额外带 myAttempt(本人最新 attempt / 未作答为 null)
 const STUDENT_ASSIGNMENT_KEYS = [...ASSIGNMENT_KEYS, 'myAttempt'];

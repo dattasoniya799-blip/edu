@@ -24,9 +24,9 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-// 每条用例后复位 seed(review 会改 finalScore)
+// 每条用例后复位 seed(review 会改 finalScore/errorCause)
 beforeEach(() => {
-  for (const g of D.gradingAnswers) { g.finalScore = null; g.comment = null; }
+  for (const g of D.gradingAnswers) { g.finalScore = null; g.comment = null; g.errorCause = null; }
   D.gradingState.finalized = false;
 });
 
@@ -66,6 +66,18 @@ describe('批改名单端点驱动切换/复核', () => {
     expect(pendingOnly).toHaveLength(3);
     const gradedOnly = await listAnswers(1, 'graded');
     expect(gradedOnly.map((b) => b.answerId)).toEqual([41]);
+  });
+
+  it('review 支持传 errorCause 并在详情与名单中回显', async () => {
+    await api.put('/grading/answers/{id}/review', {
+      params: { id: 41 },
+      body: { finalScore: 7, comment: '方向概念混淆', errorCause: 'concept' },
+    });
+    const detail = (await api.get('/grading/answers/{id}', { params: { id: 41 } })).data as GradingItemDto;
+    expect(detail.errorCause).toBe('concept');
+    const list = await listAnswers(1);
+    const b41 = list.find((b) => b.answerId === 41)!;
+    expect(b41.errorCause).toBe('concept');
   });
 
   it('无主观题的作业 → 空名单', async () => {

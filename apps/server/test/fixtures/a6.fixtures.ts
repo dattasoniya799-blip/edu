@@ -233,6 +233,7 @@ async function cascadeDeleteOrg(oid: bigint): Promise<void> {
   await raw.sessionParticipant.deleteMany({ where: { orgId: oid } });
   await raw.classSession.deleteMany({ where: { orgId: oid } });
   await raw.masterySnapshot.deleteMany({ where: { orgId: oid } });
+  await raw.reviewCard.deleteMany({ where: { orgId: oid } });
   await raw.wrongBookEntry.deleteMany({ where: { orgId: oid } });
   await raw.gradingRecord.deleteMany({ where: { orgId: oid } });
   await raw.answer.deleteMany({ where: { orgId: oid } });

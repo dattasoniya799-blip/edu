@@ -274,3 +274,9 @@
 - 连带改名(非契约):`@jingyun/ui|server|admin|teacher|student|lab`、`@jingyun-labs/*`、tailwind `jingyunPreset`、
   开发 / CI / 生产的库名与用户 `jingyun` / `jingyun_dev`、compose 项目 `jingyun-prod`、镜像 `jingyun-server|web:prod`、
   nginx `deploy/nginx/jingyun.conf`(upstream `jingyun_server`)、部署目录 `/opt/jingyun`、三端登录 token 的 localStorage 键 `jingyun.*.token`(改名后已登录用户需重登一次)。
+
+## [2026-11-26,经用户批准,task/stage2-kb53-fsrs] Stage 2 C-1 & C-2:《53知识清单》统一图谱扩展 + ts-fsrs 记忆闪卡与错因契约
+- 批准依据:`stage2_contract_proposal.md` C-1 与 C-2 经用户确认开启 Stage 2。
+- [schema,迁移0005+0006] `0005_assignment_kind_review` 给 `AssignmentKind` 追加 `review`;`0006_kb53_fsrs_error_cause` 给 `kp_nodes` 加 `meta JSONB`(承载《53》星级/频度/纯图转写/直观导读/自测题/侧栏)、给 `wrong_book_entries` 加 `error_cause/error_cause_by/error_cause_at` 三列、新建 `review_cards` 表(与 `ts-fsrs` 参数 1:1 对齐,`(org_id,student_id,card_key)` 唯一)。
+- [契约 C-1] `KpNodeDto` 增可选 `meta?: KpNodeMetaDto`;新增 `GET /kp/edges?graphId=&includeCrossSubject=`([teacher/admin])返回 `KpEdgeDto[]`(含跨学科先修标识 `crossSubject`)。
+- [契约 C-2] `AssignmentKind` 增 `'review'`;新增 `ErrorCause`(`reading|concept|calculation|method`)、`ReviewCardKind`、`FlashcardRating`;`WrongBookItemDto` 增可选 `errorCause/errorCauseBy/nextReviewAt`;`GradingItemDto`/`GradingAnswerBriefDto` 与 `PUT /grading/answers/{id}/review` 增可选 `errorCause`;新增学生端 `PUT /student/wrong-book/cause`、`GET /student/flashcards/today`、`POST /student/flashcards/{id}/rate`、`POST /student/flashcards/review-assignment`。

@@ -5,7 +5,7 @@
 import { delay, http, HttpResponse, type HttpResponseResolver } from 'msw';
 import type {
   AssignmentBriefDto, AssignmentDto, AssignmentKind, CoursewareJobDto, CoursewareOutlinePageDto,
-  CoursewareStyleInput, FeatureStage, KpContentPackDto,
+  CoursewareStyleInput, ErrorCause, FeatureStage, KpContentPackDto,
   LessonSegmentDto, MeDto, PaperDto, PaperType,
   QuestionAnswer, QuestionDto, QuestionOptionDto, QuestionType, RubricStep,
 } from '@jingyun/contracts';
@@ -292,6 +292,16 @@ export const handlers = [
       && (!grade || n.grade === grade)
       && (!chapter || n.chapter === chapter)
       && (!kw || n.name.includes(kw))));
+  })),
+  http.get(`${BASE}/kp/edges`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const graphId = Number(url.searchParams.get('graphId'));
+    const includeCross = url.searchParams.get('includeCrossSubject') !== 'false';
+    const graphNodeIds = new Set(D.kpNodes.filter((n) => n.graphId === graphId).map((n) => n.id));
+    return ok(D.kpEdges.filter((e) => {
+      if (!includeCross && e.crossSubject) return false;
+      return e.graphId === graphId || graphNodeIds.has(e.fromNodeId) || graphNodeIds.has(e.toNodeId);
+    }));
   })),
 
   // ============ 知识点内容库(C3 #5:每知识点一份可复用内容包,有状态 mock) ============
@@ -652,6 +662,7 @@ export const handlers = [
       seq: paper?.questions.find((pq) => pq.questionId === g.questionId)?.seq ?? i + 1,
       status: (g.finalScore == null ? 'pending' : 'graded') as 'pending' | 'graded',
       aiScore: g.aiScore, finalScore: g.finalScore,
+      errorCause: g.errorCause ?? null,
     }));
     const filtered = status === 'pending' || status === 'graded' ? briefs.filter((b) => b.status === status) : briefs;
     return ok(filtered);
@@ -663,9 +674,10 @@ export const handlers = [
   http.put(`${BASE}/grading/answers/:id/review`, authed(async ({ request, params }) => {
     const g = D.gradingAnswers.find((x) => x.answerId === Number(params.id));
     if (!g) return err(404, 4040, '答卷不存在');
-    const body = (await request.json()) as { finalScore: number; comment?: string };
+    const body = (await request.json()) as { finalScore: number; comment?: string; errorCause?: ErrorCause };
     g.finalScore = body.finalScore;
     g.comment = body.comment ?? null;
+    g.errorCause = body.errorCause ?? null;
     return okVoid();
   })),
   // 出分:仍有未复核 → 4501 + detail=pendingAnswerIds(A5 口径)

@@ -12,7 +12,8 @@
  *   correctAnswer/analysisLatex 仅在 status != 'in_progress'(已判/交卷后)下发,作答中为 null(防作弊)。
  */
 import type {
-  AnswerResponse, AssignmentDto, AttemptDto, AttemptStatus, QuestionDto,
+  AnswerResponse, AssignmentDto, AttemptDto, AttemptStatus, ErrorCause,
+  FlashcardRating, QuestionDto, RateFlashcardResultDto, ReviewCardDto, TodayFlashcardsDto,
 } from '@jingyun/contracts';
 // 错题项视图含 subject(FIX3 问题5,WrongBookItem 契约暂无,mock 先行)
 import type { WrongBookItemView } from './data';
@@ -43,18 +44,20 @@ interface PaperRef { id: number; name: string; questions: { questionId: number; 
 interface State {
   attempts: StoredAttempt[];
   wrongBook: WrongBookItemView[];
-  /** redo / redo-all 动态生成的作业与卷面 */
+  reviewCards: ReviewCardDto[];
+  /** redo / redo-all / review 动态生成的作业与卷面 */
   extraAssignments: AssignmentDto[];
   extraPapers: PaperRef[];
   nextAttemptId: number; nextAssignmentId: number; nextPaperId: number; nextWrongId: number;
 }
 
-const KEY = 'jingyun-student-mock-state-v2';
+const KEY = 'jingyun-student-mock-state-v3';
 
 function seedState(): State {
   return {
     attempts: [{ ...D.attempt, answers: D.attempt.answers.map((a) => ({ ...a })) }],
     wrongBook: D.wrongBook.map((w) => ({ ...w, errorTags: [...w.errorTags] })),
+    reviewCards: D.reviewCards.map((c) => ({ ...c })),
     extraAssignments: [],
     extraPapers: [],
     nextAttemptId: 2, nextAssignmentId: 700, nextPaperId: 700, nextWrongId: D.wrongBook.length + 1,
@@ -65,7 +68,14 @@ function load(): State {
   if (typeof sessionStorage === 'undefined') return seedState();
   try {
     const raw = sessionStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as State) : seedState();
+    if (!raw) return seedState();
+    const parsed = JSON.parse(raw) as Partial<State>;
+    const seed = seedState();
+    return {
+      ...seed,
+      ...parsed,
+      reviewCards: parsed.reviewCards ?? seed.reviewCards,
+    };
   } catch {
     return seedState();
   }
@@ -310,7 +320,7 @@ export function submitAttempt(id: number): AttemptWithQuestions {
 /** 错题入账/消账(mock 简化:客观题在交卷时立即生效) */
 function settleWrongBook(at: StoredAttempt): void {
   const asg = assignmentById(at.assignmentId);
-  const isRedoKind = asg?.kind === 'wrong_redo' || asg?.kind === 'correction';
+  const isRedoKind = asg?.kind === 'wrong_redo' || asg?.kind === 'correction' || asg?.kind === 'review';
   for (const a of at.answers) {
     if (a.isCorrect == null) continue; // solution 不在交卷时结算
     const q = questionById(a.questionId)!;
@@ -378,6 +388,118 @@ export function redoAll(): AssignmentDto {
   const open = state.wrongBook.filter((w) => w.status === 'open');
   if (open.length === 0) throw new StoreError(4503, '没有待重练的错题');
   return createRedoAssignment(open, `错题重练卷 · ${open.length} 题`);
+}
+
+const VALID_CAUSES: ErrorCause[] = ['reading', 'concept', 'calculation', 'method'];
+
+/** PUT /student/wrong-book/cause */
+export function updateWrongCause(questionId: number, cause: ErrorCause): void {
+  if (!VALID_CAUSES.includes(cause)) throw new StoreError(4000, '无效的错因分类');
+  const matches = state.wrongBook.filter((w) => w.questionId === questionId);
+  if (matches.length === 0) throw new StoreError(4040, '错题不存在');
+  if (matches.some((w) => w.errorCauseBy === 'teacher')) {
+    throw new StoreError(4090, '教师已定因，不可覆盖');
+  }
+  for (const w of matches) {
+    w.errorCause = cause;
+    w.errorCauseBy = 'student';
+  }
+  save();
+}
+
+// ---------- FSRS 闪卡 ----------
+/** GET /student/flashcards/today */
+export function todayFlashcards(limit?: number, subject?: string): TodayFlashcardsDto {
+  const now = Date.now();
+  const dueCards = state.reviewCards.filter(
+    (c) => new Date(c.due).getTime() <= now && (!subject || c.subject === subject),
+  );
+  const max = limit != null && limit > 0 ? limit : 20;
+  return {
+    dueCount: dueCards.length,
+    cards: dueCards.slice(0, max).map((c) => ({ ...c })),
+  };
+}
+
+const VALID_RATINGS: FlashcardRating[] = ['again', 'hard', 'good', 'easy'];
+
+/** POST /student/flashcards/{id}/rate */
+export function rateFlashcard(id: number, rating: FlashcardRating): RateFlashcardResultDto {
+  if (!VALID_RATINGS.includes(rating)) throw new StoreError(4000, '无效的评分档位');
+  const card = state.reviewCards.find((c) => c.id === id);
+  if (!card) throw new StoreError(4040, '闪卡不存在');
+  const base = Math.max(1, card.scheduledDays || 1);
+  const scheduledDays =
+    rating === 'again' ? 0
+      : rating === 'hard' ? Math.max(1, Math.round(base * 1.2))
+      : rating === 'good' ? Math.max(3, Math.round(base * 2.5))
+      : Math.max(7, Math.round(base * 4));
+  const nextDue =
+    scheduledDays === 0
+      ? new Date(Date.now() + 10 * 60_000).toISOString()
+      : new Date(Date.now() + scheduledDays * 86400_000).toISOString();
+  card.reps += 1;
+  if (rating === 'again') {
+    card.lapses += 1;
+    card.state = 3;
+  } else {
+    card.state = 2;
+  }
+  card.scheduledDays = scheduledDays;
+  card.due = nextDue;
+  if (card.questionId != null) {
+    for (const w of state.wrongBook) {
+      if (w.questionId === card.questionId) w.nextReviewAt = nextDue;
+    }
+  }
+  save();
+  return { card: { ...card }, scheduledDays, nextDue };
+}
+
+/** POST /student/flashcards/review-assignment */
+export function createReviewAssignment(subject?: string): AssignmentDto {
+  const now = Date.now();
+  const dueWrongCards = state.reviewCards.filter(
+    (c) =>
+      c.cardKind === 'wrong_question'
+      && c.questionId != null
+      && new Date(c.due).getTime() <= now
+      && (!subject || c.subject === subject),
+  );
+  const fallbackCards = dueWrongCards.length > 0
+    ? dueWrongCards
+    : state.reviewCards.filter(
+        (c) => c.cardKind === 'wrong_question' && c.questionId != null && (!subject || c.subject === subject),
+      );
+  const qids = [...new Set(fallbackCards.map((c) => c.questionId!).filter((id) => !!questionById(id)))];
+  if (qids.length === 0) throw new StoreError(4503, '暂无到期的错题复考卡');
+
+  const name = `今日记忆复考单 · ${qids.length} 题`;
+  const paper: PaperRef = {
+    id: state.nextPaperId++,
+    name,
+    questions: qids.map((qid) => {
+      const fromPaper = D.papers.flatMap((p) => p.questions).find((pq) => pq.questionId === qid);
+      return { questionId: qid, score: fromPaper?.score ?? 5 };
+    }),
+  };
+  state.extraPapers.push(paper);
+  const asg: AssignmentDto = {
+    id: state.nextAssignmentId++,
+    paperId: paper.id,
+    paperName: name,
+    lessonId: null,
+    kind: 'review',
+    target: { studentIds: [D.ME_STUDENT.id] },
+    publishAt: new Date().toISOString(),
+    dueAt: null,
+    scoreCounted: false,
+    questionCount: paper.questions.length,
+    totalScore: paper.questions.reduce((s, q) => s + q.score, 0),
+  };
+  state.extraAssignments.push(asg);
+  save();
+  return asg;
 }
 
 // ---------- 今日 / 报告 / 讲次 ----------

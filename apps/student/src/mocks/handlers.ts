@@ -3,7 +3,7 @@
  * 统一响应包 {code,message,data};未带合法 Bearer → 401 {code:4011}
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
-import type { FeatureStage, MeDto } from '@jingyun/contracts';
+import type { ErrorCause, FeatureStage, FlashcardRating, MeDto } from '@jingyun/contracts';
 import * as D from './data';
 import * as F from './features';
 import * as S from './student-store';
@@ -285,6 +285,27 @@ export const handlers = [
   })),
   http.post(`${BASE}/student/wrong-book/:id/redo`, authed(({ params }) => fromStore(() => S.redoOne(Number(params.id))))),
   http.post(`${BASE}/student/wrong-book/redo-all`, authed(() => fromStore(() => S.redoAll()))),
+  http.put(`${BASE}/student/wrong-book/cause`, authed(async ({ request }) => {
+    const body = (await request.json()) as { questionId: number; cause: ErrorCause };
+    return fromStore(() => {
+      S.updateWrongCause(Number(body.questionId), body.cause);
+      return null;
+    });
+  })),
+  http.get(`${BASE}/student/flashcards/today`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const limitParam = url.searchParams.get('limit');
+    const subject = url.searchParams.get('subject') ?? undefined;
+    return ok(S.todayFlashcards(limitParam ? Number(limitParam) : undefined, subject));
+  })),
+  http.post(`${BASE}/student/flashcards/:id/rate`, authed(async ({ params, request }) => {
+    const body = (await request.json()) as { rating: FlashcardRating };
+    return fromStore(() => S.rateFlashcard(Number(params.id), body.rating));
+  })),
+  http.post(`${BASE}/student/flashcards/review-assignment`, authed(async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { subject?: string };
+    return fromStore(() => S.createReviewAssignment(body?.subject));
+  })),
   http.get(`${BASE}/student/report`, authed(() => ok(S.reportView()))),
   http.get(`${BASE}/student/resources/:id/view`, authed(({ params }) =>
     ok({ url: `https://oss.example.com/view/${params.id}?sig=mock`, expiresAt: new Date(Date.now() + 10 * 60e3).toISOString() }))),

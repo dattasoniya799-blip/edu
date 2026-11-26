@@ -40,9 +40,13 @@ components:
     QuestionType: { type: string, enum: [single, multi, blank, solution] }
     QuestionStatus: { type: string, enum: [draft, published, retired] }
     PaperType: { type: string, enum: [homework, exam, practice] }
-    AssignmentKind: { type: string, enum: [homework, in_class, correction, wrong_redo, consolidation] }
+    AssignmentKind: { type: string, enum: [homework, in_class, correction, wrong_redo, consolidation, review] }
     AttemptStatus: { type: string, enum: [in_progress, submitted, graded] }
     WrongStatus: { type: string, enum: [open, cleared] }
+    ErrorCause: { type: string, enum: [reading, concept, calculation, method] }
+    ReviewCardKind: { type: string, enum: [wrong_question, kp_flashcard] }
+    FlashcardRating: { type: string, enum: [again, hard, good, easy] }
+    EdgeRelation: { type: string, enum: [parent_child, prerequisite, related] }
     GraphType: { type: string, enum: [curriculum_knowledge, problem_solving_ability, problem_solving_strategy] }
     # ---- 实体(与 src/dto.ts 一一对应) ----
     Me:
@@ -221,6 +225,30 @@ components:
         graphType: { $ref: '#/components/schemas/GraphType' }
         subject: { type: string }
         nodeCount: { type: integer }
+    KpSideItem:
+      type: object
+      required: [no, kind, body]
+      properties:
+        no: { oneOf: [{ type: 'null' }, { type: integer }] }
+        kind: { type: string }
+        title: { oneOf: [{ type: 'null' }, { type: string }] }
+        body: { type: string }
+    KpNodeMeta:
+      type: object
+      properties:
+        stars: { oneOf: [{ type: 'null' }, { type: integer }] }
+        freq: { oneOf: [{ type: 'null' }, { type: string }] }
+        tags: { type: array, items: { type: string } }
+        imageSummary: { oneOf: [{ type: 'null' }, { type: string }] }
+        aiIntuition: { oneOf: [{ type: 'null' }, { type: string }] }
+        quickCheck:
+          oneOf:
+            - { type: 'null' }
+            - { type: object, required: [q, a], properties: { q: { type: string }, a: { type: string } } }
+        pedagogicalKind: { oneOf: [{ type: 'null' }, { type: string }] }
+        pedagogicalNote: { oneOf: [{ type: 'null' }, { type: string }] }
+        sides: { type: array, items: { $ref: '#/components/schemas/KpSideItem' } }
+        bookPages: { type: array, items: { type: integer } }
     KpNode:
       type: object
       required: [id, graphId, code, name, parentCode, level, category, grade, chapter, section, difficulty, examWeight, summary, content]
@@ -239,6 +267,25 @@ components:
         examWeight: { oneOf: [{ type: 'null' }, { type: number }] }
         summary: { oneOf: [{ type: 'null' }, { type: string }] }
         content: { oneOf: [{ type: 'null' }, { type: string }], description: 教材正文 }
+        meta: { $ref: '#/components/schemas/KpNodeMeta' }
+    KpEdge:
+      type: object
+      required: [id, graphId, fromNodeId, fromCode, fromName, fromSubject, toNodeId, toCode, toName, toSubject, relation, confidence, rationale, crossSubject]
+      properties:
+        id: { type: integer }
+        graphId: { type: integer }
+        fromNodeId: { type: integer }
+        fromCode: { type: string }
+        fromName: { type: string }
+        fromSubject: { type: string }
+        toNodeId: { type: integer }
+        toCode: { type: string }
+        toName: { type: string }
+        toSubject: { type: string }
+        relation: { $ref: '#/components/schemas/EdgeRelation' }
+        confidence: { oneOf: [{ type: 'null' }, { type: number }] }
+        rationale: { oneOf: [{ type: 'null' }, { type: string }] }
+        crossSubject: { type: boolean }
     RubricStep:
       type: object
       required: [step, desc, score]
@@ -485,6 +532,7 @@ components:
         status: { type: string, enum: [pending, graded] }
         aiScore: { oneOf: [{ type: 'null' }, { type: number }] }
         finalScore: { oneOf: [{ type: 'null' }, { type: number }] }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
     SubmitAnswerResult:
       type: object
       required: [judged, isCorrect, correctAnswer, analysisLatex]
@@ -515,6 +563,7 @@ components:
         aiErrorTags: { type: array, items: { type: string } }
         finalScore: { oneOf: [{ type: 'null' }, { type: number }] }
         comment: { oneOf: [{ type: 'null' }, { type: string }] }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
     WrongBookItem:
       type: object
       required: [id, questionId, type, stemLatex, analysisLatex, wrongCount, correctRedoCount, errorTags, status, sourceName, createdAt, subject]
@@ -533,6 +582,43 @@ components:
         subject: { type: string }
         analysisBriefLatex: { type: string, description: 简单解析(可选) }
         analysisDetailLatex: { type: string, description: 详细解析(可选) }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
+        errorCauseBy: { oneOf: [{ type: 'null' }, { type: string, enum: [student, teacher] }] }
+        nextReviewAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+    ReviewCard:
+      type: object
+      required: [id, cardKey, cardKind, kpNodeId, kpCode, kpName, subject, questionId, frontText, backText, state, due, stability, difficulty, reps, lapses, scheduledDays]
+      properties:
+        id: { type: integer }
+        cardKey: { type: string }
+        cardKind: { $ref: '#/components/schemas/ReviewCardKind' }
+        kpNodeId: { type: integer }
+        kpCode: { type: string }
+        kpName: { type: string }
+        subject: { type: string }
+        questionId: { oneOf: [{ type: 'null' }, { type: integer }] }
+        frontText: { type: string }
+        backText: { type: string }
+        state: { type: integer }
+        due: { type: string, format: date-time }
+        stability: { type: number }
+        difficulty: { type: number }
+        reps: { type: integer }
+        lapses: { type: integer }
+        scheduledDays: { type: integer }
+    TodayFlashcards:
+      type: object
+      required: [dueCount, cards]
+      properties:
+        dueCount: { type: integer }
+        cards: { type: array, items: { $ref: '#/components/schemas/ReviewCard' } }
+    RateFlashcardResult:
+      type: object
+      required: [card, scheduledDays, nextDue]
+      properties:
+        card: { $ref: '#/components/schemas/ReviewCard' }
+        scheduledDays: { type: integer }
+        nextDue: { type: string, format: date-time }
     MasteryItem:
       type: object
       required: [nodeId, nodeName, graphType, mastery, sampleCount]
@@ -970,6 +1056,13 @@ paths:
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpNode'}}}}}}}
         default: {$ref: '#/components/responses/Err'}
+  /kp/edges:
+    get:
+      summary: 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin]
+      parameters: [{name: graphId, in: query, required: true, schema: {type: integer}}, {name: includeCrossSubject, in: query, schema: {type: boolean, default: true}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpEdge'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
   /knowledge/content-packs:
     get:
       summary: 某图谱下已维护的知识点内容包列表 [teacher]
@@ -1225,9 +1318,9 @@ paths:
         default: {$ref: '#/components/responses/Err'}
   /grading/answers/{id}/review:
     put:
-      summary: 确认得分与评语 [teacher]
+      summary: 确认得分与评语(可选标注错因) [teacher]
       parameters: [{$ref: '#/components/parameters/idPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}, errorCause: {$ref: '#/components/schemas/ErrorCause'}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
         default: {$ref: '#/components/responses/Err'}
@@ -1312,6 +1405,35 @@ paths:
   /student/wrong-book/redo-all:
     post:
       summary: 一键重练全部 open 错题 [student]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/Assignment'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/wrong-book/cause:
+    put:
+      summary: 学生标记错因(教师已标过的不可被学生覆盖) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId, cause], properties: {questionId: {type: integer}, cause: {$ref: '#/components/schemas/ErrorCause'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/today:
+    get:
+      summary: 今日 FSRS 待复习记忆闪卡与错题卡片队列 [student]
+      parameters: [{name: limit, in: query, schema: {type: integer, default: 15, minimum: 1, maximum: 50}}, {name: subject, in: query, schema: {type: string}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/TodayFlashcards'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/{id}/rate:
+    post:
+      summary: 提交单张记忆闪卡熟练度反馈并由 ts-fsrs 更新下次复习日 [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [rating], properties: {rating: {$ref: '#/components/schemas/FlashcardRating'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/RateFlashcardResult'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/review-assignment:
+    post:
+      summary: 将今日到期的错题复考卡物化为 kind=review 练习作业 [student]
+      requestBody: {content: {application/json: {schema: {type: object, properties: {subject: {type: string}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/Assignment'}}}}}}
         default: {$ref: '#/components/responses/Err'}

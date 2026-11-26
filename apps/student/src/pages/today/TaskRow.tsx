@@ -1,23 +1,25 @@
 /**
  * 今日任务行(展示组件):图标 + 标题/截止 + 进度 + 状态动作(≥44px)
  */
+import type { AssignmentKind } from '@jingyun/contracts';
 import { Button, ProgressBar, Tag } from '@jingyun/ui';
 
 export interface TodayTask {
   assignmentId: number;
-  kind: string;
+  kind: AssignmentKind | string;
   title: string;
   questionCount: number;
   dueAt: string | null;
   progress: { answered: number; total: number; status: string };
 }
 
-const KIND_META: Record<string, { icon: string; iconCls: string; label: string }> = {
+const KIND_META: Record<AssignmentKind, { icon: string; iconCls: string; label: string }> = {
   homework: { icon: '✎', iconCls: 'bg-primary-soft text-primary', label: '课后作业' },
   in_class: { icon: '▶', iconCls: 'bg-primary-soft text-primary', label: '随堂练' },
   correction: { icon: '↻', iconCls: 'bg-orange-soft text-orange', label: '订正' },
   wrong_redo: { icon: '↻', iconCls: 'bg-red-soft text-red', label: '错题重做' },
   consolidation: { icon: '✓', iconCls: 'bg-green-soft text-green', label: '巩固练' },
+  review: { icon: '🧠', iconCls: 'bg-violet-soft text-violet', label: '记忆复考' },
 };
 
 const fmt = (iso: string) =>
@@ -32,7 +34,7 @@ export interface TaskRowProps {
 }
 
 export function TaskRow({ task, onOpen, onReview }: TaskRowProps) {
-  const meta = KIND_META[task.kind] ?? KIND_META.homework;
+  const meta = KIND_META[task.kind as AssignmentKind] ?? KIND_META.homework;
   const { answered, total, status } = task.progress;
   const pct = (answered / Math.max(total, 1)) * 100;
   const overdue = task.dueAt != null && status !== 'graded' && status !== 'submitted' && new Date(task.dueAt) < new Date();
@@ -45,7 +47,7 @@ export function TaskRow({ task, onOpen, onReview }: TaskRowProps) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <b className="text-sm">{task.title}</b>
-          <Tag tone={task.kind === 'correction' || task.kind === 'wrong_redo' ? 'orange' : 'primary'}>{meta.label}</Tag>
+          <Tag tone={task.kind === 'review' ? 'violet' : task.kind === 'correction' || task.kind === 'wrong_redo' ? 'orange' : 'primary'}>{meta.label}</Tag>
           {status === 'graded' && <Tag tone="green">已完成</Tag>}
           {status === 'submitted' && <Tag tone="violet">已交卷 · 待批改</Tag>}
           {overdue && <Tag tone="red">已截止</Tag>}

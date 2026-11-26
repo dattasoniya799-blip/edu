@@ -7,7 +7,7 @@
  */
 import type {
   MeDto, TeacherDto, StudentDto, CourseDto, LessonDto, LessonSegmentDto, ResourceDto,
-  KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
+  KpGraphDto, KpNodeDto, KpEdgeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   AiDiagnosisDto, CoursewareStyleInput,
 } from '@jingyun/contracts';
@@ -131,6 +131,9 @@ export const kpGraphs: KpGraphDto[] = [
   // FIX2 问题2:节点数对齐真实图谱(能力 41 / 策略 35,见 IMPORT_REPORT.md)
   { id: 2, code: 'ability-math', graphType: 'problem_solving_ability', subject: '数学', nodeCount: abilityNodes.length },
   { id: 3, code: 'strategy-math', graphType: 'problem_solving_strategy', subject: '数学', nodeCount: strategyNodes.length },
+  // 《53初中知识清单》统一主干图谱(数学/物理示例)
+  { id: 4, code: 'math_junior_kb53_v2', graphType: 'curriculum_knowledge', subject: '数学', nodeCount: 4 },
+  { id: 5, code: 'physics_junior_kb53_v2', graphType: 'curriculum_knowledge', subject: '物理', nodeCount: 2 },
 ];
 
 const KP_NAMES = ['一次函数的概念', '一次函数的图象', '待定系数法', '图象的平移', '一次函数与方程', '函数增减性'];
@@ -143,6 +146,91 @@ const KP_CONTENT: string[] = [
   '一次函数与一元一次方程、不等式密切相关:$kx+b=0$ 的解即图象与 $x$ 轴交点的横坐标。',
   '当 $k>0$ 时 $y$ 随 $x$ 增大而增大;当 $k<0$ 时 $y$ 随 $x$ 增大而减小。',
 ];
+
+const kb53Nodes: KpNodeDto[] = [
+  {
+    id: 401, graphId: 4, code: 'MATH-KB-11-01-K01', name: '平面直角坐标系与点的坐标',
+    parentCode: 'MATH-KB-11-01', level: 3, category: '知识点',
+    grade: '七年级', chapter: '第十一章 平面直角坐标系', section: '11.1',
+    difficulty: 2, examWeight: 0.75, summary: null,
+    content: '在平面内画两条互相垂直、原点重合的数轴,组成平面直角坐标系。点 $P(a,b)$ 到 $x$ 轴距离为 $|b|$,到 $y$ 轴距离为 $|a|$。',
+    meta: {
+      stars: 4, freq: '中高频', tags: ['基础必会'],
+      aiIntuition: '把平面上的位置转化成一对有序实数 $(x,y)$,横坐标看左右、纵坐标看上下。',
+      quickCheck: { q: '点 $P(-3,4)$ 到 $x$ 轴的距离是多少?', a: '到 $x$ 轴距离看纵坐标的绝对值,即 $|4|=4$。' },
+      bookPages: [92],
+    },
+  },
+  {
+    id: 402, graphId: 4, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质',
+    parentCode: 'MATH-KB-12-02', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.2',
+    difficulty: 2, examWeight: 0.95, summary: null,
+    content: '形如 $y=kx+b$($k,b$ 为常数,$k\\neq 0$)的函数叫一次函数。图象是过 $(0,b)$ 和 $(-\\dfrac{b}{k},0)$ 的直线;$k>0$ 时 $y$ 随 $x$ 增大而增大。',
+    meta: {
+      stars: 5, freq: '高频必考', tags: ['核心主干', '数形结合'],
+      aiIntuition: '$k$ 管倾斜方向(正增负减)与陡缓,$b$ 管直线上下平移与 $y$ 轴交点 $(0,b)$。',
+      imageSummary: '四象限草图对照:$k>0,b>0$ 过一二三象限;$k>0,b<0$ 过一三四象限;$k<0,b>0$ 过一二四象限;$k<0,b<0$ 过二三四象限。',
+      quickCheck: {
+        q: '若一次函数 $y=(m-2)x+3$ 随 $x$ 增大而减小,则 $m$ 的取值范围是?',
+        a: '需一次项系数 $m-2<0$,解得 $m<2$。',
+      },
+      sides: [
+        { no: 1, kind: '易错点', title: '忽略 k≠0 条件', body: '求含参一次函数解析式时,切记校验比例系数 $k\\neq 0$,防止退化为常函数。' },
+        { no: 2, kind: '口诀拓展', title: '平移规律', body: '左加右减改 $x$,上加下减改 $b$。' },
+      ],
+      bookPages: [108, 109],
+    },
+  },
+  {
+    id: 403, graphId: 4, code: 'MATH-KB-12-02-F01', name: '待定系数法求一次函数解析式',
+    parentCode: 'MATH-KB-12-02', level: 3, category: '方法',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.2',
+    difficulty: 2, examWeight: 0.9, summary: null,
+    content: '先设 $y=kx+b$($k\\neq 0$),再把已知两点的坐标代入方程组求解 $k,b$,最后回写解析式。',
+    meta: {
+      stars: 5, freq: '高频方法', tags: ['一设二代三解四写'],
+      aiIntuition: '直线由两点唯一确定,两个独立条件就能列出关于 $k,b$ 的二元一次方程组。',
+      pedagogicalKind: '方法', pedagogicalNote: '求解析式通法',
+      bookPages: [110],
+    },
+  },
+  {
+    id: 404, graphId: 4, code: 'MATH-KB-12-01-K01', name: '正比例函数与正比例关系',
+    parentCode: 'MATH-KB-12-01', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.1',
+    difficulty: 1, examWeight: 0.7, summary: null,
+    content: '形如 $y=kx$($k\\neq 0$)的函数叫做正比例函数,其图象是过原点 $(0,0)$ 的一条直线。',
+    meta: {
+      stars: 3, freq: '中频',
+      aiIntuition: '当一次函数 $y=kx+b$ 的截距 $b=0$ 时,直线必定穿过坐标原点 $(0,0)$。',
+      bookPages: [106],
+    },
+  },
+  {
+    id: 501, graphId: 5, code: 'PHY-KB-01-01-K01', name: '机械运动与 $s-t$ 图象',
+    parentCode: 'PHY-KB-01-01', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第一章 机械运动', section: '1.1',
+    difficulty: 2, examWeight: 0.8, summary: null,
+    content: '匀速直线运动的 $s-t$ 图象是一条过原点的倾斜直线,其斜率 $k=\\dfrac{s}{t}=v$ 表示速度大小。',
+    meta: {
+      stars: 4, freq: '高频',
+      aiIntuition: '把数学正比例函数 $y=kx$ 的横纵轴换成时间 $t$ 与路程 $s$,斜率就是速度 $v$。',
+      imageSummary: '过原点的倾斜直线表示匀速直线运动;平行于 $t$ 轴的水平线段表示静止。',
+      quickCheck: { q: '在 $s-t$ 图象中,水平直线代表物体处于什么状态?', a: '路程 $s$ 不随时间 $t$ 变化,物体处于静止状态。' },
+      bookPages: [12],
+    },
+  },
+  {
+    id: 502, graphId: 5, code: 'PHY-KB-17-01-K01', name: '欧姆定律与 $I-U$ 图象',
+    parentCode: 'PHY-KB-17-01', level: 3, category: '知识点',
+    grade: '九年级', chapter: '第十七章 欧姆定律', section: '17.1',
+    difficulty: 3, examWeight: 0.95, summary: null,
+    content: '导体中的电流跟导体两端的电压成正比,跟导体的电阻成反比:$I=\\dfrac{U}{R}$。',
+    meta: { stars: 5, freq: '必考', bookPages: [184] },
+  },
+];
+
 // FIX2 问题2:能力/策略维度改用真实图谱全量节点(能力 41 / 策略 35),供三维标注选择器显示完整。
 // 30 题的 ability/strategy tag 从全量节点取叶子,保持 id/code/name 一致。
 export const kpNodes: KpNodeDto[] = [
@@ -151,8 +239,36 @@ export const kpNodes: KpNodeDto[] = [
     category: '知识点', grade: '初二', chapter: '第十九章 一次函数', section: `19.${i + 1}`,
     difficulty: 1 + (i % 3), examWeight: 0.6 + i * 0.05, summary: null, content: KP_CONTENT[i] ?? null,
   })),
+  ...kb53Nodes,
   ...abilityNodes,
   ...strategyNodes,
+];
+
+export const kpEdges: KpEdgeDto[] = [
+  {
+    id: 1, graphId: 4,
+    fromNodeId: 401, fromCode: 'MATH-KB-11-01-K01', fromName: '平面直角坐标系与点的坐标', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'prerequisite', confidence: 0.95, rationale: '描点画函数图象需先掌握平面直角坐标系中点的坐标表示', crossSubject: false,
+  },
+  {
+    id: 2, graphId: 4,
+    fromNodeId: 404, fromCode: 'MATH-KB-12-01-K01', fromName: '正比例函数与正比例关系', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'prerequisite', confidence: 0.92, rationale: '正比例函数是一次函数 b=0 的特例', crossSubject: false,
+  },
+  {
+    id: 3, graphId: 4,
+    fromNodeId: 403, fromCode: 'MATH-KB-12-02-F01', fromName: '待定系数法求一次函数解析式', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'related', confidence: 0.98, rationale: '主知识点:待定系数法依托一次函数解析式与坐标点求解', crossSubject: false,
+  },
+  {
+    id: 4, graphId: 5,
+    fromNodeId: 402, fromCode: 'MATH-KB-12-02-K01', fromName: '一次函数及其图象与性质', fromSubject: '数学',
+    toNodeId: 501, toCode: 'PHY-KB-01-01-K01', toName: '机械运动与 $s-t$ 图象', toSubject: '物理',
+    relation: 'prerequisite', confidence: 0.9, rationale: '物理匀速直线运动的 s-t 图象本质上是数学一次函数图象', crossSubject: true,
+  },
 ];
 
 /** 演示题打标用的叶子节点(level 2 优先,贴近真实标注粒度) */
@@ -334,7 +450,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原方向错误 —— 向下平移过的直线要把 b 加回去,应为 $b=4+4=8$,学生写成 $4-4$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   {
     answerId: 42, studentId: 5, studentName: '周子航', questionId: 4,
@@ -352,7 +468,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: false, comment: '两式相加应得 $2b\'=8$,学生解出 $k=4,b\'=5$,求解错误' },
       { step: 3, ok: false, comment: '未做还原,直接把平移后直线当作原直线' },
     ],
-    aiErrorTags: ['二元一次方程组求解', '还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['二元一次方程组求解', '还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   {
     answerId: 43, studentId: 4, studentName: '林小满', questionId: 4,
@@ -369,7 +485,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原时少加了平移量,应为 $y=5x+8$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   // 公式填空(含 LaTeX 参考答案)→ 与解答题同管线进待复核列表;作答用 TexText 渲染
   {
@@ -379,7 +495,7 @@ export const gradingAnswers: GradingItemDto[] = [
     textResponse: '由两点得 $k=\\dfrac{1}{2}$,$b=1$,故 $y=\\dfrac{1}{2}x+1$。',
     aiScore: 5,
     aiSteps: [{ step: 1, ok: true, comment: '$y=\\dfrac{1}{2}x+1$,与参考答案一致' }],
-    aiErrorTags: [], finalScore: null, comment: null,
+    aiErrorTags: [], finalScore: null, comment: null, errorCause: null,
   },
 ];
 

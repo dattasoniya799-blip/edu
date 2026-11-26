@@ -181,6 +181,7 @@ export async function dropFfOrg(orgId: bigint): Promise<void> {
   await raw.featureFlag.deleteMany({ where: { orgId } });
   await raw.aiCall.deleteMany({ where: { orgId } });
   await raw.masterySnapshot.deleteMany({ where: { orgId } });
+  await raw.reviewCard.deleteMany({ where: { orgId } });
   await raw.wrongBookEntry.deleteMany({ where: { orgId } });
   await raw.gradingRecord.deleteMany({ where: { orgId } });
   await raw.answer.deleteMany({ where: { orgId } });

@@ -97,11 +97,16 @@ describe('可点目标 ≥44px(min-h-touch)', () => {
     assertTouch44(host, '答题卡');
     for (const b of host.querySelectorAll('button')) expect(b.className).toMatch(/min-w-\[44px\]/);
   });
-  it('今日任务行动作按钮', () => {
+  it('今日任务行动作按钮（含 review 记忆复考）', () => {
     assertTouch44(
       mount(<TaskRow task={{ assignmentId: 2, kind: 'correction', title: '订正', questionCount: 3, dueAt: null, progress: { answered: 0, total: 3, status: 'not_started' } }} onOpen={noop} onReview={noop} />),
       '任务行',
     );
+    const reviewHost = mount(
+      <TaskRow task={{ assignmentId: 9, kind: 'review', title: '今日记忆复考单', questionCount: 2, dueAt: null, progress: { answered: 0, total: 2, status: 'not_started' } }} onOpen={noop} onReview={noop} />,
+    );
+    assertTouch44(reviewHost, '记忆复考任务行');
+    expect(reviewHost.textContent).toContain('记忆复考');
   });
   it('讲次时间线:订正/进入课堂(回看课件入口已删)', () => {
     const host = mount(<LessonTimeline items={timelineItems} correctionByLesson={{ 3: 2 }} onCorrect={noop} onEnterClass={noop} onOpenResult={noop} />);

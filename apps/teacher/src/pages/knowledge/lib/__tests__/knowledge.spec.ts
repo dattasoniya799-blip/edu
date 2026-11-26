@@ -8,10 +8,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
+import type { KpEdgeDto, KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 import { createClient } from '@jingyun/contracts';
 import { handlers } from '../../../../mocks/handlers';
-import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, graphTrack, graphTrackLabel, pickKnowledgeGraph } from '../knowledge';
+import {
+  curriculumGraphsForSubject, curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword,
+  graphOptionLabel, graphTrack, graphTrackLabel, partitionNodeEdges, pickKnowledgeGraph,
+} from '../knowledge';
 
 describe('双轨(2026-09-19):graphTrack / pickKnowledgeGraph(track)', () => {
   const g = (id: number, code: string, subject = '数学'): KpGraphDto => ({ id, code, graphType: 'curriculum_knowledge', subject, nodeCount: 0 });
@@ -28,6 +31,45 @@ describe('双轨(2026-09-19):graphTrack / pickKnowledgeGraph(track)', () => {
     expect(pickKnowledgeGraph(graphs, '数学', 'exam')?.id).toBe(3);
     expect(pickKnowledgeGraph(graphs, '化学', 'exam')?.id).toBe(4);
     expect(pickKnowledgeGraph([g(1, 'math_junior_pep_v1')], '数学', 'textbook')?.id).toBe(1);
+  });
+  it('《53知识清单》统一主干(kb53):教材轨默认优先选中,并标识清晰,旧图谱保留可切换', () => {
+    const withKb53 = [...graphs, g(5, 'math_junior_kb53_v2')];
+    expect(pickKnowledgeGraph(withKb53, '数学', 'textbook')?.id).toBe(5);
+    expect(graphTrackLabel({ code: 'math_junior_kb53_v2' })).toBe('《53知识清单》统一主干');
+    expect(graphOptionLabel({ code: 'math_junior_kb53_v2' })).toBe('《53知识清单》统一主干');
+    expect(curriculumGraphsForSubject(withKb53, '数学').map((x) => x.id)).toEqual([5, 1, 2, 3]);
+  });
+});
+
+describe('partitionNodeEdges(先修/后续支撑/关联关系归类)', () => {
+  const edges: KpEdgeDto[] = [
+    {
+      id: 1, graphId: 4,
+      fromNodeId: 401, fromCode: 'C1', fromName: '前置点', fromSubject: '数学',
+      toNodeId: 402, toCode: 'C2', toName: '当前点', toSubject: '数学',
+      relation: 'prerequisite', confidence: 0.9, rationale: null, crossSubject: false,
+    },
+    {
+      id: 2, graphId: 5,
+      fromNodeId: 402, fromCode: 'C2', fromName: '当前点', fromSubject: '数学',
+      toNodeId: 501, toCode: 'P1', toName: '物理支撑点', toSubject: '物理',
+      relation: 'prerequisite', confidence: 0.9, rationale: '跨学科', crossSubject: true,
+    },
+    {
+      id: 3, graphId: 4,
+      fromNodeId: 403, fromCode: 'F1', fromName: '关联方法', fromSubject: '数学',
+      toNodeId: 402, toCode: 'C2', toName: '当前点', toSubject: '数学',
+      relation: 'related', confidence: 0.95, rationale: null, crossSubject: false,
+    },
+  ];
+
+  it('精确区分前置先修、后续支撑(含跨科)与关联方法/题型', () => {
+    const p = partitionNodeEdges(edges, 402);
+    expect(p.prerequisites.map((x) => x.peerName)).toEqual(['前置点']);
+    expect(p.dependents.map((x) => ({ name: x.peerName, cross: x.crossSubject, subj: x.peerSubject }))).toEqual([
+      { name: '物理支撑点', cross: true, subj: '物理' },
+    ]);
+    expect(p.related.map((x) => x.peerName)).toEqual(['关联方法']);
   });
 });
 
@@ -117,5 +159,17 @@ describe('知识点树不被次要数据(内容包/资源/卷)拖垮(round3 #2)'
     // 次要数据:内容包确实 404(页面对其单独 catch,不影响树)
     await expect(api.get('/knowledge/content-packs', { query: { graphId: graph.id } }))
       .rejects.toMatchObject({ httpStatus: 404 });
+  });
+
+  it('GET /kp/edges 支持 includeCrossSubject 返回同图谱先修/关联与跨学科边', async () => {
+    const graphs = (await api.get('/kp/graphs')).data as KpGraphDto[];
+    const kb53 = pickKnowledgeGraph(graphs, '数学', 'textbook')!;
+    expect(kb53.code).toContain('kb53');
+
+    const withCross = (await api.get('/kp/edges', { query: { graphId: kb53.id, includeCrossSubject: true } })).data as KpEdgeDto[];
+    expect(withCross.some((e) => e.crossSubject)).toBe(true);
+
+    const withoutCross = (await api.get('/kp/edges', { query: { graphId: kb53.id, includeCrossSubject: false } })).data as KpEdgeDto[];
+    expect(withoutCross.every((e) => !e.crossSubject)).toBe(true);
   });
 });

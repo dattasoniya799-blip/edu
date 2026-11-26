@@ -25,6 +25,7 @@ import { ContextMiddleware } from './common/middleware/context.middleware';
 import { CourseModule } from './course/course.module';
 import { CoursewareModule } from './courseware/courseware.module';
 import { FeaturesModule } from './features/features.module';
+import { FlashcardModule } from './flashcard/flashcard.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { KpModule } from './kp/kp.module';
 import { LessonModule } from './lesson/lesson.module';
@@ -85,6 +86,7 @@ import { UploadModule } from './upload/upload.module';
     CoursewareModule,
     MasteryModule,
     WrongBookModule,
+    FlashcardModule,
     GradingModule,
     AttemptModule,
     ClassroomModule,

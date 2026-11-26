@@ -2,7 +2,7 @@
  * 环节④ 小结与下课(原型 s-class-end):end-hero + 本堂表现 + 课后任务 → 下课返回常规导航
  * 课后任务 = REST /student/assignments?status=pending(取数在 ClassroomPage,本组件纯展示)
  */
-import type { AssignmentDto } from '@jingyun/contracts';
+import type { AssignmentDto, AssignmentKind } from '@jingyun/contracts';
 import { Button, EmptyState, ProgressBar, Skeleton } from '@jingyun/ui';
 import { practiceStats, type ClassState } from './machine';
 
@@ -16,8 +16,8 @@ export interface SummarySegmentProps {
   preGrade?: boolean;
 }
 
-const KIND_LABEL: Record<string, string> = {
-  homework: '课后作业', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练', in_class: '随堂练',
+const KIND_LABEL: Record<AssignmentKind, string> = {
+  homework: '课后作业', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练', in_class: '随堂练', review: '记忆复考',
 };
 
 export function SummarySegment({ state, pendingTasks, onOpenTask, onExit, preGrade = false }: SummarySegmentProps) {

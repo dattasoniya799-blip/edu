@@ -86,6 +86,7 @@ enum AssignmentKind {
   correction
   wrong_redo
   consolidation
+  review
 }
 enum AttemptStatus {
   in_progress
@@ -163,6 +164,7 @@ model User {
   attempts     Attempt[]
   wrongBook    WrongBookEntry[]
   mastery      MasterySnapshot[]
+  reviewCards  ReviewCard[]
   featureAccess FeatureAccess[] // E1:beta 白名单成员
   @@unique([orgId, teacherNo])
   @@unique([orgId, studentNo])
@@ -329,6 +331,7 @@ model KpNode {
   abilityTags Json     @default("[]") @map("ability_tags")
   summary     String?
   content     String?                    // 教材图谱的详细内容(612 个节点有)
+  meta        Json     @default("{}")    // 《53知识清单》结构化扩展:星级/频度/纯图转写/直观导读/自测题/侧栏
   sourceRefs  Json     @default("[]") @map("source_refs")
   version     Int      @default(1)
   graph       KpGraph  @relation(fields: [graphId], references: [id])
@@ -336,6 +339,7 @@ model KpNode {
   edgesTo     KpEdge[] @relation("edge_to")
   tags        QuestionTag[]
   mastery     MasterySnapshot[]
+  reviewCards ReviewCard[]
   segments    LessonSegment[]
   resources    Resource[]        // 按知识点归档的课件
   contentPacks KpContentPack[]   // 内容包(@@unique([orgId,kpNodeId]) 保证每机构每节点至多一份)
@@ -406,6 +410,7 @@ model Question {
   options         QuestionOption[]
   tags            QuestionTag[]
   paperItems      PaperQuestion[]
+  reviewCards     ReviewCard[]
   @@index([orgId, subject, status])
   @@map("questions")
 }
@@ -559,6 +564,9 @@ model WrongBookEntry {
   wrongCount       Int         @default(1) @map("wrong_count")
   correctRedoCount Int         @default(0) @map("correct_redo_count") // 达 2 → cleared
   errorTags        Json        @default("[]") @map("error_tags")
+  errorCause       String?     @map("error_cause") @db.VarChar(16)    // reading/concept/calculation/method
+  errorCauseBy     String?     @map("error_cause_by") @db.VarChar(8)  // student/teacher
+  errorCauseAt     DateTime?   @map("error_cause_at")
   status           WrongStatus @default(open)
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime    @updatedAt @map("updated_at")
@@ -704,4 +712,34 @@ model FeatureAccess {
   user       User     @relation(fields: [userId], references: [id])
   @@unique([orgId, featureKey, userId])
   @@map("feature_access")
+}
+
+// ---------------- FSRS 科学记忆调度卡片(Stage 2 C-2,迁移 0006) ----------------
+model ReviewCard {
+  id            BigInt    @id @default(autoincrement())
+  orgId         BigInt    @map("org_id")
+  studentId     BigInt    @map("student_id")
+  cardKey       String    @map("card_key") @db.VarChar(64)    // kp:{kpNodeId} 或 wq:{questionId}
+  cardKind      String    @map("card_kind") @db.VarChar(24)   // kp_flashcard | wrong_question
+  kpNodeId      BigInt    @map("kp_node_id")
+  questionId    BigInt?   @map("question_id")
+  frontText     String    @map("front_text")
+  backText      String    @map("back_text")
+  state         Int       @default(0) @db.SmallInt            // ts-fsrs State: 0=New,1=Learning,2=Review,3=Relearning
+  due           DateTime  @default(now())
+  stability     Float     @default(0)
+  difficulty    Float     @default(0)
+  elapsedDays   Int       @default(0) @map("elapsed_days")
+  scheduledDays Int       @default(0) @map("scheduled_days")
+  reps          Int       @default(0)
+  lapses        Int       @default(0)
+  lastReview    DateTime? @map("last_review")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  student       User      @relation(fields: [studentId], references: [id])
+  kpNode        KpNode    @relation(fields: [kpNodeId], references: [id])
+  question      Question? @relation(fields: [questionId], references: [id])
+  @@unique([orgId, studentId, cardKey])
+  @@index([orgId, studentId, due])
+  @@map("review_cards")
 }

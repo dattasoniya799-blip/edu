@@ -5,8 +5,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as D from '../data';
 import {
-  StoreError, formatCorrectAnswer, getAttempt, isFormulaBlank, judge, lessonTimeline, listAssignments, listWrongBook,
-  normalizeBlank, putAnswer, redoAll, redoOne, reportView, resetStore, startAttempt, submitAttempt, todayView,
+  StoreError, createReviewAssignment, formatCorrectAnswer, getAttempt, isFormulaBlank, judge, lessonTimeline,
+  listAssignments, listWrongBook, normalizeBlank, putAnswer, rateFlashcard, redoAll, redoOne, reportView,
+  resetStore, startAttempt, submitAttempt, todayFlashcards, todayView, updateWrongCause,
 } from '../student-store';
 import { CLASS_SESSION_ID } from '../class-data';
 import { formatCorrectRate } from '../../lib/format';
@@ -273,5 +274,43 @@ describe('C3 #3:进课堂用该讲自己的 sessionId(发布即建会话)', () =
   });
   it('todayLesson(发布即建会话)带 sessionId 指向课堂会话', () => {
     expect(todayView().todayLesson.sessionId).toBe(CLASS_SESSION_ID);
+  });
+});
+
+describe('Stage 2 · FSRS 闪卡与错因归类 mock store', () => {
+  it('todayFlashcards 返回含《53》数理化公式与错题复考卡，评分后推进 due 并同步错题 nextReviewAt', () => {
+    const deck = todayFlashcards();
+    expect(deck.dueCount).toBe(5);
+    expect(deck.cards.some((c) => c.cardKind === 'wrong_question' && c.questionId === 13)).toBe(true);
+
+    const res = rateFlashcard(4, 'good');
+    expect(res.scheduledDays).toBeGreaterThanOrEqual(3);
+    const wrong13 = listWrongBook().find((w) => w.questionId === 13)!;
+    expect(wrong13.nextReviewAt).toBe(res.nextDue);
+    expect(todayFlashcards().dueCount).toBe(4);
+  });
+
+  it('createReviewAssignment 生成 kind=review 复考作业并出现在今日任务中', () => {
+    const asg = createReviewAssignment();
+    expect(asg.kind).toBe('review');
+    expect(asg.scoreCounted).toBe(false);
+    expect(asg.questionCount).toBeGreaterThan(0);
+    expect(todayView().tasks.some((t) => t.assignmentId === asg.id && t.kind === 'review')).toBe(true);
+  });
+
+  it('updateWrongCause 支持学生标记错因，教师定因不可覆盖（4090）', () => {
+    updateWrongCause(13, 'calculation');
+    expect(listWrongBook().find((w) => w.questionId === 13)).toMatchObject({
+      errorCause: 'calculation',
+      errorCauseBy: 'student',
+    });
+
+    // qid 4 在 seed 中由教师定因
+    try {
+      updateWrongCause(4, 'reading');
+      expect.unreachable();
+    } catch (e) {
+      expect((e as StoreError).code).toBe(4090);
+    }
   });
 });

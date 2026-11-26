@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>53 初中知识清单</title>
+<link rel="stylesheet" href="页面资源/katex/katex.min.css">
+<script src="页面资源/katex/katex.min.js"></script>
+<script src="页面资源/book.js"></script>
+<script src="页面资源/relations.js" onerror="window.REL=null"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--ink:#1d2330;--mute:#6b7280;--acc:#2563eb;--accbg:#eef3ff;--warn:#b45309;--good:#047857}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;font:14px/1.7 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:flex;flex-direction:column;height:100vh}
+header{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:7px 12px;background:#fff;border-bottom:1px solid var(--line);min-width:0}
+header h1{font-size:15px;margin:0;white-space:nowrap}
+.tabs{display:flex;gap:4px;flex:0 0 auto}
+.tabs button,.btn,.tgl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 11px;cursor:pointer;font:inherit;white-space:nowrap}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#crumb{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#crumb a{color:var(--acc);cursor:pointer}
+#crumb a:hover{text-decoration:underline}
+#crumb .gt{color:#9ca3af;margin:0 5px}
+#q{flex:0 1 230px;min-width:120px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit}
+.tgl{display:flex;flex:0 0 auto}
+.tgl button{border-radius:0;margin-left:-1px;color:#374151}
+.tgl button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.tgl button:last-child{border-radius:0 6px 6px 0}
+.tgl button.on{background:#1d2330;color:#fff;border-color:#1d2330}
+label.tg{font-size:13px;color:var(--mute);white-space:nowrap;cursor:pointer}
+#body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:48% 6px minmax(0,1fr) 0 0}
+.split{background:var(--line);cursor:col-resize;position:relative}
+.split:hover,.split.drag{background:#c7cdd6}
+.split.off{visibility:hidden;pointer-events:none}
+#nav{min-width:0;min-height:0;position:relative;background:#fbfaf7;display:flex;flex-direction:column;overflow:hidden}
+#nav.off{display:none}
+#gwrap{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+#svg{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#svg.grab{cursor:grabbing}
+#svg text{font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+#svg [data-act]{cursor:pointer}
+#svg .nearonly{display:none}
+#svg.near .nearonly{display:inline}
+#svg.near .faronly{display:none}
+#svg .chl:hover,#svg .kl:hover{fill:var(--acc)}
+#svg .kl.on{font-weight:700;fill:#1f1147}
+#svg .dim{opacity:.07}
+#svg:not(.near) circle.kd{stroke-width:5px}
+#zoom{position:absolute;right:10px;bottom:52px;display:flex;flex-direction:column;gap:4px}
+#zoom button{border:1px solid var(--line);background:#fff;border-radius:6px;min-width:42px;height:30px;cursor:pointer;font:inherit;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#zoom button:hover{border-color:var(--acc);color:var(--acc)}
+#legend{flex:0 0 auto;padding:5px 12px 6px;font-size:12px;color:var(--mute);line-height:1.7;border-top:1px solid var(--line);background:#fff}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 3px -1px 0}
+#legend i.h{background:#fff;border:2px solid #2f9b6b}
+#legend .sep{margin:0 7px;color:#d1d5db}
+#toc{flex:1;overflow:auto;background:#fff;padding:6px 0 40px}
+#toc .md{padding:10px 12px 2px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}
+#toc .md i{width:10px;height:10px;border-radius:2px;display:inline-block}
+#toc .ch{padding:4px 12px 2px 22px;font-weight:600;font-size:13px;cursor:pointer}
+#toc .ch .n{color:var(--mute);font-weight:400;margin-right:4px}
+#toc .sec{padding:2px 12px 2px 36px;font-size:13px;cursor:pointer;color:#374151;border-left:3px solid transparent}
+#toc .sec:hover,#toc .ch:hover,#toc .md:hover{background:#f3f4f6}
+#toc .sec.on{background:var(--accbg);border-left-color:var(--acc);color:var(--acc)}
+#toc .sec .c{float:right;color:var(--mute);font-size:11px}
+#toc .skip{color:var(--mute);font-weight:400}
+main{overflow:auto;padding:16px 22px 80px;min-width:0;background:var(--bg)}
+#page{overflow:auto;background:#e9ebef;display:flex;flex-direction:column;min-width:0}
+#page.off{display:none}
+.pbar{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:6px 10px;display:flex;gap:8px;align-items:center;font-size:13px;z-index:2}
+.pbar input{width:60px;font:inherit;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+#pimg{width:100%;display:block;cursor:zoom-in}
+#pimg.big{width:auto;max-width:none;cursor:zoom-out}
+.pmiss{padding:30px;color:var(--mute)}
+#tip{position:fixed;pointer-events:none;background:#1d2330;color:#fff;border-radius:6px;padding:4px 10px;font-size:13px;max-width:360px;display:none;z-index:9;line-height:1.5}
+h2{font-size:19px;margin:0 0 2px}
+.crumb{color:var(--mute);font-size:13px;margin-bottom:12px}
+h3{font-size:15px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.listed{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.listed>span{background:#f1f5f9;border-radius:4px;padding:0 8px;font-size:12px;color:#475569}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;scroll-margin-top:10px}
+.blk[data-id],.blk.ex,.blk.side{cursor:pointer}
+.blk[data-id]:hover,.blk.ex:hover,.blk.side:hover{border-color:#b9c3d3}
+.blk.hl{outline:2px solid #f59e0b;outline-offset:1px;box-shadow:0 0 0 5px rgba(245,158,11,.14)}
+.bh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:4px}
+.lab{font-weight:700;color:var(--acc)}
+.t{font-weight:600}
+.badge{font-size:11px;border-radius:4px;padding:0 6px;background:#f1f5f9;color:#475569;white-space:nowrap}
+.badge.kp{background:#e0edff;color:#1d4ed8}.badge.method{background:#dcfce7;color:#15803d}.badge.exam{background:#fef3c7;color:#b45309}.badge.side{background:#fce7f3;color:#be185d}.badge.ex{background:#ede9fe;color:#6d28d9}
+.stars{color:#f59e0b;letter-spacing:1px}
+.pg{margin-left:auto;font-size:12px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.pg:hover{color:var(--acc);text-decoration:underline}
+.body{white-space:normal;overflow-x:auto}
+.body table{border-collapse:collapse;margin:6px 0;font-size:13px}
+.body td,.body th{border:1px solid #cbd5e1;padding:3px 8px;vertical-align:middle}
+.body th{background:#f8fafc}
+img.fig{max-width:100%;max-height:260px;display:block;margin:6px 0;border:1px solid #eef0f3;border-radius:4px;background:#fff}
+td img.fig{max-height:120px;margin:2px auto}
+.figs{display:flex;flex-wrap:wrap;gap:8px}
+.sref{font-size:11px;background:#fce7f3;color:#be185d;border-radius:4px;padding:1px 5px;margin:0 2px;cursor:pointer;border:1px solid #fbcfe8;transition:all .15s}
+.sref:hover{background:#be185d;color:#fff;border-color:#be185d}
+.anno{color:#9a3412;background:#fff7ed;border-radius:3px;padding:0 3px}
+.anno-pill{display:inline-flex;align-items:center;font-size:10.5px;line-height:1.3;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fde68a;border-radius:9px;padding:0 5px;margin:0 2px;vertical-align:super;cursor:help}
+.anno-pill:hover{background:#f59e0b;color:#fff;border-color:#f59e0b}
+.anno-foot{margin-top:6px;padding:5px 9px;background:#fffbeb;border-left:3px solid #f59e0b;border-radius:4px;font-size:12.5px;color:#92400e;display:flex;flex-wrap:wrap;gap:3px 14px}
+.anno-foot span b{margin-right:3px;color:#b45309}
+.enrich{margin-top:8px;padding:8px 11px;border-radius:6px;font-size:13px;line-height:1.65}
+.enrich.imgsum{background:#f0f7ff;border:1px solid #bfdbfe;color:#1e3a8a}
+.enrich.imgsum .ek{font-weight:700;color:#1d4ed8;margin-bottom:3px;display:block;font-size:12px}
+.enrich.intu{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
+.enrich.intu .ek{font-weight:700;color:#15803d;margin-right:6px;font-size:12px}
+.enrich.pmeta{background:#faf5ff;border:1px solid #e9d5ff;color:#581c87;font-size:12.5px;padding:5px 10px}
+.qc{margin-top:6px;padding:7px 11px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:13px}
+.qc .qch{display:flex;align-items:baseline;gap:8px}
+.qc .qck{font-size:11.5px;font-weight:700;color:#4f46e5;background:#eef2ff;padding:0 6px;border-radius:4px;white-space:nowrap}
+.qc .qcb{margin-left:auto;font-size:12px;color:var(--acc);cursor:pointer;white-space:nowrap;user-select:none}
+.qc .qcb:hover{text-decoration:underline}
+.qc .qca{margin-top:5px;padding-top:5px;border-top:1px solid #e2e8f0;color:#0f766e}
+#dag{flex:1;overflow:auto;padding:14px 16px 50px;background:#fbfaf7}
+.dag-hd{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.dag-hd b{font-size:14.5px}
+.dag-hd .sm{display:block;margin-top:2px}
+.dag-sec{margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.dag-st{font-weight:700;font-size:13px;color:#1e293b;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.dag-lanes{display:flex;flex-direction:column;gap:8px}
+.dag-lvl{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;position:relative;padding-left:44px}
+.dag-lvl .lv-tag{position:absolute;left:0;top:6px;font-size:11px;color:var(--mute);font-weight:600;width:38px}
+.dag-node{background:#fff;border:1.5px solid #cbd5e1;border-radius:7px;padding:6px 10px;min-width:148px;max-width:260px;cursor:pointer;transition:all .15s;font-size:12.5px}
+.dag-node:hover{border-color:var(--acc);box-shadow:0 2px 6px rgba(37,99,235,.1)}
+.dag-node.on{border-color:#1f1147;background:#f5f3ff;box-shadow:0 0 0 3px rgba(31,17,71,.12)}
+.dag-node .dn-t{font-weight:600;color:var(--ink);line-height:1.4}
+.dag-node .dn-m{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;font-size:11px;color:var(--mute)}
+.dag-node .dn-p{margin-top:4px;padding-top:3px;border-top:1px dashed #e5e7eb;font-size:11px;color:#475569;line-height:1.45}
+.dag-ext{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.chip.xsub{border-color:#c084fc;background:#faf5ff;color:#6b21a8}
+.exs{margin:6px 0 2px 14px;border-left:3px solid #ede9fe;padding-left:10px}
+.ex{border-color:#e4e0f5}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 16px;margin:4px 0}
+.opt b{color:var(--mute);margin-right:4px}
+.ans{margin-top:6px;padding:6px 10px;background:#f0fdf4;border-radius:6px;font-size:13.5px}
+.ans .k{color:var(--good);font-weight:700;margin-right:6px}
+.ana{margin-top:4px;padding:6px 10px;background:#f8fafc;border-radius:6px;font-size:13.5px}
+.ana .k{color:var(--mute);font-weight:700;margin-right:6px}
+.note{margin-top:4px;font-size:13px;color:var(--warn)}
+.hideans .ans,.hideans .ana{display:none}
+.sm{font-size:12px;color:var(--mute)}
+.rel{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px}
+.rel .row{display:flex;gap:8px;margin:3px 0;align-items:baseline}
+.rel .k{flex:0 0 76px;color:var(--mute);font-weight:600}
+.rel .v{flex:1;display:flex;flex-wrap:wrap;gap:4px 6px}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:0 9px;background:#fff;cursor:pointer;line-height:1.7}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.chip.kp{border-color:#bcd0ff}.chip.exam{border-color:#f5d48a}.chip.method{border-color:#a7e3bf}
+.chip .w{color:var(--mute);font-size:12px;margin-left:4px}
+.chip .x{color:var(--mute);font-size:11px;margin-right:4px}
+.chip.soft{border-style:dashed}
+.root{color:var(--good)}
+.iid{font-size:11px;color:#b6bcc6;font-family:ui-monospace,Menlo,monospace}
+.res{cursor:pointer}
+.res:hover{border-color:var(--acc)}
+mark{background:#fde68a;padding:0}
+.empty{color:var(--mute);font-style:italic}
+/* 学科首页 */
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:12px 0 6px}
+.stat div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.stat b{display:block;font-size:22px;line-height:1.3}
+.stat span{color:var(--mute);font-size:12.5px}
+.hm{display:flex;align-items:center;gap:8px;cursor:pointer;scroll-margin-top:8px}
+.hm i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.hm span{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--mute)}
+.hm:hover{color:var(--acc)}
+.hch{background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 12px 8px}
+.hct{font-weight:600;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+.hct:hover{color:var(--acc)}
+.hct .sm{margin-left:auto;font-weight:400}
+.hss{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 14px;margin-top:3px}
+.hs{display:flex;gap:6px;align-items:baseline;cursor:pointer;font-size:13px;color:#374151;padding:1px 4px;border-radius:4px;min-width:0}
+.hs:hover{background:var(--accbg);color:var(--acc)}
+.hs .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs .sm{white-space:nowrap}
+.hmod.flash .hm{background:#fff7e0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>53 初中知识清单</h1>
+    <div class="tabs" id="tabs"></div>
+    <div id="crumb"></div>
+    <input id="q" placeholder="全库搜索：标题、正文、题干、出处、编号（回车）">
+    <div class="tgl"><button id="bG" class="on" title="左栏显示学科全景圆环">全景环</button><button id="bD" title="左栏显示本章先修与考法流向图">章节流向</button><button id="bT" title="左栏显示章节目录">目录</button><button id="bP" title="右栏显示原书页">原书页</button></div>
+    <label class="tg" title="将公式与正文中的行内批注收起为角标与底栏图例"><input type="checkbox" id="foldAnno" checked> 批注收起</label>
+    <label class="tg"><input type="checkbox" id="showAns" checked> 答案解析</label>
+  </header>
+  <div id="body">
+    <div id="nav">
+      <div id="gwrap">
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g id="cam"></g></svg>
+        <div id="zoom"><button data-z="in" title="放大">＋</button><button data-z="out" title="缩小">－</button><button data-z="all" title="看全部">全部</button></div>
+        <div id="legend"></div>
+      </div>
+      <div id="dag" hidden></div>
+      <div id="toc" hidden></div>
+    </div>
+    <div class="split" id="sp1" title="拖动调整宽度"></div>
+    <main id="main"></main>
+    <div class="split off" id="sp2" title="拖动调整宽度"></div>
+    <div id="page" class="off"><div class="pbar"><button class="btn" id="pprev">‹</button><span id="plab"></span><input id="pnum" type="number"><button class="btn" id="pnext">›</button><span class="sm">点图放大</span></div><img id="pimg" alt=""><div class="pmiss" id="pmiss" hidden>找不到这页的原书图片（需要和本页面同一文件夹下有「原书/页面图/」）</div></div>
+  </div>
+</div>
+<div id="tip"></div>
+<script>
+"use strict";
+const B = window.BOOK, HASREL = !!window.REL, REL = window.REL || {prereq:[], uses:[], roots:[]};
+const SUB = {math:"数学", physics:"物理", chem:"化学"}, PFX = {math:"MATH", physics:"PHY", chem:"CHE"}, LET = {kp:"K", method:"F", exam:"E"};
+// 模块：数学、物理按书里自带的模块划分；化学书里没有模块，按人教版上、下册分（沿用 知识图谱.html）
+const MODS = {
+  math: [["数与式",1,6],["方程与不等式",7,11],["函数",12,15],["图形的性质",16,24],["图形的变化",25,28],["统计与概率",29,31]],
+  physics: [["声学",1,1],["光学",2,3],["力学",4,11],["热学",12,14],["电（磁）学",15,20],["信息与能源",21,22]],
+  chem: [["九年级上册",1,7],["九年级下册",8,11],["专题突破",12,12]]
+};
+const PAL = ["#2f6fde","#0e9aa7","#7b52c7","#e07a1f","#d1437a","#3d9a4a"];
+const FQ = {"必考":"#c2410c","常考":"#f08a24","轮考":"#f7c58b"}, GREEN = "#2f9b6b";
+const PARSED = "原书/页面图/";
+const $ = id => document.getElementById(id), p2 = n => String(n).padStart(2, "0");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f1 = n => n.toFixed(1);
+const PI = Math.PI, TAU = 2*Math.PI;
+
+// ================= 数据：编号规则 = 学科-KB-章(book index)-节(从01)-类型+节内同类型序号 =================
+const IT = {}, IDOF = new Map(), CH = {math:[], physics:[], chem:[]}, CHI = {}, PRE = {}, NEXT = {}, USES = {}, USEDBY = {}, ROOT = new Set(REL.roots||[]);
+for(const s of Object.keys(SUB)) B[s].forEach((ch, ci) => { if(ch.index == null) return;
+  const c = {s, ci, index: ch.index, no: ch.no, title: ch.title, secs: [], kps: [], mod: MODS[s].findIndex(m => ch.index >= m[1] && ch.index <= m[2])};
+  ch.sections.forEach((sec, si) => { let k = 0; const cnt = {}, S = {si, no: sec.no, title: sec.title, kps: [], nex: sec.examples.length};
+    Object.values(sec.lists).forEach(L => L.items.forEach(it => { const el = "b" + (k++); if(!LET[it.type]) return;
+      cnt[it.type] = (cnt[it.type]||0) + 1;
+      const id = `${PFX[s]}-KB-${p2(ch.index)}-${p2(si+1)}-${LET[it.type]}${p2(cnt[it.type])}`;
+      IT[id] = {id, s, ci, si, el, type: it.type, title: it.title||"", label: it.label, freq: it.freq, stars: it.stars, tags: it.tags||[], no: it.no, chno: ch.no, ch: c, sec: S};
+      IDOF.set(it, id); if(it.type === "kp"){ S.kps.push(id); c.kps.push(id); } }));
+    c.secs.push(S); });
+  CH[s].push(c); CHI[s + ci] = c; });
+REL.prereq.forEach(e => { (PRE[e.to] = PRE[e.to]||[]).push(e); (NEXT[e.from] = NEXT[e.from]||[]).push(e); });
+REL.uses.forEach(u => { (USES[u.item] = USES[u.item]||[]).push(u); (USEDBY[u.kp] = USEDBY[u.kp]||[]).push(u); });
+const chName = c => c.title === "专题突破" ? c.title : "第" + c.no + "章 " + c.title;   // 化学「专题突破」不叫第二章
+const chNameCi = (s, ci) => { const c = CHI[s + ci]; return c ? chName(c) : B[s][ci].title; };
+const modOf = (s, ci) => { const c = CHI[s + ci]; return c ? c.mod : -1; };
+// 例题挂在哪个条目下（优先读精确绑定的 parent_id，回退按同节 type/no 匹配）
+function exParent(s, ci, si, i){
+  const sec = B[s][ci].sections[si], e = sec && sec.examples[i]; if(!e) return null;
+  if(e.parent_id && IT[e.parent_id]) return e.parent_id;
+  if(!e.parent || e.parent.no == null || !LET[e.parent.type]) return null;
+  for(const L of Object.values(sec.lists)) for(const it of L.items) if(it.type === e.parent.type && it.no === e.parent.no) return IDOF.get(it) || null;
+  return null;
+}
+
+// ================= 文本 =================
+function plain(t){
+  return String(t||"").replace(/\$([^$]*)\$/g, (m, f) => f.replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g,"")
+    .replace(/\\(?:mathrm|text|operatorname|mathbf)\s*\{([^{}]*)\}/g,"$1").replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,"$1/$2").replace(/\\sqrt\s*\{([^{}]*)\}/g,"√$1")
+    .replace(/\\neq|\\ne(?![a-z])/g,"≠").replace(/\\leqslant|\\leq|\\le(?![a-z])/g,"≤").replace(/\\geqslant|\\geq|\\ge(?![a-z])/g,"≥")
+    .replace(/\\triangle/g,"△").replace(/\\angle/g,"∠").replace(/\\Delta/g,"Δ").replace(/\\rho/g,"ρ").replace(/\\pi/g,"π").replace(/\\alpha/g,"α").replace(/\\beta/g,"β").replace(/\\theta/g,"θ")
+    .replace(/\\times/g,"×").replace(/\\cdot/g,"·").replace(/\\pm/g,"±").replace(/\\circ/g,"°").replace(/\\perp/g,"⊥").replace(/\\parallel/g,"∥").replace(/\\rightarrow|\\to(?![a-z])/g,"→")
+    .replace(/\^\{?2\}?/g,"²").replace(/\^\{?3\}?/g,"³").replace(/\^\{?°\}?/g,"°").replace(/_\{([^{}]*)\}/g,"$1").replace(/_/g,"").replace(/\\[a-zA-Z]+/g,"").replace(/[{}]/g,"")).replace(/\s+/g,"");
+}
+const cut = (t, n) => { t = plain(t); return t.length <= n ? t : t.slice(0, Math.max(1, n - 1)) + "…"; };
+// 宽度估计：汉字 1，ASCII 0.58
+const wlen = t => { let n = 0; for(const ch of t) n += ch.charCodeAt(0) < 0x2000 ? 0.58 : 1; return n; };
+function fitText(t, maxW){ if(wlen(t) <= maxW) return t; let o = ""; for(const ch of t){ if(wlen(o + ch) > maxW - 1) break; o += ch; } return o + "…"; }
+
+// 内容渲染：公式 / 表格 / 加粗 / 图 / 侧栏悬浮跳转 / 批注角标收起
+let FOLD_ANNO = true;
+function rich(text, s, used, annos, sideMap){
+  if(!text) return "";
+  const math = [], mathRaw = [];
+  let t = String(text).replace(/\$\$([\s\S]+?)\$\$|\$((?:\\\$|[^$])+?)\$/g, (m, a, b) => {
+    let h; try{ h = katex.renderToString(a || b, {displayMode: !!a, throwOnError:false, strict:false}); }catch(e){ h = esc(m); }
+    mathRaw.push(a || b); math.push(h); return "\u0000" + (math.length - 1) + "\u0000";
+  });
+  t = t.replace(/>\s*\n\s*</g, "><");
+  t = esc(t);
+  t = t.replace(/&lt;(\/?)(table|thead|tbody|tr|td|th|br)((?:\s+(?:colspan|rowspan)=&quot;\d+&quot;)*)\s*\/?&gt;/g,
+        (m, sl, tag, at) => "<" + sl + tag + at.replace(/&quot;/g, '"') + ">");
+  t = t.replace(/\*\*([\s\S]+?)\*\*/g, "<b>$1</b>");
+  t = t.replace(/\[图:([^\]]+)\]/g, (m, id) => { used && used.add(id); return `<img class="fig" loading="lazy" src="数据/figs/${s}/${id}.jpg" title="${id}">`; });
+  t = t.replace(/\[侧(\d+)\]/g, (m, n) => {
+    const tip = sideMap && sideMap[n] ? ` data-tip="${esc(sideMap[n])}"` : ` data-tip="点击跳转到本节侧栏 侧${n}"`;
+    return `<span class="sref" data-sref="${n}"${tip}>侧${n}</span>`;
+  });
+  t = t.replace(/〔批注：([\s\S]*?)〕/g, (m, c) => {
+    const rendered = c.replace(/\u0000(\d+)\u0000/g, (mm, i) => math[+i]);
+    if(FOLD_ANNO && annos){
+      annos.push(rendered);
+      const idx = annos.length;
+      const tipTxt = plain(c.replace(/\u0000(\d+)\u0000/g, (mm, i) => "$" + mathRaw[+i] + "$"));
+      return `<span class="anno-pill" data-tip="批注${idx}：${esc(tipTxt)}">注${idx}</span>`;
+    }
+    return `<span class="anno">〔批注：${rendered}〕</span>`;
+  });
+  t = t.replace(/\n/g, "<br>");
+  return t.replace(/\u0000(\d+)\u0000/g, (m, i) => math[+i]);
+}
+function figsLeft(b, s, used){
+  const all = [...(b.figures||[]), ...(b.stem_figures||[]), ...(b.analysis_figures||[])].map(f => typeof f === "string" ? f : f.id).filter(Boolean);
+  const left = all.filter(id => !used.has(id));
+  return left.length ? `<div class="figs">${left.map(id => `<img class="fig" loading="lazy" src="数据/figs/${s}/${id}.jpg" title="${id}">`).join("")}</div>` : "";
+}
+const pgTag = b => b.pages ? `<span class="pg" data-p="${b.pages[0]}">PDF p${b.pages.join("–")}${b.book_pages && b.book_pages[0] != null ? " · 书页 " + b.book_pages.join("–") : ""}</span>` : "";
+const QT = {single:"单选", multi:"多选", blank:"填空", solution:"解答"};
+const LABEL = {kp:"知识点", method:"方法", exam:"考法"};
+
+// ---------- 关系行 ----------
+function chip(id, here, extra, cls){
+  const t = IT[id]; if(!t) return `<span class="chip">${esc(id)}</span>`;
+  const xsub = t.s !== here.s;
+  const where = (xsub ? "跨科·" + SUB[t.s] + " " : "") + ((xsub || t.ci !== here.ci) ? chName(t.ch) : "");
+  return `<span class="chip ${t.type} ${xsub ? "xsub " : ""}${cls||""}" data-go="${id}" title="${id}">${where ? `<span class="x">${esc(where)}</span>` : ""}${rich(t.title, t.s)}${extra||""}</span>`;
+}
+function relHTML(b){
+  const id = IDOF.get(b); if(!HASREL || !id) return "";
+  const here = IT[id], row = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  let h = "";
+  if(b.type === "kp"){
+    const pre = PRE[id]||[], nx = NEXT[id]||[], ub = USEDBY[id]||[];
+    h += row("前置", pre.length ? pre.map(e => chip(e.from, here, `<span class="w">${e.strength === "soft" ? "最好先会 · " : ""}${esc(e.why||"")}</span>`, e.strength === "soft" ? "soft" : "")).join("") : (ROOT.has(id) ? '<span class="root">起点（只需小学知识或生活常识）</span>' : '<span class="empty">未写</span>'));
+    if(nx.length) h += row("学完能学", nx.map(e => chip(e.to, here, "", e.strength === "soft" ? "soft" : "")).join(""));
+    const ex = ub.filter(u => IT[u.item] && IT[u.item].type === "exam"), me = ub.filter(u => IT[u.item] && IT[u.item].type === "method");
+    if(ex.length) h += row("考点考法", ex.map(u => chip(u.item, here, u.role === "aux" ? '<span class="w">辅</span>' : "")).join(""));
+    if(me.length) h += row("方法", me.map(u => chip(u.item, here, u.role === "aux" ? '<span class="w">辅</span>' : "")).join(""));
+  } else {
+    const us = (USES[id]||[]).slice().sort((a, b) => (a.role === "main" ? 0 : 1) - (b.role === "main" ? 0 : 1));
+    h += row("用到知识点", us.length ? us.map(u => chip(u.kp, here, `<span class="w">${u.role === "main" ? "主" : "辅"}</span>`)).join("") : '<span class="empty">未写</span>');
+  }
+  return `<div class="rel">${h}</div>`;
+}
+function enrichHTML(b, s){
+  let h = "";
+  if(b.image_summary) h += `<div class="enrich imgsum"><span class="ek">📐 图示结构化精要（教研转写 · 供检索与导学）</span>${rich(b.image_summary, s)}</div>`;
+  if(b.ai_intuition) h += `<div class="enrich intu"><span class="ek">💡 直观导读</span>${rich(b.ai_intuition, s)}</div>`;
+  if(b.pedagogical_meta && b.pedagogical_meta.pedagogical_note) h += `<div class="enrich pmeta"><b>📌 体系说明：</b>${esc(b.pedagogical_meta.pedagogical_note)}</div>`;
+  if(b.quick_check && b.quick_check.q){
+    h += `<div class="qc"><div class="qch"><span class="qck">⚡ 自测</span><span>${rich(b.quick_check.q, s)}</span><span class="qcb" data-qctog="1">查看答案</span></div><div class="qca" hidden><b>解析：</b>${rich(b.quick_check.a, s)}</div></div>`;
+  }
+  return h;
+}
+function blockHTML(b, s, id, sideMap){
+  const used = new Set(), annos = [];
+  let head = "";
+  if(b.type === "kp") head = `<span class="badge kp">知识点</span><span class="lab">${b.no ?? ""}</span><span class="t">${esc(b.title||"")}</span>${b.stars ? `<span class="stars">${"★".repeat(b.stars)}</span>` : ""}${(b.tags||[]).map(x => `<span class="badge">${esc(x)}</span>`).join("")}`;
+  else if(b.type === "method") head = `<span class="badge method">方法</span><span class="lab">${b.no ?? ""}</span><span class="t">${esc(b.title||"")}</span>`;
+  else if(b.type === "exam") head = `<span class="badge exam">${b.label||"考法"}</span><span class="lab">${b.no ?? ""}</span><span class="t">${esc(b.title||"")}</span>${b.freq ? `<span class="badge">${esc(b.freq)}</span>` : ""}`;
+  else if(b.type === "side") head = `<span class="badge side">侧${b.no ?? ""}</span><span class="t">${esc(b.kind||"")}${b.title ? " · " + esc(b.title) : ""}</span>`;
+  else if(b.type === "other") head = `<span class="badge">${esc(b.kind||"其他")}</span>`;
+  const rawBody = (b.body||"").trim() ? `<div class="body">${rich(b.body, s, used, annos, sideMap)}</div>` : (b.type === "exam" ? "" : `<div class="body empty">（无正文）</div>`);
+  const afoot = annos.length ? `<div class="anno-foot">${annos.map((c, i) => `<span><b>[注${i+1}]</b>${c}</span>`).join("")}</div>` : "";
+  const iid = IDOF.get(b);
+  const sno = b.type === "side" && b.no != null ? ` data-sno="${b.no}"` : "";
+  return `<div class="blk ${b.type}" id="${id}"${iid ? ` data-id="${iid}"` : ""}${sno}><div class="bh">${head}${iid ? `<span class="iid">${iid}</span>` : ""}${pgTag(b)}</div>${rawBody}${afoot}${figsLeft(b, s, used)}${enrichHTML(b, s)}${relHTML(b)}</div>`;
+}
+function exHTML(e, s, id, sideMap){
+  const used = new Set(), annos = [];
+  let h = `<div class="blk ex" id="${id}"><div class="bh"><span class="badge ex">例${e.no ?? ""}</span><span class="badge">${QT[e.qtype]||e.qtype}</span>`;
+  if(e.source) h += `<span class="badge">${esc(e.source)}</span>`;
+  if(e.difficulty_est) h += `<span class="sm">难度 ${e.difficulty_est}</span>`;
+  if(e.answer_place === "sidebar") h += `<span class="sm">答案在侧栏</span>`;
+  h += pgTag(e) + `</div><div class="body">${rich(e.stem, s, used, annos, sideMap) || '<span class="empty">（无题干）</span>'}</div>`;
+  if(e.options && e.options.length) h += `<div class="opts">${e.options.map(o => `<div class="opt"><b>${o.label}.</b>${rich(o.text, s, used, annos, sideMap)}${o.figure ? `<img class="fig" loading="lazy" src="数据/figs/${s}/${typeof o.figure === "string" ? o.figure : o.figure.id}.jpg">` : ""}</div>`).join("")}</div>`;
+  let a = "";
+  if(e.answer_parts && e.answer_parts.length > 1) a = e.answer_parts.map((x, i) => `<span class="badge">空${i+1}</span> ${rich(x, s, used, annos, sideMap)}`).join("　");
+  else if(e.answer) a = rich(e.answer, s, used, annos, sideMap);
+  h += a ? `<div class="ans"><span class="k">答案</span>${a}</div>` : (e.qtype === "solution" ? "" : `<div class="ans"><span class="k">答案</span><span class="empty">原书未单列（见解析）</span></div>`);
+  if(e.analysis) h += `<div class="ana"><span class="k">解析</span>${rich(e.analysis, s, used, annos, sideMap)}</div>`;
+  if(annos.length) h += `<div class="anno-foot">${annos.map((c, i) => `<span><b>[注${i+1}]</b>${c}</span>`).join("")}</div>`;
+  if(e.note) h += `<div class="note">${rich(e.note, s, used)}</div>`;
+  return h + figsLeft(e, s, used) + `</div>`;
+}
+
+// ================= 内容栏 =================
+function renderSection(){
+  const s = S.s, ch = B[s][S.ci];
+  if(S.si == null){ // 封面/速查等不导入的章
+    $("main").innerHTML = `<h2>${esc(ch.title)}</h2><div class="crumb">${SUB[s]} · 起始页之前的内容（封面、目录、速查表等），导入时跳过</div>` +
+      (ch.others.map((o, i) => blockHTML(o, s, "o" + i)).join("") || '<p class="empty">无内容</p>');
+    if(ch.others[0] && ch.others[0].pages) setPage(s, ch.others[0].pages[0]); return;
+  }
+  const sec = ch.sections[S.si];
+  const sideMap = {};
+  sec.sides.forEach(sd => { if(sd.no != null) sideMap[sd.no] = `侧${sd.no} ${sd.kind||""}${sd.title ? "·" + sd.title : ""}：${cut(sd.body||"", 110)}`; });
+  let h = `<h2>${esc(sec.no||"")} ${esc(sec.title||"")}</h2><div class="crumb">${SUB[s]} · ${esc(chNameCi(s, S.ci))} · 起始 PDF p${sec.page}</div>`;
+  const placed = new Set();
+  const exUnderItem = it => {
+    const iid = IDOF.get(it);
+    return sec.examples.map((e, i) => [e, i]).filter(([e, i]) => !placed.has(i) && ((iid && e.parent_id === iid) || (it.no != null && e.parent && e.parent.type === it.type && e.parent.no === it.no)));
+  };
+  const exUnderSide = sd => sec.examples.map((e, i) => [e, i]).filter(([e, i]) => !placed.has(i) && sd.no != null && e.parent && e.parent.type === "side" && e.parent.no === sd.no);
+  const exBlock = list => list.length ? `<div class="exs">${list.map(([e, i]) => { placed.add(i); return exHTML(e, s, "e" + i, sideMap); }).join("")}</div>` : "";
+  let k = 0;
+  for(const [name, L] of Object.entries(sec.lists)){
+    h += `<h3>${esc(name)}</h3>`;
+    if(L.listed && L.listed.length) h += `<div class="listed">${L.listed.map(x => `<span>${esc(x.label||"")} ${rich(x.title||"", s)}</span>`).join("")}</div>`;
+    for(const it of L.items){ h += blockHTML(it, s, "b" + (k++), sideMap); h += exBlock(exUnderItem(it)); }
+    const loose = L.examples.map(e => [e, sec.examples.indexOf(e)]).filter(([e, i]) => i >= 0 && !placed.has(i));
+    if(loose.length) h += `<div class="sm" style="margin:8px 0 0 14px">本清单下、未挂到具体条目的例题：</div>` + exBlock(loose);
+  }
+  if(sec.sides.length){
+    h += `<h3>侧栏（${sec.sides.length}）</h3>`;
+    sec.sides.forEach((sd, i) => { h += blockHTML(sd, s, "s" + i, sideMap); h += exBlock(exUnderSide(sd)); });
+  }
+  const rest = sec.examples.map((e, i) => [e, i]).filter(([e, i]) => !placed.has(i));
+  if(rest.length) h += `<h3>其他例题（${rest.length}）</h3>` + exBlock(rest);
+  if(sec.others && sec.others.length) h += `<h3>其他</h3>` + sec.others.map((o, i) => blockHTML(o, s, "o" + i, sideMap)).join("");
+  $("main").innerHTML = h;
+  setPage(s, sec.page);
+}
+function renderHome(){
+  const s = S.s, ids = Object.values(IT).filter(t => t.s === s), n = ty => ids.filter(t => t.type === ty).length;
+  let nex = 0, nsec = 0, nside = 0; CH[s].forEach(c => B[s][c.ci].sections.forEach(sec => { nex += sec.examples.length; nsec++; nside += sec.sides.length; }));
+  const npre = REL.prereq.filter(e => IT[e.to] && IT[e.to].s === s).length;
+  let h = `<h2>${SUB[s]} · 全貌</h2><div class="crumb">《53 初中知识清单》${SUB[s]} · ${MODS[s].length} 个模块 · ${CH[s].length} 章 · ${nsec} 节。点任何一项进入；左边图谱是同一套数据，两边联动。</div>
+    <div class="stat"><div><b>${n("kp")}</b><span>知识点</span></div><div><b>${n("method")}</b><span>方法</span></div><div><b>${n("exam")}</b><span>考点考法</span></div><div><b>${npre}</b><span>前置关系</span></div><div><b>${nex}</b><span>例题</span></div><div><b>${nside}</b><span>侧栏</span></div></div>`;
+  MODS[s].forEach((m, mi) => { const chs = CH[s].filter(c => c.mod === mi), col = PAL[mi % PAL.length];
+    h += `<section class="hmod" id="mod-${mi}"><h3 class="hm" data-mod="${mi}" style="border-color:${col}"><i style="background:${col}"></i>${esc(m[0])}<span>${chs.length} 章 · ${chs.reduce((a, c) => a + c.kps.length, 0)} 个知识点</span></h3>`;
+    chs.forEach(c => { const secs = B[s][c.ci].sections, ne = secs.reduce((a, x) => a + x.examples.length, 0);
+      h += `<div class="hch"><div class="hct" data-c="${c.ci}">${esc(chName(c))}<span class="sm">${secs.length} 节 · ${c.kps.length} 个知识点 · ${ne} 道例题</span></div><div class="hss">` +
+        secs.map((sec, si) => `<div class="hs" data-c="${c.ci}" data-i="${si}" title="${esc((sec.no||"") + " " + (sec.title||""))}"><span class="nm">${esc(sec.no||"")} ${esc(sec.title||"")}</span><span class="sm">${c.secs[si].kps.length} 知识点 · ${sec.examples.length} 题</span></div>`).join("") + `</div></div>`; });
+    h += `</section>`; });
+  const skip = B[s].map((ch, ci) => [ch, ci]).filter(([ch]) => ch.index == null);
+  if(skip.length) h += `<h3>未导入的部分</h3>` + skip.map(([ch, ci]) => `<div class="hch"><div class="hct" data-c="${ci}">${esc(ch.title)}<span class="sm">封面、目录、速查表等 · ${ch.others.length} 块</span></div></div>`).join("");
+  $("main").innerHTML = h;
+}
+function renderContent(){ if(S.ci == null) renderHome(); else renderSection(); $("main").scrollTop = 0; }
+
+// ---------- 搜索（三科一起，含纯图转写与导读） ----------
+let INDEX = null, searching = false;
+function buildIndex(){
+  INDEX = [];
+  for(const s of Object.keys(SUB)) B[s].forEach((ch, ci) => ch.sections.forEach((sec, si) => {
+    const add = (b, id, sel) => INDEX.push({s, ci, si, id, sel, b, txt: [IDOF.get(b), b.title, b.body, b.image_summary, b.ai_intuition, b.quick_check && b.quick_check.q, b.quick_check && b.quick_check.a, b.stem, b.answer, b.analysis, b.source, b.kind, ...(b.options||[]).map(o => o.text)].filter(Boolean).join(" ").replace(/<[^>]+>/g," ").replace(/\*\*/g,"").replace(/\[图:[^\]]+\]/g,"［图］").replace(/\s+/g," ")});
+    let k = 0; Object.values(sec.lists).forEach(L => L.items.forEach(it => { const el = "b" + (k++); add(it, el, IDOF.get(it) || el); }));
+    sec.sides.forEach((x, i) => add(x, "s" + i, "s" + i)); sec.examples.forEach((x, i) => add(x, "e" + i, "e" + i));
+  }));
+}
+function search(q){
+  q = q.trim(); if(!q){ searching = false; renderContent(); return; }
+  if(!INDEX) buildIndex();
+  searching = true;
+  const hits = INDEX.filter(r => r.txt.includes(q));
+  const mk = t => { const i = t.indexOf(q); const a = Math.max(0, i - 40); return esc(t.slice(a, i)) + "<mark>" + esc(q) + "</mark>" + esc(t.slice(i + q.length, i + q.length + 80)); };
+  const nm = b => b.type === "example" ? "例" + (b.no ?? "") : b.type === "side" ? "侧" + (b.no ?? "") + " " + (b.kind||"") : (LABEL[b.type]||b.type) + (b.no ?? "") + " " + (b.title||"");
+  $("main").innerHTML = `<h2>搜索「${esc(q)}」</h2><div class="crumb">共 ${hits.length} 条${hits.length > 300 ? "，只显示前 300 条" : ""}（三科一起搜；Esc 返回）</div>` +
+    hits.slice(0, 300).map((r, i) => { const sec = B[r.s][r.ci].sections[r.si];
+      return `<div class="blk res" data-r="${i}"><div class="bh"><span class="badge">${SUB[r.s]}</span><span class="t">${esc(nm(r.b))}</span><span class="sm">${esc(chNameCi(r.s, r.ci))} › ${esc(sec.no||"")} ${esc(sec.title||"")}</span><span class="pg" style="pointer-events:none">p${(r.b.pages||[]).join("–")}</span></div><div class="sm">${mk(r.txt)}</div></div>`; }).join("");
+  $("main").scrollTop = 0;
+  search.hits = hits;
+}
+
+// ---------- 原书页 ----------
+const PAGES = {}; let page = {s:"math", p:1}, pageShown = null;
+function maxPage(s){ if(!PAGES[s]){ let m = 0; const f = o => { if(Array.isArray(o)) o.forEach(f); else if(o && typeof o === "object"){ if(o.pages) m = Math.max(m, ...o.pages); Object.values(o).forEach(f); } }; f(B[s]); PAGES[s] = m; } return PAGES[s]; }
+function setPage(s, p){ if(!p) return; p = Math.max(1, Math.min(maxPage(s), p)); page = {s, p}; loadPage(); }
+function loadPage(){
+  if(!UI.page) return; const key = page.s + page.p; if(pageShown === key) return; pageShown = key;
+  $("plab").textContent = SUB[page.s] + " PDF 页"; $("pnum").value = page.p;
+  $("pmiss").hidden = true; $("pimg").hidden = false;
+  $("pimg").src = PARSED + page.s + "/p" + String(page.p).padStart(3, "0") + ".jpg";
+}
+$("pimg").onerror = () => { $("pimg").hidden = true; $("pmiss").hidden = false; };
+$("pimg").onclick = () => $("pimg").classList.toggle("big");
+$("pprev").onclick = () => setPage(page.s, page.p - 1);
+$("pnext").onclick = () => setPage(page.s, page.p + 1);
+$("pnum").onchange = () => setPage(page.s, +$("pnum").value);
+
+// ================= 图谱：一个学科永远是完整的一整圈 =================
+const R = 1000;                 // 知识点圆点所在半径（世界坐标）
+const RLAB = R + 11, RCB0 = R + 186, RCB1 = R + 207, RMB0 = R + 215, RMB1 = R + 300, ROUT = R + 300;
+const RCH = R - 26, RARC = 330; // 远景：章名从 RCH 向内写；章与章的箭头端点在 RARC
+const NEAR = 0.58;              // 缩放倍数 ≥ NEAR 时显示知识点名字和小圆点
+const P = (r, a) => [r*Math.sin(a), -r*Math.cos(a)];
+let G = null, uid = 0;
+function band(r0, r1, a0, a1, attrs){
+  const [x1,y1] = P(r1,a0), [x2,y2] = P(r1,a1), [x3,y3] = P(r0,a1), [x4,y4] = P(r0,a0), lg = a1 - a0 > PI ? 1 : 0;
+  return `<path d="M${f1(x1)},${f1(y1)} A${r1},${r1} 0 ${lg} 1 ${f1(x2)},${f1(y2)} L${f1(x3)},${f1(y3)} A${r0},${r0} 0 ${lg} 0 ${f1(x4)},${f1(y4)}Z" ${attrs}/>`;
+}
+// 沿圆弧写字：正反两条路径都画好，镜头转动后由 orient() 选择，保证字永远是正的
+function arcText(r, a0, a1, text, fs, minFs, attrs, cls){
+  const id = "ap" + (uid++), len = r*(a1 - a0)*0.94; text = plain(text);
+  if(wlen(text)*fs > len){ fs = Math.max(minFs, len/wlen(text)); if(wlen(text)*fs > len) text = fitText(text, len/fs); }
+  if(!text || text === "…") return "";
+  const lg = a1 - a0 > PI ? 1 : 0, [x1,y1] = P(r, a0), [x2,y2] = P(r, a1);
+  const defs = `<path id="${id}" d="M${f1(x1)},${f1(y1)} A${r},${r} 0 ${lg} 1 ${f1(x2)},${f1(y2)}"/><path id="${id}r" d="M${f1(x2)},${f1(y2)} A${r},${r} 0 ${lg} 0 ${f1(x1)},${f1(y1)}"/>`;
+  return `<defs>${defs}</defs><text class="al ${cls||""}" data-a="${(a0 + a1)/2}" data-pid="${id}" font-size="${f1(fs)}" dy="0.35em" pointer-events="none" ${attrs}><textPath href="#${id}" xlink:href="#${id}" startOffset="50%" text-anchor="middle">${esc(text)}</textPath></text>`;
+}
+// 沿半径写字（inward=从 r 向圆心写）；朝向由 orient() 按镜头旋转后的角度设置
+function radial(r, a, text, fs, attrs, cls, inward){
+  const [x,y] = P(r, a);
+  return `<text class="rl ${cls||""}" data-a="${a}" data-x="${f1(x)}" data-y="${f1(y)}"${inward ? ' data-in="1"' : ""} x="${f1(x)}" y="${f1(y)}" font-size="${f1(fs)}" dy="0.35em" ${attrs}>${esc(text)}</text>`;
+}
+function curve(a, b, r0, r1, attrs){
+  const [x1,y1] = P(r0,a), [x2,y2] = P(r1,b); let d = Math.abs(a - b); d = Math.min(d, TAU - d); const pull = 0.1 + 0.72*(1 - d/PI);
+  return `<path d="M${f1(x1)},${f1(y1)} Q${f1((x1+x2)/2*pull)},${f1((y1+y2)/2*pull)} ${f1(x2)},${f1(y2)}" fill="none" ${attrs}/>`;
+}
+const marker = (id, col, op) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="${col}" opacity="${op||1}"/></marker>`;
+const itemTip = (it, u, s) => (it.s !== s ? SUB[it.s] + " · " : "") + (it.type === "exam" ? (it.label||"考点考法") : "方法") + "：" + plain(it.title) + (it.freq ? "（" + it.freq + "）" : "") + (u.role === "aux" ? " · 辅" : " · 主");
+
+function buildGraph(s){
+  uid = 0;
+  const chs = CH[s], mods = MODS[s], GC = 1.5, GM = 4, wt = c => Math.max(c.kps.length, 4);
+  const units = chs.reduce((n, c) => n + wt(c), 0) + GC*(chs.length - mods.length) + GM*mods.length, slot = TAU/units, slotLen = slot*R;
+  const kfs = Math.min(15, slotLen*0.8), kdot = Math.min(7, slotLen*0.4), cols = Math.max(1, Math.min(3, Math.floor(slotLen/6.3)));
+  const step = 6.3, sm = 2.5;
+  const g = {s, KP: {}, UP: {}, chAng: {}, modAng: [], kdot, depth: {}};
+  let a = GM*slot/2, defs = "", bands = "", far = "", nearL = "", small = "", dots = "", labs = "", farLab = "";
+  mods.forEach((m, mi) => { const col = PAL[mi % PAL.length], m0 = a; defs += marker("ar" + mi, col);
+    chs.filter(c => c.mod === mi).forEach((c, k) => {
+      const span = slot*wt(c), a0 = a, a1 = a + span; g.chAng[c.ci] = [a0, a1];
+      bands += band(RCB0, RCB1, a0, a1, `fill="${col}" opacity="${k % 2 ? .62 : .95}" data-act="ch" data-ch="${c.ci}" data-tip="${esc(chName(c))} · ${c.kps.length} 个知识点（点击对准）"`);
+      labs += arcText((RCB0 + RCB1)/2, a0, a1, chName(c), 13.5, 9, `fill="#fff" font-weight="700"`, "nearonly");
+      // 远景章名：从圆点内侧向圆心写，字号按这一章的角宽自适应
+      const t = c.title === "专题突破" ? c.title : c.no + " " + c.title, L = wlen(t), th = span;
+      let fs = Math.min(52, RCH*th/(1.15 + L*th), (RCH - RARC - 24)/L);
+      farLab += radial(RCH, (a0 + a1)/2, t, fs, `fill="#222" data-act="ch" data-ch="${c.ci}" data-tip="点击对准${esc(chName(c))}（${c.kps.length} 个知识点）"`, "chl faronly", true);
+      c.kps.forEach((id, j) => { const aa = a0 + span*(j + .5)/c.kps.length, T = IT[id], [x,y] = P(R, aa);
+        dots += `<circle class="kd" cx="${f1(x)}" cy="${f1(y)}" r="${f1(kdot)}" fill="${col}" stroke="${col}" stroke-width="0" data-act="sel" data-id="${id}" data-tip="${esc(plain(T.title))} · ${esc(chName(c))}"/>`;
+        const n = Math.floor(168/(kfs*1.02));
+        labs += radial(RLAB + kdot*0.3, aa, fitText(plain(T.title), n), kfs, `fill="#222" data-act="sel" data-id="${id}" data-tip="${esc(plain(T.title))}"`, "kl nearonly");
+        const at = (USEDBY[id]||[]).filter(u => IT[u.item]).sort((p, q) => (IT[p.item].type === "exam" ? 0 : 1) - (IT[q.item].type === "exam" ? 0 : 1) || (p.role === "main" ? 0 : 1) - (q.role === "main" ? 0 : 1));
+        const nc = Math.min(cols, at.length), rows = Math.ceil(at.length/Math.max(nc, 1));
+        at.forEach((u, k2) => { const it = IT[u.item], row = Math.floor(k2/nc), col2 = k2 % nc, rr = R - kdot - 6 - row*step, off = (col2 - (nc - 1)/2)*step/rr, [xx,yy] = P(rr, aa + off);
+          const c2 = it.type === "exam" ? (FQ[it.freq] || "#f7c58b") : GREEN;
+          small += `<circle class="ud" cx="${f1(xx)}" cy="${f1(yy)}" r="${sm}" ${u.role === "main" ? `fill="${c2}"` : `fill="#fff" stroke="${c2}" stroke-width="1.3"`} data-act="sel" data-id="${u.item}" data-kp="${id}" data-tip="${esc(itemTip(it, u, s))}"/>`;
+          (g.UP[u.item] = g.UP[u.item]||[]).push([xx, yy]); });
+        const inner = R - kdot - 6 - Math.max(rows, 0)*step - 3;
+        g.KP[id] = {a: aa, x, y, inner, col}; });
+      a = a1 + GC*slot; });
+    a -= GC*slot; const m1 = a; g.modAng.push([m0, m1]); a += GM*slot;
+    bands += band(RMB0, RMB1, m0, m1, `fill="${col}" data-act="mod" data-mod="${mi}" data-tip="「${esc(m[0])}」· ${modKps(s, mi)} 个知识点（点击对准）"`);
+    labs += arcText((RMB0 + RMB1)/2, m0, m1, m[0] + " · " + modKps(s, mi), 52, 26, `fill="#fff" font-weight="700" letter-spacing="2"`, "faronly");
+    labs += arcText((RMB0 + RMB1)/2, m0, m1, m[0], 26, 14, `fill="#fff" font-weight="700" letter-spacing="2"`, "nearonly");
+  });
+  // 远景：章与章的前置箭头（同一学科，≥2 条才画）
+  const cc = {};
+  REL.prereq.forEach(e => { const x = IT[e.from], y = IT[e.to]; if(!x || !y || x.s !== s || y.s !== s || x.ci === y.ci) return; const k = x.ci + ">" + y.ci; cc[k] = (cc[k]||0) + 1; });
+  Object.entries(cc).sort((p, q) => p[1] - q[1]).forEach(([k, n]) => { if(n < 2) return; const [ca, cb] = k.split(">").map(Number), mi = CHI[s + ca].mod, A = g.chAng[ca], Bn = g.chAng[cb];
+    far += curve((A[0] + A[1])/2, (Bn[0] + Bn[1])/2, RARC, RARC - 6, `stroke="${PAL[mi % PAL.length]}" data-sw="${f1(.8 + n*.32)}" opacity=".5" marker-end="url(#ar${mi})" class="ce" data-a="${ca}" data-b="${cb}"`); });
+  // 近景：知识点之间的前置（淡）
+  REL.prereq.forEach(e => { const A = g.KP[e.from], Bn = g.KP[e.to]; if(!A || !Bn) return;
+    nearL += curve(A.a, Bn.a, A.inner, Bn.inner - 3, `stroke="#5b4a8a" stroke-width="1.1" opacity=".16"${e.strength === "soft" ? ' stroke-dasharray="6 5"' : ""}`); });
+  const svgDefs = `<defs>${defs}${marker("arP","#1f1147")}${marker("arN","#c2410c")}</defs>`;
+  $("cam").innerHTML = svgDefs + `<g class="faronly">${far}</g><g class="nearonly">${nearL}</g><g id="hlL"></g>${bands}<g class="nearonly">${small}</g>${dots}${labs}${farLab}<g id="hlT"></g>`;
+  g.rls = [...$("cam").querySelectorAll(".rl")].map(el => ({el, a: +el.dataset.a, x: el.dataset.x, y: el.dataset.y, deg: +el.dataset.a*180/PI, inw: !!el.dataset.in, left: null}));
+  g.als = [...$("cam").querySelectorAll(".al")].map(el => ({tp: el.firstChild, a: +el.dataset.a, id: el.dataset.pid, flip: null}));
+  g.kls = {}; $("cam").querySelectorAll(".kl").forEach(el => g.kls[el.dataset.id] = el);
+  // 每章/模块里小圆点最深到哪里（对准时用）
+  G = g; G.sel = null;
+  $("legend").innerHTML = `<i style="background:${PAL[0]}"></i>知识点（颜色=模块）<span class="sep">|</span><i style="background:#c2410c"></i><i style="background:#f08a24"></i><i style="background:#f7c58b"></i>考点考法 必考/常考/轮考<span class="sep">|</span><i style="background:${GREEN}"></i>方法 <i class="h"></i>空心=辅<br>滚轮缩放、拖动平移；点模块或章名对准；点知识点看前置（<b style="color:#1f1147">深色</b>）与学完能学（<b style="color:#c2410c">橙色</b>），虚线=最好先会`;
+}
+const modKps = (s, m) => CH[s].filter(c => c.mod === m).reduce((n, c) => n + c.kps.length, 0);
+
+// 选中：线、圈（覆盖层，单独重画）
+function drawSel(){
+  if(!G) return;
+  let L = "", T = "";
+  Object.values(G.kls).forEach(el => el.classList.remove("on"));
+  const id = G.sel, t = id && IT[id];
+  if(t && t.type === "kp" && G.KP[id]){
+    const K = G.KP[id];
+    (PRE[id]||[]).forEach(e => { const A = G.KP[e.from]; if(A) L += curve(A.a, K.a, A.inner, K.inner - 3, `stroke="#1f1147" data-sw="2.6" opacity=".9"${e.strength === "soft" ? ' data-dash="7 5"' : ""} marker-end="url(#arP)"`); });
+    (NEXT[id]||[]).forEach(e => { const Bn = G.KP[e.to]; if(Bn) L += curve(K.a, Bn.a, K.inner, Bn.inner - 3, `stroke="#c2410c" data-sw="2.6" opacity=".9"${e.strength === "soft" ? ' data-dash="7 5"' : ""} marker-end="url(#arN)"`); });
+    T += `<circle class="selring" cx="${f1(K.x)}" cy="${f1(K.y)}" data-r0="${G.kdot}" data-rp="4" fill="none" stroke="#1f1147" data-sw="2.5"/>`;
+    if(G.kls[id]) G.kls[id].classList.add("on");
+  } else if(t){
+    (G.UP[id]||[]).forEach(([x, y]) => T += `<circle class="nearonly" cx="${f1(x)}" cy="${f1(y)}" r="5.5" fill="none" stroke="#1f1147" stroke-width="2"/>`);
+    (USES[id]||[]).forEach(u => { const K = G.KP[u.kp]; if(!K) return;
+      T += `<circle class="usering" data-kp="${u.kp}" data-role="${u.role}" cx="${f1(K.x)}" cy="${f1(K.y)}" data-r0="${G.kdot}" data-rp="4" fill="none" stroke="${u.role === "main" ? "#c2410c" : "#f08a24"}" data-sw="2.4"${u.role === "main" ? "" : ' data-dash="4 3"'}/>`;
+      if(G.kls[u.kp]) G.kls[u.kp].classList.add("on"); });
+  }
+  $("hlL").innerHTML = L; $("hlT").innerHTML = T;
+  G.sws = [...$("cam").querySelectorAll("[data-sw]")];
+  scaleStrokes();
+}
+function scaleStrokes(){   // 选中线和章箭头在任何缩放下都保持屏幕上的粗细
+  if(!G || !G.sws) return; const z = cam.z;
+  for(const el of G.sws){ el.setAttribute("stroke-width", f1(el.dataset.sw/z*10)/10);
+    if(el.dataset.dash) el.setAttribute("stroke-dasharray", el.dataset.dash.split(" ").map(v => f1(v/z)).join(" "));
+    if(el.dataset.r0) el.setAttribute("r", f1(+el.dataset.r0 + el.dataset.rp/z)); }
+}
+
+// ---------- 镜头：平移 + 缩放 + 旋转 ----------
+const cam = {tx:0, ty:0, z:0.25, rot:0, focus:null, manual:false, W:0, H:0, anim:0};
+const svg = $("svg");
+function normA(x){ x %= TAU; return x < 0 ? x + TAU : x; }
+function applyCam(){
+  $("cam").setAttribute("transform", `translate(${cam.tx.toFixed(2)} ${cam.ty.toFixed(2)}) scale(${cam.z.toFixed(5)}) rotate(${(cam.rot*180/PI).toFixed(3)})`);
+  svg.classList.toggle("near", cam.z >= NEAR);
+  orient(); scaleStrokes();
+}
+function orient(){
+  if(!G) return;
+  for(const l of G.rls){ const left = normA(l.a + cam.rot) > PI; if(l.left === left) continue; l.left = left;
+    l.el.setAttribute("text-anchor", (left !== l.inw) ? "end" : "start");
+    l.el.setAttribute("transform", `rotate(${f1(left ? l.deg + 90 : l.deg - 90)} ${l.x} ${l.y})`); }
+  for(const l of G.als){ const e = normA(l.a + cam.rot), flip = e > PI/2 && e < 3*PI/2; if(l.flip === flip) continue; l.flip = flip;
+    const h = "#" + l.id + (flip ? "r" : ""); l.tp.setAttribute("href", h); l.tp.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", h); }
+}
+function zFit(){ return Math.min(cam.W, cam.H)/(2*(ROUT + 18)); }
+function camTarget(f){
+  const W = cam.W, H = cam.H;
+  if(!f) return {tx: W/2, ty: H/2, z: zFit(), rot: 0};
+  let a0, a1, rIn;
+  const deep = ids => Math.min(R - G.kdot - 10, ...ids.map(id => G.KP[id].inner - 10));
+  if(f.mod != null){ [a0, a1] = G.modAng[f.mod]; rIn = deep(CH[G.s].filter(c => c.mod === f.mod).flatMap(c => c.kps)); }
+  else { [a0, a1] = G.chAng[f.ch]; rIn = deep(CHI[G.s + f.ch].kps); }
+  rIn = Math.min(rIn, R - 60);
+  const rOut = RCB1 + 6, mid = (a0 + a1)/2;
+  let rot = PI/2 - mid; rot = cam.rot + (((rot - cam.rot) % TAU) + 3*PI) % TAU - PI;   // 走最短的方向
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for(let i = 0; i <= 32; i++){ const aa = a0 + (a1 - a0)*i/32 + rot; for(const r of [rIn, rOut]){ const [x, y] = P(r, aa); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+  const pad = 26, z = Math.max(zFit(), Math.min(1.5, (W - 2*pad)/(x1 - x0), (H - 2*pad)/(y1 - y0)));
+  // 旋转后的坐标 → 屏幕：中心对齐包围盒中心
+  return {tx: W/2 - z*(x0 + x1)/2, ty: H/2 - z*(y0 + y1)/2, z, rot};
+}
+function centerWorld(c){ const dx = (cam.W/2 - c.tx)/c.z, dy = (cam.H/2 - c.ty)/c.z, co = Math.cos(-c.rot), si = Math.sin(-c.rot); return [dx*co - dy*si, dx*si + dy*co]; }
+function camTo(f, anim){
+  cam.focus = f || null; cam.manual = false; cancelAnimationFrame(cam.anim);
+  if(!G || cam.W < 40 || cam.H < 40) return;
+  const T = camTarget(f);
+  if(!anim){ Object.assign(cam, T); applyCam(); crumb(); return; }
+  const A = {tx: cam.tx, ty: cam.ty, z: cam.z, rot: cam.rot}, pa = centerWorld(A), pb = centerWorld(T), t0 = performance.now(), D = 650;
+  const ease = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;
+  const frame = now => { const k = ease(Math.min(1, (now - t0)/D));
+    const z = Math.exp(Math.log(A.z) + (Math.log(T.z) - Math.log(A.z))*k), rot = A.rot + (T.rot - A.rot)*k, px = pa[0] + (pb[0] - pa[0])*k, py = pa[1] + (pb[1] - pa[1])*k;
+    const co = Math.cos(rot), si = Math.sin(rot);
+    cam.z = z; cam.rot = rot; cam.tx = cam.W/2 - z*(px*co - py*si); cam.ty = cam.H/2 - z*(px*si + py*co); applyCam();
+    if(k < 1) cam.anim = requestAnimationFrame(frame); else { Object.assign(cam, T); applyCam(); } };
+  cam.anim = requestAnimationFrame(frame);
+  crumb();
+}
+function zoomAt(px, py, f){
+  cancelAnimationFrame(cam.anim);
+  const nz = Math.max(zFit()*0.5, Math.min(5, cam.z*f)), k = nz/cam.z;
+  cam.tx = px - k*(px - cam.tx); cam.ty = py - k*(py - cam.ty); cam.z = nz; cam.manual = true; applyCam();
+}
+function resizeSvg(){
+  const r = svg.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(r.height);
+  if(W === cam.W && H === cam.H) return;
+  const oW = cam.W, oH = cam.H; cam.W = W; cam.H = H;
+  if(W < 40 || H < 40) return;
+  if(!oW || !cam.manual) camTo(cam.focus, false); else { cam.tx += (W - oW)/2; cam.ty += (H - oH)/2; applyCam(); }
+}
+if(window.ResizeObserver) new ResizeObserver(resizeSvg).observe(svg); else window.addEventListener("resize", resizeSvg);
+
+// ---------- 图谱交互 ----------
+let drag = null, dragged = false;
+svg.addEventListener("pointerdown", ev => { if(ev.button !== 0) return; drag = {x: ev.clientX, y: ev.clientY, tx: cam.tx, ty: cam.ty, id: ev.pointerId}; dragged = false; });
+svg.addEventListener("pointermove", ev => {
+  if(drag && drag.id === ev.pointerId){ const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if(!dragged && Math.hypot(dx, dy) > 4){ dragged = true; svg.classList.add("grab"); try{ svg.setPointerCapture(ev.pointerId); }catch(e){} cancelAnimationFrame(cam.anim); $("tip").style.display = "none"; }
+    if(dragged){ cam.tx = drag.tx + dx; cam.ty = drag.ty + dy; cam.manual = true; applyCam(); return; } }
+  const el = ev.target.closest && ev.target.closest("[data-tip]"), tip = $("tip");
+  if(!el){ tip.style.display = "none"; return; }
+  tip.textContent = el.dataset.tip; tip.style.display = "block"; tip.style.left = Math.min(ev.clientX + 14, innerWidth - 370) + "px"; tip.style.top = (ev.clientY + 16) + "px";
+});
+const endDrag = () => { drag = null; svg.classList.remove("grab"); };
+svg.addEventListener("pointerup", endDrag); svg.addEventListener("pointercancel", endDrag);
+svg.addEventListener("click", ev => {
+  if(dragged){ dragged = false; return; }
+  const el = ev.target.closest("[data-act]");
+  if(!el){ if(S.sel) go({...S, sel: null}, {cam: "none", scroll: false}); return; }
+  const act = el.dataset.act;
+  if(act === "mod") goModule(+el.dataset.mod);
+  else if(act === "ch"){ const ci = +el.dataset.ch; go({s: S.s, ci, si: B[S.s][ci].sections.length ? 0 : null, sel: null}, {cam: {ch: ci}}); }
+  else if(act === "sel"){ const t = IT[el.dataset.id]; if(t) go({s: t.s, ci: t.ci, si: t.si, sel: t.id}, {cam: t.s === S.s ? "none" : "auto"}); }
+});
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const r = svg.getBoundingClientRect();
+  const d = ev.deltaMode === 1 ? ev.deltaY*16 : ev.deltaY; zoomAt(ev.clientX - r.left, ev.clientY - r.top, Math.exp(-d*(ev.ctrlKey ? 0.01 : 0.0016))); }, {passive: false});
+// Safari 触控板捏合
+let gz = 1; svg.addEventListener("gesturestart", ev => { ev.preventDefault(); gz = 1; });
+svg.addEventListener("gesturechange", ev => { ev.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(ev.clientX - r.left, ev.clientY - r.top, ev.scale/gz); gz = ev.scale; });
+svg.addEventListener("mouseover", ev => { if(cam.z >= NEAR) return; const el = ev.target.closest("[data-ch]"), ch = el && el.dataset.ch;
+  svg.querySelectorAll(".ce").forEach(p => p.classList.toggle("dim", !!ch && p.dataset.a !== ch && p.dataset.b !== ch)); });
+svg.addEventListener("mouseleave", () => { $("tip").style.display = "none"; svg.querySelectorAll(".ce.dim").forEach(p => p.classList.remove("dim")); });
+$("zoom").onclick = ev => { const b = ev.target.closest("button"); if(!b) return;
+  if(b.dataset.z === "all"){ camTo(null, true); return; }
+  zoomAt(cam.W/2, cam.H/2, b.dataset.z === "in" ? 1.45 : 1/1.45); };
+
+// ================= 统一状态：学科 + 当前节 + 选中条目，写进 URL hash =================
+let S = {s: null, ci: null, si: null, sel: null};
+const hashOf = x => "#" + x.s + (x.ci != null ? "/" + x.ci + "/" + (x.si ?? "-") + (x.sel ? "/" + x.sel : "") : "");
+function parseHash(){
+  const m = decodeURIComponent(location.hash.slice(1)).split("/"), s = m[0] in SUB ? m[0] : "math";
+  const num = v => v == null || v === "" || v === "-" || isNaN(+v) ? null : +v;
+  let ci = num(m[1]), si = num(m[2]), sel = m[3] || null;
+  if(sel && IT[sel]){ const t = IT[sel]; return {s: t.s, ci: t.ci, si: t.si, sel}; }
+  if(ci != null && !B[s][ci]) ci = null;
+  if(ci == null) return {s, ci: null, si: null, sel: null};
+  const ch = B[s][ci]; if(ch.sections.length){ if(si == null || !ch.sections[si]) si = 0; } else si = null;
+  if(sel && !/^[bseo]\d+$/.test(sel)) sel = null;
+  return {s, ci, si, sel};
+}
+function graphSel(x){   // 内容里的选中 → 图上的节点（例题用 parent；侧栏不处理）
+  if(!x.sel) return null; if(IT[x.sel]) return x.sel;
+  const m = /^e(\d+)$/.exec(x.sel); if(m && x.si != null) return exParent(x.s, x.ci, x.si, +m[1]);
+  return null;
+}
+const sameF = (a, b) => (!a && !b) || (a && b && a.mod === b.mod && a.ch === b.ch);
+function go(ns, how){
+  how = how || {};
+  const prev = S; S = ns;
+  const h = hashOf(ns);
+  if(location.hash !== h){ if(how.replace) location.replace(h); else location.hash = h; }
+  if(prev.s !== ns.s || !G) buildGraph(ns.s);
+  const changed = how.force || searching || prev.s !== ns.s || prev.ci !== ns.ci || prev.si !== ns.si;
+  if(searching){ searching = false; $("q").value = ""; }
+  if(changed) renderContent();
+  $("main").querySelectorAll(".blk.hl").forEach(e => e.classList.remove("hl"));
+  if(ns.sel){ const el = ns.sel && IT[ns.sel] ? document.getElementById(IT[ns.sel].el) : document.getElementById(ns.sel);
+    if(el && $("main").contains(el)){ el.classList.add("hl"); if(how.scroll !== false) el.scrollIntoView({block: el.offsetHeight > $("main").clientHeight*0.8 ? "start" : "center"}); const p = el.querySelector(".pg"); if(p) setPage(ns.s, +p.dataset.p); } }
+  G.sel = graphSel(ns); drawSel();
+  let c = how.cam === undefined ? "auto" : how.cam;
+  if(c === "auto") c = ns.ci != null && CHI[ns.s + ns.ci] ? {ch: ns.ci} : (ns.ci != null ? "none" : null);
+  if(c !== "none" && (!sameF(c, cam.focus) || cam.manual || how.forceCam || prev.s !== ns.s)) camTo(c, !how.instant && prev.s === ns.s);
+  tabs(); crumb(); if(UI.nav === "toc") tocMark(); if(UI.nav === "dag") renderDag();
+  if(how.mod != null){ const el = $("mod-" + how.mod); if(el){ el.scrollIntoView({block: "start"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1200); } }
+}
+function goModule(mi){ go({s: S.s, ci: null, si: null, sel: null}, {cam: {mod: mi}, mod: mi}); }
+window.addEventListener("hashchange", () => { if(location.hash !== hashOf(S)) go(parseHash(), {cam: "auto"}); });
+
+// ---------- 章节先修与考法流向图（DAG 视图，解决圆环截断与跨科不可见） ----------
+function renderDag(){
+  const s = S.s; if(!s) return;
+  const ci = S.ci != null && CHI[s + S.ci] ? S.ci : (cam.focus && cam.focus.ch != null ? cam.focus.ch : null);
+  if(ci == null){
+    let h = `<div class="dag-hd"><b>${SUB[s]} · 模块与章节流向索引</b><span class="sm">点击任一章进入该章「先修层级 → 知识点 → 考法/方法」完整流向图（不截断标题，显式展示跨科前置）</span></div>`;
+    MODS[s].forEach((m, mi) => {
+      const col = PAL[mi % PAL.length];
+      h += `<div class="dag-sec"><div class="dag-st"><i style="width:10px;height:10px;border-radius:3px;background:${col};display:inline-block"></i>${esc(m[0])}</div><div class="dag-ext">`;
+      CH[s].filter(c => c.mod === mi).forEach(c => {
+        const xpre = c.kps.reduce((n, id) => n + (PRE[id]||[]).filter(e => IT[e.from] && IT[e.from].s !== s).length, 0);
+        h += `<span class="chip kp" data-c="${c.ci}">${esc(chName(c))}<span class="w">${c.kps.length}点${xpre ? ` · 跨科${xpre}` : ""}</span></span>`;
+      });
+      h += `</div></div>`;
+    });
+    $("dag").innerHTML = h;
+    return;
+  }
+  const c = CHI[s + ci], kset = new Set(c.kps), lvl = {};
+  const calcLvl = (id, vis) => {
+    if(lvl[id] != null) return lvl[id];
+    if(vis.has(id)) return 1;
+    vis.add(id);
+    let mx = 0;
+    (PRE[id]||[]).forEach(e => { if(!e.also_indirect && kset.has(e.from)) mx = Math.max(mx, calcLvl(e.from, vis)); });
+    return (lvl[id] = mx + 1);
+  };
+  c.kps.forEach(id => calcLvl(id, new Set()));
+  const extPre = new Map(), extNext = new Map();
+  c.kps.forEach(id => {
+    (PRE[id]||[]).forEach(e => { if(!kset.has(e.from) && IT[e.from]) extPre.set(e.from, e.strength); });
+    (NEXT[id]||[]).forEach(e => { if(!kset.has(e.to) && IT[e.to]) extNext.set(e.to, e.strength); });
+  });
+  const hereDummy = {s, ci, ch: c};
+  let h = `<div class="dag-hd"><b>${esc(chName(c))} · 先修流向图</b><span class="sm">共 ${c.kps.length} 个知识点 · 层级 L1→Ln 表示章内先修递进，点击卡片右侧联动定位</span></div>`;
+  if(extPre.size){
+    h += `<div class="dag-sec"><div class="dag-st">⬅ 本章外部/跨科先修（${extPre.size}）</div><div class="dag-ext">${[...extPre.entries()].map(([id, st]) => chip(id, hereDummy, "", st === "soft" ? "soft" : "")).join("")}</div></div>`;
+  }
+  c.secs.forEach(sec => {
+    if(!sec.kps.length) return;
+    const maxL = Math.max(...sec.kps.map(id => lvl[id] || 1));
+    h += `<div class="dag-sec"><div class="dag-st">${esc(sec.no||"")} ${esc(sec.title||"")}<span class="sm" style="margin-left:auto">${sec.kps.length} 知识点 · ${sec.nex} 例题</span></div><div class="dag-lanes">`;
+    for(let l = 1; l <= maxL; l++){
+      const ids = sec.kps.filter(id => (lvl[id] || 1) === l);
+      if(!ids.length) continue;
+      h += `<div class="dag-lvl"><span class="lv-tag">L${l}</span>` + ids.map(id => {
+        const t = IT[id], ub = USEDBY[id]||[];
+        const ne = ub.filter(u => IT[u.item] && IT[u.item].type === "exam").length;
+        const nm = ub.filter(u => IT[u.item] && IT[u.item].type === "method").length;
+        const inChPre = (PRE[id]||[]).filter(e => !e.also_indirect && kset.has(e.from)).map(e => `${e.strength === "soft" ? "虚:" : "实:"}${plain(IT[e.from].title)}`);
+        return `<div class="dag-node${G && G.sel === id ? " on" : ""}" data-go="${id}"><div class="dn-t">${rich(t.title, s)}</div><div class="dn-m">${t.stars ? `<span class="stars">${"★".repeat(t.stars)}</span>` : ""}${ne ? `<span>考法 ${ne}</span>` : ""}${nm ? `<span>方法 ${nm}</span>` : ""}</div>${inChPre.length ? `<div class="dn-p">承接：${esc(inChPre.join("；"))}</div>` : ""}</div>`;
+      }).join("") + `</div>`;
+    }
+    h += `</div></div>`;
+  });
+  if(extNext.size){
+    h += `<div class="dag-sec"><div class="dag-st">➡ 学完本章解锁（${extNext.size}）</div><div class="dag-ext">${[...extNext.entries()].slice(0, 24).map(([id, st]) => chip(id, hereDummy, "", st === "soft" ? "soft" : "")).join("")}${extNext.size > 24 ? `<span class="sm">等共 ${extNext.size} 项</span>` : ""}</div></div>`;
+  }
+  $("dag").innerHTML = h;
+  const onEl = $("dag").querySelector(".dag-node.on");
+  if(onEl) onEl.scrollIntoView({block: "nearest"});
+}
+$("dag").onclick = ev => {
+  const goEl = ev.target.closest("[data-go]");
+  if(goEl){ const x = IT[goEl.dataset.go]; if(x) go({s: x.s, ci: x.ci, si: x.si, sel: x.id}, {cam: "auto"}); return; }
+  const chEl = ev.target.closest("[data-c]");
+  if(chEl){ const ci = +chEl.dataset.c; go({s: S.s, ci, si: B[S.s][ci].sections.length ? 0 : null, sel: null}, {cam: {ch: ci}}); }
+};
+
+// ---------- 顶栏：学科、面包屑 ----------
+function tabs(){
+  $("tabs").innerHTML = Object.keys(SUB).map(s => `<button data-s="${s}" class="${s === S.s ? "on" : ""}">${SUB[s]}</button>`).join("");
+}
+$("tabs").onclick = ev => { const b = ev.target.closest("button"); if(b) go({s: b.dataset.s, ci: null, si: null, sel: null}, {cam: null, forceCam: true}); };
+function crumb(){
+  const s = S.s; if(!s) return;
+  const gt = '<span class="gt">›</span>';
+  let mi = -1, ci = null;
+  if(S.ci != null){ ci = S.ci; mi = modOf(s, ci); }
+  else if(cam.focus && cam.focus.mod != null) mi = cam.focus.mod;
+  else if(cam.focus && cam.focus.ch != null){ ci = cam.focus.ch; mi = modOf(s, ci); }
+  let h = `<a data-k="home">${SUB[s]}</a>`;
+  if(mi >= 0) h += gt + `<a data-k="mod" data-m="${mi}">${esc(MODS[s][mi][0])}</a>`;
+  if(ci != null){ const c = CHI[s + ci]; h += gt + `<a data-k="ch" data-c="${ci}">${esc(c ? (c.title === "专题突破" ? c.title : "第" + c.no + "章") : B[s][ci].title)}</a>`; }
+  if(S.ci != null && S.si != null){ const sec = B[s][S.ci].sections[S.si]; h += gt + `<span>${esc((sec.no||"") + " " + (sec.title||""))}</span>`; }
+  $("crumb").innerHTML = h;
+}
+$("crumb").onclick = ev => { const a = ev.target.closest("a"); if(!a) return;
+  if(a.dataset.k === "home") go({s: S.s, ci: null, si: null, sel: null}, {cam: null, forceCam: true});
+  else if(a.dataset.k === "mod") goModule(+a.dataset.m);
+  else { const ci = +a.dataset.c; go({s: S.s, ci, si: B[S.s][ci].sections.length ? 0 : null, sel: null}, {cam: {ch: ci}, forceCam: true}); } };
+
+// ---------- 目录 ----------
+function renderToc(){
+  const s = S.s; let h = "";
+  const sk = B[s].map((ch, ci) => [ch, ci]).filter(([ch]) => ch.index == null);
+  h += sk.map(([ch, ci]) => `<div class="ch" data-c="${ci}">${esc(ch.title)} <span class="skip">（封面/速查，不导入）</span></div>`).join("");
+  MODS[s].forEach((m, mi) => { h += `<div class="md" data-mod="${mi}"><i style="background:${PAL[mi % PAL.length]}"></i>${esc(m[0])}</div>`;
+    CH[s].filter(c => c.mod === mi).forEach(c => { h += `<div class="ch" data-c="${c.ci}">${esc(chName(c))}</div>` +
+      B[s][c.ci].sections.map((sec, si) => `<div class="sec" data-c="${c.ci}" data-i="${si}"><span class="c">${sec.examples.length}题</span>${esc(sec.no||"")} ${esc(sec.title||"")}</div>`).join(""); }); });
+  $("toc").innerHTML = h; $("toc").dataset.s = s; tocMark();
+}
+function tocMark(){
+  if($("toc").dataset.s !== S.s){ renderToc(); return; }
+  $("toc").querySelectorAll(".sec.on").forEach(d => d.classList.remove("on"));
+  const on = $("toc").querySelector(`.sec[data-c="${S.ci}"][data-i="${S.si}"]`); if(on){ on.classList.add("on"); on.scrollIntoView({block: "nearest"}); }
+}
+$("toc").onclick = ev => { const d = ev.target.closest("[data-c],[data-mod]"); if(!d) return;
+  if(d.dataset.mod != null){ goModule(+d.dataset.mod); return; }
+  const ci = +d.dataset.c, si = d.dataset.i != null ? +d.dataset.i : (B[S.s][ci].sections.length ? 0 : null);
+  go({s: S.s, ci, si, sel: null}, {cam: "auto"}); };
+
+// ---------- 内容栏悬停气泡与点击交互 ----------
+$("main").addEventListener("pointermove", ev => {
+  const el = ev.target.closest && ev.target.closest("[data-tip]"), tip = $("tip");
+  if(!el){ tip.style.display = "none"; return; }
+  tip.textContent = el.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 370) + "px";
+  tip.style.top = Math.min(ev.clientY + 18, innerHeight - 90) + "px";
+});
+$("main").addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+$("main").addEventListener("click", ev => {
+  const t = ev.target;
+  const qcb = t.closest("[data-qctog]");
+  if(qcb){ const ans = qcb.closest(".qc").querySelector(".qca"); ans.hidden = !ans.hidden; qcb.textContent = ans.hidden ? "查看答案" : "收起答案"; return; }
+  const sref = t.closest(".sref[data-sref]");
+  if(sref){
+    const sdEl = $("main").querySelector(`.blk.side[data-sno="${sref.dataset.sref}"]`);
+    if(sdEl){ $("main").querySelectorAll(".blk.hl").forEach(e => e.classList.remove("hl")); sdEl.classList.add("hl"); sdEl.scrollIntoView({behavior: "smooth", block: "center"}); }
+    return;
+  }
+  const chipEl = t.closest(".chip[data-go]");
+  if(chipEl){ const x = IT[chipEl.dataset.go]; if(x) go({s: x.s, ci: x.ci, si: x.si, sel: x.id}, {cam: "auto"}); return; }
+  const pg = t.closest(".pg");
+  if(pg && pg.dataset.p){ setUI({page: true}); setPage(S.s, +pg.dataset.p); return; }
+  const res = t.closest(".res");
+  if(res){ const r = search.hits[+res.dataset.r]; go({s: r.s, ci: r.ci, si: r.si, sel: r.sel}, {cam: "auto", force: true}); return; }
+  const hm = t.closest(".hm"); if(hm){ goModule(+hm.dataset.mod); return; }
+  const hs = t.closest(".hs,.hct");
+  if(hs){ const ci = +hs.dataset.c, si = hs.dataset.i != null ? +hs.dataset.i : (B[S.s][ci].sections.length ? 0 : null); go({s: S.s, ci, si, sel: null}, {cam: "auto"}); return; }
+  const blk = t.closest(".blk");
+  if(!blk || t.closest("img,a") || String(window.getSelection && window.getSelection()).length) return;
+  const p = blk.querySelector(".pg"); if(p) setPage(S.s, +p.dataset.p);
+  const sel = blk.dataset.id || ((blk.classList.contains("ex") || blk.classList.contains("side")) ? blk.id : null);
+  if(sel && sel !== S.sel) go({...S, sel}, {cam: "auto", scroll: false});
+});
+$("q").onkeydown = e => { if(e.key === "Enter") search($("q").value); if(e.key === "Escape"){ $("q").value = ""; if(searching){ searching = false; renderContent(); go(S, {force: true, cam: "none"}); } } };
+$("showAns").onchange = () => document.body.classList.toggle("hideans", !$("showAns").checked);
+$("foldAnno").onchange = () => { FOLD_ANNO = $("foldAnno").checked; if(!searching) renderContent(); };
+
+// ---------- 三栏布局、开关、拖动分隔条 ----------
+const UI = {nav: "graph", page: false, nw: 0.48, pw: 0.30};
+function layout(){
+  const W = $("body").clientWidth, navOn = UI.nav !== "off";
+  const nw = navOn ? Math.round(W*UI.nw) : 0, pw = UI.page ? Math.round(W*UI.pw) : 0;
+  $("body").style.gridTemplateColumns = `${nw}px ${navOn ? 6 : 0}px minmax(0,1fr) ${UI.page ? 6 : 0}px ${pw}px`;
+  $("nav").classList.toggle("off", !navOn); $("sp1").classList.toggle("off", !navOn);
+  $("page").classList.toggle("off", !UI.page); $("sp2").classList.toggle("off", !UI.page);
+  $("gwrap").hidden = UI.nav !== "graph"; $("dag").hidden = UI.nav !== "dag"; $("toc").hidden = UI.nav !== "toc";
+  $("bG").classList.toggle("on", UI.nav === "graph"); $("bD").classList.toggle("on", UI.nav === "dag"); $("bT").classList.toggle("on", UI.nav === "toc"); $("bP").classList.toggle("on", UI.page);
+  if(UI.nav === "toc") tocMark();
+  if(UI.nav === "dag") renderDag();
+  if(UI.page) loadPage();
+  resizeSvg();
+}
+function setUI(o){
+  if(o.page && !UI.page) UI.nw = Math.min(UI.nw, 0.36);
+  if(o.page === false && UI.nw <= 0.36) UI.nw = 0.48;
+  Object.assign(UI, o); layout();
+}
+$("bG").onclick = () => setUI({nav: UI.nav === "graph" ? "off" : "graph"});
+$("bD").onclick = () => setUI({nav: UI.nav === "dag" ? "off" : "dag"});
+$("bT").onclick = () => setUI({nav: UI.nav === "toc" ? "off" : "toc"});
+$("bP").onclick = () => setUI({page: !UI.page});
+window.addEventListener("resize", layout);
+function dragSplit(el, onMove){
+  el.addEventListener("pointerdown", ev => { ev.preventDefault(); el.classList.add("drag"); el.setPointerCapture(ev.pointerId);
+    const mv = e => onMove(e.clientX, $("body").getBoundingClientRect());
+    const up = () => { el.classList.remove("drag"); el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); };
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); });
+}
+dragSplit($("sp1"), (x, r) => { UI.nw = Math.max(0.18, Math.min(0.75 - (UI.page ? UI.pw : 0), (x - r.left)/r.width)); layout(); });
+dragSplit($("sp2"), (x, r) => { UI.pw = Math.max(0.15, Math.min(0.6, (r.right - x)/r.width)); layout(); });
+
+// ---------- 启动 ----------
+layout();
+go(parseHash(), {cam: "auto", instant: true, replace: true, force: true});
+</script>
+</body>
+</html>

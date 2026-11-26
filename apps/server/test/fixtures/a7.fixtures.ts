@@ -126,6 +126,7 @@ export async function dropA7Org(orgId: bigint, orgBId: bigint): Promise<void> {
     await raw.aiCall.deleteMany({ where: { orgId: oid } });
     await raw.aiQuota.deleteMany({ where: { orgId: oid } });
     await raw.masterySnapshot.deleteMany({ where: { orgId: oid } });
+    await raw.reviewCard.deleteMany({ where: { orgId: oid } });
     await raw.wrongBookEntry.deleteMany({ where: { orgId: oid } });
     await raw.gradingRecord.deleteMany({ where: { orgId: oid } });
     await raw.answer.deleteMany({ where: { orgId: oid } });

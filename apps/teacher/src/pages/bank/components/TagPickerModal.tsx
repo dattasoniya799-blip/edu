@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 import { Button, EmptyState, Modal, Skeleton } from '@jingyun/ui';
 import { api } from '../../../api';
-import { GRAPH_LABEL, graphLabel, type TagPick } from '../lib/transform';
+import { GRAPH_LABEL, type TagPick } from '../lib/transform';
 import { filterAndGroupNodes } from '../lib/kpTree';
 import { graphTrackLabel, pickKnowledgeGraph } from '../../knowledge/lib/knowledge';
 
@@ -111,8 +111,10 @@ export function TagPickerModal({ open, graphs, subject, value, onClose, onConfir
               g.id === activeGraphId ? 'bg-primary text-card' : 'bg-bg text-ink-2 hover:text-ink'
             }`}
           >
-            {multiSubject ? graphLabel(g) : GRAPH_LABEL[g.graphType]}
-            {g.graphType === 'curriculum_knowledge' && curriculumCount > 1 && ` · ${graphTrackLabel(g)}`}
+            {multiSubject ? `${g.subject} · ${GRAPH_LABEL[g.graphType]}` : GRAPH_LABEL[g.graphType]}
+            {g.code.includes('kb53')
+              ? ' · 《53知识清单》统一主干'
+              : g.graphType === 'curriculum_knowledge' && curriculumCount > 1 && ` · ${graphTrackLabel(g)}`}
             {pickedCount(g.id) > 0 && <span className="ml-1 tabular-nums">· {pickedCount(g.id)}</span>}
           </button>
         ))}

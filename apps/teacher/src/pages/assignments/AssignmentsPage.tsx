@@ -12,7 +12,7 @@ import { PageHead } from '../Shell';
 import { fmtDateTime } from '../course/lib/format';
 
 const KIND_LABEL: Record<AssignmentKind, string> = {
-  homework: '课后作业', in_class: '随堂作业', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练习',
+  homework: '课后作业', in_class: '随堂作业', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练习', review: '记忆复考',
 };
 
 type StatusFilter = 'all' | 'ongoing' | 'finished';

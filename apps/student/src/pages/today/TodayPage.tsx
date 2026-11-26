@@ -8,6 +8,7 @@ import { Button, Card, EmptyState, Skeleton, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCorrectRate } from '../../lib/format';
+import { FlashcardDeckCard } from './FlashcardDeckCard';
 import { TaskRow } from './TaskRow';
 
 type TodayData = GetData<'/student/today'>;
@@ -93,21 +94,24 @@ export function TodayPage() {
       )}
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-4">
-        <Card title="学习任务">
-          {!data ? (
-            <Skeleton className="h-16" lines={2} />
-          ) : data.tasks.length === 0 ? (
-            <EmptyState icon="✓" text="没有待办任务" hint="老师发布作业后会出现在这里" />
-          ) : (
-            <div className="flex flex-col gap-3">
-              {data.tasks.map((t) => (
-                <TaskRow key={t.assignmentId} task={t}
-                  onOpen={(id) => navigate(`/homework/${id}`)}
-                  onReview={() => navigate('/wrong-book')} />
-              ))}
-            </div>
-          )}
-        </Card>
+        <div className="flex flex-col gap-4">
+          <FlashcardDeckCard onReviewCreated={(a) => navigate(`/homework/${a.id}`)} />
+          <Card title="学习任务">
+            {!data ? (
+              <Skeleton className="h-16" lines={2} />
+            ) : data.tasks.length === 0 ? (
+              <EmptyState icon="✓" text="没有待办任务" hint="老师发布作业后会出现在这里" />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {data.tasks.map((t) => (
+                  <TaskRow key={t.assignmentId} task={t}
+                    onOpen={(id) => navigate(`/homework/${id}`)}
+                    onReview={() => navigate('/wrong-book')} />
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
 
         <Card title="本周学习">
           {weekError ? (

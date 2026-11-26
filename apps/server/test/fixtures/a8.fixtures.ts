@@ -198,6 +198,7 @@ export async function createA8Org(): Promise<A8Fixture> {
 export async function dropA8Org(orgId: bigint, orgBId: bigint): Promise<void> {
   for (const oid of [orgId, orgBId]) {
     await raw.masterySnapshot.deleteMany({ where: { orgId: oid } });
+    await raw.reviewCard.deleteMany({ where: { orgId: oid } });
     await raw.wrongBookEntry.deleteMany({ where: { orgId: oid } });
     await raw.gradingRecord.deleteMany({ where: { orgId: oid } });
     await raw.answer.deleteMany({ where: { orgId: oid } });

@@ -1689,6 +1689,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kp/edges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin] */
+        get: {
+            parameters: {
+                query: {
+                    graphId: number;
+                    includeCrossSubject?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpEdge"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge/content-packs": {
         parameters: {
             query?: never;
@@ -3094,7 +3138,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 确认得分与评语 [teacher] */
+        /** 确认得分与评语(可选标注错因) [teacher] */
         put: {
             parameters: {
                 query?: never;
@@ -3109,6 +3153,7 @@ export interface paths {
                     "application/json": {
                         finalScore: number;
                         comment?: string;
+                        errorCause?: components["schemas"]["ErrorCause"];
                     };
                 };
             };
@@ -3667,6 +3712,190 @@ export interface paths {
                 cookie?: never;
             };
             requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["Assignment"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/wrong-book/cause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 学生标记错因(教师已标过的不可被学生覆盖) [student] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        questionId: number;
+                        cause: components["schemas"]["ErrorCause"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkVoid"];
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 今日 FSRS 待复习记忆闪卡与错题卡片队列 [student] */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    subject?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["TodayFlashcards"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/{id}/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交单张记忆闪卡熟练度反馈并由 ts-fsrs 更新下次复习日 [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        rating: components["schemas"]["FlashcardRating"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["RateFlashcardResult"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/review-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 将今日到期的错题复考卡物化为 kind=review 练习作业 [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        subject?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description ok */
                 200: {
@@ -4460,11 +4689,19 @@ export interface components {
         /** @enum {string} */
         PaperType: "homework" | "exam" | "practice";
         /** @enum {string} */
-        AssignmentKind: "homework" | "in_class" | "correction" | "wrong_redo" | "consolidation";
+        AssignmentKind: "homework" | "in_class" | "correction" | "wrong_redo" | "consolidation" | "review";
         /** @enum {string} */
         AttemptStatus: "in_progress" | "submitted" | "graded";
         /** @enum {string} */
         WrongStatus: "open" | "cleared";
+        /** @enum {string} */
+        ErrorCause: "reading" | "concept" | "calculation" | "method";
+        /** @enum {string} */
+        ReviewCardKind: "wrong_question" | "kp_flashcard";
+        /** @enum {string} */
+        FlashcardRating: "again" | "hard" | "good" | "easy";
+        /** @enum {string} */
+        EdgeRelation: "parent_child" | "prerequisite" | "related";
         /** @enum {string} */
         GraphType: "curriculum_knowledge" | "problem_solving_ability" | "problem_solving_strategy";
         Me: {
@@ -4632,6 +4869,27 @@ export interface components {
             subject: string;
             nodeCount: number;
         };
+        KpSideItem: {
+            no: null | number;
+            kind: string;
+            title?: null | string;
+            body: string;
+        };
+        KpNodeMeta: {
+            stars?: null | number;
+            freq?: null | string;
+            tags?: string[];
+            imageSummary?: null | string;
+            aiIntuition?: null | string;
+            quickCheck?: null | {
+                q: string;
+                a: string;
+            };
+            pedagogicalKind?: null | string;
+            pedagogicalNote?: null | string;
+            sides?: components["schemas"]["KpSideItem"][];
+            bookPages?: number[];
+        };
         KpNode: {
             id: number;
             graphId: number;
@@ -4648,6 +4906,23 @@ export interface components {
             summary: null | string;
             /** @description 教材正文 */
             content: null | string;
+            meta?: components["schemas"]["KpNodeMeta"];
+        };
+        KpEdge: {
+            id: number;
+            graphId: number;
+            fromNodeId: number;
+            fromCode: string;
+            fromName: string;
+            fromSubject: string;
+            toNodeId: number;
+            toCode: string;
+            toName: string;
+            toSubject: string;
+            relation: components["schemas"]["EdgeRelation"];
+            confidence: null | number;
+            rationale: null | string;
+            crossSubject: boolean;
         };
         RubricStep: {
             step: number;
@@ -4882,6 +5157,7 @@ export interface components {
             status: "pending" | "graded";
             aiScore: null | number;
             finalScore: null | number;
+            errorCause?: null | components["schemas"]["ErrorCause"];
         };
         SubmitAnswerResult: {
             /** @description 客观题 true 即时判分;主观题 false 入预批队列 */
@@ -4910,6 +5186,7 @@ export interface components {
             aiErrorTags: string[];
             finalScore: null | number;
             comment: null | string;
+            errorCause?: null | components["schemas"]["ErrorCause"];
         };
         WrongBookItem: {
             id: number;
@@ -4929,6 +5206,39 @@ export interface components {
             analysisBriefLatex?: string;
             /** @description 详细解析(可选) */
             analysisDetailLatex?: string;
+            errorCause?: null | components["schemas"]["ErrorCause"];
+            errorCauseBy?: null | ("student" | "teacher");
+            nextReviewAt?: null | string;
+        };
+        ReviewCard: {
+            id: number;
+            cardKey: string;
+            cardKind: components["schemas"]["ReviewCardKind"];
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+            subject: string;
+            questionId: null | number;
+            frontText: string;
+            backText: string;
+            state: number;
+            /** Format: date-time */
+            due: string;
+            stability: number;
+            difficulty: number;
+            reps: number;
+            lapses: number;
+            scheduledDays: number;
+        };
+        TodayFlashcards: {
+            dueCount: number;
+            cards: components["schemas"]["ReviewCard"][];
+        };
+        RateFlashcardResult: {
+            card: components["schemas"]["ReviewCard"];
+            scheduledDays: number;
+            /** Format: date-time */
+            nextDue: string;
         };
         MasteryItem: {
             nodeId: number;

@@ -64,9 +64,9 @@ export function BankList() {
     setNodesError(false);
     api.get('/kp/graphs').then((r) => {
       setGraphs(r.data);
-      const curriculum = r.data.find((g) => g.graphType === 'curriculum_knowledge') ?? r.data[0];
-      setGraphId(curriculum ? curriculum.id : null);
-      if (!curriculum) setNodesLoading(false);
+      const nextId = resolveGraphForSubject(r.data, '', null);
+      setGraphId(nextId);
+      if (nextId == null) setNodesLoading(false);
     }).catch(() => { setNodesError(true); setNodesLoading(false); });
   }, [nodesReload]);
 

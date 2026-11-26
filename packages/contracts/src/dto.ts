@@ -15,9 +15,12 @@ export type ResourceType = 'ppt' | 'pdf' | 'video' | 'interactive' | 'image';
 export type QuestionType = 'single' | 'multi' | 'blank' | 'solution';
 export type QuestionStatus = 'draft' | 'published' | 'retired';
 export type PaperType = 'homework' | 'exam' | 'practice';
-export type AssignmentKind = 'homework' | 'in_class' | 'correction' | 'wrong_redo' | 'consolidation';
+export type AssignmentKind = 'homework' | 'in_class' | 'correction' | 'wrong_redo' | 'consolidation' | 'review';
 export type AttemptStatus = 'in_progress' | 'submitted' | 'graded';
 export type WrongStatus = 'open' | 'cleared';
+export type ErrorCause = 'reading' | 'concept' | 'calculation' | 'method';
+export type ReviewCardKind = 'wrong_question' | 'kp_flashcard';
+export type FlashcardRating = 'again' | 'hard' | 'good' | 'easy';
 export type SessionStatus = 'scheduled' | 'live' | 'paused' | 'ended';
 export type ParticipantState = 'normal' | 'stuck' | 'hand_up' | 'offline';
 export type AiFeature = 'class_companion' | 'qa' | 'pre_grading' | 'diagnosis' | 'courseware';
@@ -77,6 +80,24 @@ export interface ResourceDto {
   kpNodeName: string | null;  // 知识点名称(只读展示)
   createdAt: string;
 }
+export interface KpSideItemDto {
+  no: number | null;
+  kind: string;
+  title?: string | null;
+  body: string;
+}
+export interface KpNodeMetaDto {
+  stars?: number | null;
+  freq?: string | null;
+  tags?: string[];
+  imageSummary?: string | null;
+  aiIntuition?: string | null;
+  quickCheck?: { q: string; a: string } | null;
+  pedagogicalKind?: string | null;
+  pedagogicalNote?: string | null;
+  sides?: KpSideItemDto[];
+  bookPages?: number[];
+}
 export interface KpGraphDto { id: number; code: string; graphType: GraphType; subject: string; nodeCount: number }
 export interface KpNodeDto {
   id: number; graphId: number; code: string; name: string;
@@ -84,6 +105,14 @@ export interface KpNodeDto {
   grade: string | null; chapter: string | null; section: string | null;
   difficulty: number | null; examWeight: number | null; summary: string | null;
   content: string | null;  // 教材正文(DB 已有 content 列,本次透出)
+  meta?: KpNodeMetaDto;    // [2026-11-26 批准·C-1] 《53知识清单》扩展元信息与侧栏
+}
+export interface KpEdgeDto {
+  id: number; graphId: number;
+  fromNodeId: number; fromCode: string; fromName: string; fromSubject: string;
+  toNodeId: number; toCode: string; toName: string; toSubject: string;
+  relation: EdgeRelation; confidence: number | null; rationale: string | null;
+  crossSubject: boolean;
 }
 /** 知识点内容包:每知识点维护一份可复用内容(讲解课件/随堂练卷/小结模板);未维护时 lecture/practice 为 null */
 export interface KpContentPackDto {
@@ -223,12 +252,14 @@ export interface GradingItemDto {
   photoUrl: string | null; textResponse: string | null;
   aiScore: number | null; aiSteps: { step: number; ok: boolean; comment?: string }[];
   aiErrorTags: string[]; finalScore: number | null; comment: string | null;
+  errorCause?: ErrorCause | null;
 }
 /** [2026-06-13 批准·C1] 批改名单项:教师枚举某作业里待复核/已复核的逐题作答 */
 export interface GradingAnswerBriefDto {
   answerId: number; studentId: number; studentName: string;
   questionId: number; seq: number; status: 'pending' | 'graded';
   aiScore: number | null; finalScore: number | null;
+  errorCause?: ErrorCause | null;
 }
 export interface WrongBookItemDto {
   id: number; questionId: number; type: QuestionType; stemLatex: string;
@@ -237,6 +268,25 @@ export interface WrongBookItemDto {
   subject: string; // [2026-06-13 批准] 错题本按学科分组;源自题目 subject
   analysisBriefLatex?: string;   // 简单解析(可选)
   analysisDetailLatex?: string;  // 详细解析(可选)
+  errorCause?: ErrorCause | null;
+  errorCauseBy?: 'student' | 'teacher' | null;
+  nextReviewAt?: string | null;
+}
+export interface ReviewCardDto {
+  id: number; cardKey: string; cardKind: ReviewCardKind;
+  kpNodeId: number; kpCode: string; kpName: string; subject: string;
+  questionId: number | null; frontText: string; backText: string;
+  state: number; due: string; stability: number; difficulty: number;
+  reps: number; lapses: number; scheduledDays: number;
+}
+export interface TodayFlashcardsDto {
+  dueCount: number;
+  cards: ReviewCardDto[];
+}
+export interface RateFlashcardResultDto {
+  card: ReviewCardDto;
+  scheduledDays: number;
+  nextDue: string;
 }
 export interface MasteryItemDto { nodeId: number; nodeName: string; graphType: GraphType; mastery: number; sampleCount: number }
 /** AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
