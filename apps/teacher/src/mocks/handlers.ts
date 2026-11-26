@@ -8,6 +8,7 @@ import type {
   CoursewareStyleInput, ErrorCause, FeatureStage, KpContentPackDto,
   LessonSegmentDto, MeDto, PaperDto, PaperType,
   QuestionAnswer, QuestionDto, QuestionOptionDto, QuestionType, RubricStep,
+  SlideSkin, UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
 import { ERROR_CODES } from '@jingyun/contracts';
 import { LIMITS as CW_LIMITS } from '../pages/courseware/lib/outline';
@@ -765,5 +766,62 @@ export const handlers = [
     // replace 语义:整表覆写该 key 的名单(空数组 = 清空)
     F.featureWhitelist[item.key] = [...new Set(body.userIds ?? [])];
     return okVoid();
+  })),
+
+  // ============ 同源双模课堂与讲题讲解(Stage 3 C-3) ============
+  http.get(`${BASE}/lecture/kp-nodes/:nodeId`, authed(({ params }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    return ok({ lesson: D.kpLessons[nodeId] ?? null });
+  })),
+  http.post(`${BASE}/lecture/kp-nodes/:nodeId/generate`, authed(async ({ params, request }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin; focusNote?: string };
+    return ok(D.generateKpLessonMock(node, body.defaultSkin ?? 'academic', body.focusNote));
+  })),
+  http.put(`${BASE}/lecture/kp-lessons/:id/publish`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as {
+      defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto;
+    };
+    const updated = D.publishKpLessonMock(id, body);
+    if (!updated) return err(404, 4040, '双模课剧本不存在');
+    return ok(updated);
+  })),
+  http.get(`${BASE}/lecture/questions/:questionId`, authed(({ params }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    return ok({ explainer: D.questionExplainers[questionId] ?? null });
+  })),
+  http.post(`${BASE}/lecture/questions/:questionId/generate`, authed(async ({ params, request }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin };
+    return ok(D.generateQuestionExplainerMock(q, body.defaultSkin ?? 'academic'));
+  })),
+  http.put(`${BASE}/lecture/question-explainers/:id/publish`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as { script?: UnifiedLessonScriptDto };
+    const updated = D.publishQuestionExplainerMock(id, body);
+    if (!updated) return err(404, 4040, '题目双模讲解不存在');
+    return ok(updated);
+  })),
+  http.get(`${BASE}/student/kp/:nodeId/hub`, authed(({ params, request }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    const preview = new URL(request.url).searchParams.get('preview') === 'true';
+    return ok(D.buildStudentKpHubMock(node, preview));
+  })),
+  http.get(`${BASE}/student/questions/:questionId/explainer`, authed(({ params }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    return ok({ explainer: D.questionExplainers[questionId] ?? null });
   })),
 ];

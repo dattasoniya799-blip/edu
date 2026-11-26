@@ -4209,7 +4209,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟) [student] */
+        /** 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟;支持双模课举手追问上下文) [student] */
         post: {
             parameters: {
                 query?: never;
@@ -4222,6 +4222,9 @@ export interface paths {
                     "application/json": {
                         questionId?: null | number;
                         attemptId?: number;
+                        kpNodeId?: number;
+                        slideSeq?: number;
+                        beatSeq?: number;
                         message: string;
                     };
                 };
@@ -4648,6 +4651,432 @@ export interface paths {
                 default: components["responses"]["Err"];
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/kp-nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询知识点最新同源双模课(含草稿与已发布) [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                lesson: null | components["schemas"]["KpLesson"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/kp-nodes/{nodeId}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 基于《53知识清单》节点与八大动态PPT母版生成同源双模课剧本 [teacher] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                        focusNote?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpLesson"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/kp-lessons/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 发布知识点同源双模课(支持覆盖默认皮肤与微调剧本) [teacher] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                        title?: string;
+                        script?: components["schemas"]["UnifiedLessonScript"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpLesson"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/questions/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询题目最新双模讲解剧本 [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                explainer: null | components["schemas"]["QuestionExplainer"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/questions/{questionId}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 生成题目双模讲解剧本(先审题三色拆解→逐行推导→易错收束) [teacher] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["QuestionExplainer"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/question-explainers/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 发布题目双模讲解剧本 [teacher] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        script?: components["schemas"]["UnifiedLessonScript"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["QuestionExplainer"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/kp/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student] */
+        get: {
+            parameters: {
+                query?: {
+                    subject?: string;
+                    keyword?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                subjects: string[];
+                                items: components["schemas"]["StudentKpCatalogItem"][];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/kp/{nodeId}/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher] */
+        get: {
+            parameters: {
+                query?: {
+                    preview?: boolean;
+                };
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["StudentKpHub"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/questions/{questionId}/explainer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看题目同源双模讲解(学生仅限已交卷作答或错题本内题目,防作弊;教师可随时预览) [student/teacher] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                explainer: null | components["schemas"]["QuestionExplainer"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5296,6 +5725,11 @@ export interface components {
              * @enum {string}
              */
             courseware: "real" | "mock";
+            /**
+             * @description 同源双模课与讲题讲解剧本生成(Stage 3 C-3)
+             * @enum {string}
+             */
+            lecture: "real" | "mock";
         };
         AiTestResult: {
             ok: boolean;
@@ -5345,6 +5779,147 @@ export interface components {
             pages: components["schemas"]["CoursewareJobPage"][];
             /** @description 成品资源 id(未落库时缺省或 null) */
             resourceId?: null | number;
+        };
+        /** @enum {string} */
+        SlideTemplateCode: "hook_prereq" | "formula_anatomy" | "split_live_lab" | "derivation_chain" | "misconception_duel" | "problem_3color" | "active_checkpoint" | "four_quadrant_summary";
+        /** @enum {string} */
+        SlideSkin: "academic" | "chalk" | "paper";
+        /** @enum {string} */
+        SlideGuideStyle: "circle" | "laser" | "accent_bar";
+        /** @enum {string} */
+        DualContentStatus: "draft" | "published";
+        SlideBlock: {
+            id: string;
+            revealAtBeat: number;
+            label?: string;
+            bodyLatex: string;
+            noteLatex?: string;
+            /** @enum {string} */
+            tone?: "primary" | "green" | "orange" | "red" | "violet";
+            marks?: {
+                text: string;
+                /** @enum {string} */
+                kind: "key" | "data" | "hidden";
+            }[];
+        };
+        SlideAnimEmbed: {
+            templateId: string;
+            title: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            stepByBeat?: (string | number)[];
+        };
+        SlideCheckpoint: {
+            stemLatex: string;
+            options: {
+                label: string;
+                contentLatex: string;
+            }[];
+            correctLabel: string;
+            explanationLatex: string;
+        };
+        BoardBeatCard: {
+            id: string;
+            /** @enum {string} */
+            kind: "heading" | "formula" | "points" | "mistake" | "summary";
+            label: string;
+            bodyLatex: string;
+            circleSnippet?: null | string;
+        };
+        UnifiedLessonBeat: {
+            seq: number;
+            narration: string;
+            speechText?: string;
+            focusBlockId?: null | string;
+            guideStyle?: components["schemas"]["SlideGuideStyle"];
+            boardCard: components["schemas"]["BoardBeatCard"];
+        };
+        UnifiedLessonSlide: {
+            seq: number;
+            template: components["schemas"]["SlideTemplateCode"];
+            title: string;
+            subtitle?: null | string;
+            boardColumnTitle: string;
+            prereqChips?: {
+                nodeId?: number;
+                code: string;
+                name: string;
+                crossSubject?: boolean;
+            }[];
+            formulaHeroLatex?: null | string;
+            blocks: components["schemas"]["SlideBlock"][];
+            anim?: null | components["schemas"]["SlideAnimEmbed"];
+            checkpoint?: null | components["schemas"]["SlideCheckpoint"];
+            beats: components["schemas"]["UnifiedLessonBeat"][];
+        };
+        UnifiedLessonScript: {
+            /** @enum {integer} */
+            version: 1;
+            /** @enum {string} */
+            kind: "kp_lesson" | "question_explainer";
+            title: string;
+            subject: string;
+            kpCode?: null | string;
+            kpName?: null | string;
+            questionId?: null | number;
+            defaultSkin: components["schemas"]["SlideSkin"];
+            slides: components["schemas"]["UnifiedLessonSlide"][];
+        };
+        KpLesson: {
+            id: number;
+            kpNodeId: number;
+            version: number;
+            status: components["schemas"]["DualContentStatus"];
+            title: string;
+            defaultSkin: components["schemas"]["SlideSkin"];
+            script: components["schemas"]["UnifiedLessonScript"];
+            publishedAt: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        QuestionExplainer: {
+            id: number;
+            questionId: number;
+            version: number;
+            status: components["schemas"]["DualContentStatus"];
+            script: components["schemas"]["UnifiedLessonScript"];
+            publishedAt: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StudentKpCatalogItem: {
+            nodeId: number;
+            code: string;
+            name: string;
+            subject: string;
+            grade: null | string;
+            chapter: null | string;
+            section: null | string;
+            category: null | string;
+            stars: null | number;
+            hasPublishedLesson: boolean;
+            mastery: null | number;
+        };
+        StudentKpHub: {
+            node: components["schemas"]["KpNode"];
+            lesson: null | components["schemas"]["KpLesson"];
+            prereqs: {
+                nodeId: number;
+                code: string;
+                name: string;
+                subject: string;
+                crossSubject: boolean;
+                mastery: null | number;
+            }[];
+            nextNodes: {
+                nodeId: number;
+                code: string;
+                name: string;
+                subject: string;
+            }[];
+            examples: components["schemas"]["AttemptQuestionView"][];
+            mastery: null | number;
         };
         /** @description AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
         AiDiagnosis: {

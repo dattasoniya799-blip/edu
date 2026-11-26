@@ -667,13 +667,14 @@ components:
         concurrency: { type: integer }
     AiFeatureRoutes:
       type: object
-      required: [qa, pre_grading, class_companion, diagnosis, courseware]
+      required: [qa, pre_grading, class_companion, diagnosis, courseware, lecture]
       properties:
         qa: { type: string, enum: [real, mock] }
         pre_grading: { type: string, enum: [real, mock] }
         class_companion: { type: string, enum: [real, mock] }
         diagnosis: { type: string, enum: [real, mock] }
         courseware: { type: string, enum: [real, mock], description: AI 生成课件(大纲文本 LLM + 逐页生图) }
+        lecture: { type: string, enum: [real, mock], description: 同源双模课与讲题讲解剧本生成(Stage 3 C-3) }
     AiTestResult:
       type: object
       required: [ok, latencyMs, sample, error]
@@ -724,6 +725,185 @@ components:
         done: { type: integer }
         pages: { type: array, items: { $ref: '#/components/schemas/CoursewareJobPage' } }
         resourceId: { oneOf: [{ type: 'null' }, { type: integer }], description: 成品资源 id(未落库时缺省或 null) }
+    # ---- Stage 3 C-3:同源双模课堂(HTML 动态 PPT ⇄ AI 演算白板)与讲题剧本 ----
+    SlideTemplateCode:
+      type: string
+      enum: [hook_prereq, formula_anatomy, split_live_lab, derivation_chain, misconception_duel, problem_3color, active_checkpoint, four_quadrant_summary]
+    SlideSkin:
+      type: string
+      enum: [academic, chalk, paper]
+    SlideGuideStyle:
+      type: string
+      enum: [circle, laser, accent_bar]
+    DualContentStatus:
+      type: string
+      enum: [draft, published]
+    SlideBlock:
+      type: object
+      required: [id, revealAtBeat, bodyLatex]
+      properties:
+        id: { type: string }
+        revealAtBeat: { type: integer }
+        label: { type: string }
+        bodyLatex: { type: string }
+        noteLatex: { type: string }
+        tone: { type: string, enum: [primary, green, orange, red, violet] }
+        marks:
+          type: array
+          items:
+            type: object
+            required: [text, kind]
+            properties:
+              text: { type: string }
+              kind: { type: string, enum: [key, data, hidden] }
+    SlideAnimEmbed:
+      type: object
+      required: [templateId, title]
+      properties:
+        templateId: { type: string }
+        title: { type: string }
+        params: { type: object, additionalProperties: true }
+        stepByBeat: { type: array, items: { oneOf: [{ type: string }, { type: integer }] } }
+    SlideCheckpoint:
+      type: object
+      required: [stemLatex, options, correctLabel, explanationLatex]
+      properties:
+        stemLatex: { type: string }
+        options:
+          type: array
+          items:
+            type: object
+            required: [label, contentLatex]
+            properties:
+              label: { type: string }
+              contentLatex: { type: string }
+        correctLabel: { type: string }
+        explanationLatex: { type: string }
+    BoardBeatCard:
+      type: object
+      required: [id, kind, label, bodyLatex]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [heading, formula, points, mistake, summary] }
+        label: { type: string }
+        bodyLatex: { type: string }
+        circleSnippet: { oneOf: [{ type: 'null' }, { type: string }] }
+    UnifiedLessonBeat:
+      type: object
+      required: [seq, narration, boardCard]
+      properties:
+        seq: { type: integer }
+        narration: { type: string }
+        speechText: { type: string }
+        focusBlockId: { oneOf: [{ type: 'null' }, { type: string }] }
+        guideStyle: { $ref: '#/components/schemas/SlideGuideStyle' }
+        boardCard: { $ref: '#/components/schemas/BoardBeatCard' }
+    UnifiedLessonSlide:
+      type: object
+      required: [seq, template, title, boardColumnTitle, blocks, beats]
+      properties:
+        seq: { type: integer }
+        template: { $ref: '#/components/schemas/SlideTemplateCode' }
+        title: { type: string }
+        subtitle: { oneOf: [{ type: 'null' }, { type: string }] }
+        boardColumnTitle: { type: string }
+        prereqChips:
+          type: array
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              crossSubject: { type: boolean }
+        formulaHeroLatex: { oneOf: [{ type: 'null' }, { type: string }] }
+        blocks: { type: array, items: { $ref: '#/components/schemas/SlideBlock' } }
+        anim: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/SlideAnimEmbed' }] }
+        checkpoint: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/SlideCheckpoint' }] }
+        beats: { type: array, items: { $ref: '#/components/schemas/UnifiedLessonBeat' } }
+    UnifiedLessonScript:
+      type: object
+      required: [version, kind, title, subject, defaultSkin, slides]
+      properties:
+        version: { type: integer, enum: [1] }
+        kind: { type: string, enum: [kp_lesson, question_explainer] }
+        title: { type: string }
+        subject: { type: string }
+        kpCode: { oneOf: [{ type: 'null' }, { type: string }] }
+        kpName: { oneOf: [{ type: 'null' }, { type: string }] }
+        questionId: { oneOf: [{ type: 'null' }, { type: integer }] }
+        defaultSkin: { $ref: '#/components/schemas/SlideSkin' }
+        slides: { type: array, items: { $ref: '#/components/schemas/UnifiedLessonSlide' } }
+    KpLesson:
+      type: object
+      required: [id, kpNodeId, version, status, title, defaultSkin, script, publishedAt, updatedAt]
+      properties:
+        id: { type: integer }
+        kpNodeId: { type: integer }
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/DualContentStatus' }
+        title: { type: string }
+        defaultSkin: { $ref: '#/components/schemas/SlideSkin' }
+        script: { $ref: '#/components/schemas/UnifiedLessonScript' }
+        publishedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        updatedAt: { type: string, format: date-time }
+    QuestionExplainer:
+      type: object
+      required: [id, questionId, version, status, script, publishedAt, updatedAt]
+      properties:
+        id: { type: integer }
+        questionId: { type: integer }
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/DualContentStatus' }
+        script: { $ref: '#/components/schemas/UnifiedLessonScript' }
+        publishedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        updatedAt: { type: string, format: date-time }
+    StudentKpCatalogItem:
+      type: object
+      required: [nodeId, code, name, subject, grade, chapter, section, category, stars, hasPublishedLesson, mastery]
+      properties:
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        subject: { type: string }
+        grade: { oneOf: [{ type: 'null' }, { type: string }] }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        section: { oneOf: [{ type: 'null' }, { type: string }] }
+        category: { oneOf: [{ type: 'null' }, { type: string }] }
+        stars: { oneOf: [{ type: 'null' }, { type: integer }] }
+        hasPublishedLesson: { type: boolean }
+        mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+    StudentKpHub:
+      type: object
+      required: [node, lesson, prereqs, nextNodes, examples, mastery]
+      properties:
+        node: { $ref: '#/components/schemas/KpNode' }
+        lesson: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/KpLesson' }] }
+        prereqs:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name, subject, crossSubject, mastery]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              subject: { type: string }
+              crossSubject: { type: boolean }
+              mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+        nextNodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name, subject]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              subject: { type: string }
+        examples: { type: array, items: { $ref: '#/components/schemas/AttemptQuestionView' } }
+        mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
     AiDiagnosis:
       type: object
       description: AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表
@@ -1484,8 +1664,8 @@ paths:
   # ================= AI =================
   /ai/qa:
     post:
-      summary: 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟) [student]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [message], properties: {questionId: {oneOf: [{type: 'null'}, {type: integer}]}, attemptId: {type: integer}, message: {type: string, maxLength: 500}}}}}}
+      summary: 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟;支持双模课举手追问上下文) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [message], properties: {questionId: {oneOf: [{type: 'null'}, {type: integer}]}, attemptId: {type: integer}, kpNodeId: {type: integer}, slideSeq: {type: integer}, beatSeq: {type: integer}, message: {type: string, maxLength: 500}}}}}}
       responses:
         '200': {description: 'SSE 流:event=delta data={"text":string};结束 event=done data={"requestId":string}', content: {text/event-stream: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Err'}
@@ -1554,4 +1734,77 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [userIds], properties: {userIds: {type: array, items: {type: integer}}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
+        default: {$ref: '#/components/responses/Err'}
+
+  # ================= 同源双模课堂与讲题讲解(Stage 3 C-3) =================
+  /lecture/kp-nodes/{nodeId}:
+    get:
+      summary: 查询知识点最新同源双模课(含草稿与已发布) [teacher/admin]
+      parameters: [{name: nodeId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [lesson], properties: {lesson: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/KpLesson'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/kp-nodes/{nodeId}/generate:
+    post:
+      summary: 基于《53知识清单》节点与八大动态PPT母版生成同源双模课剧本 [teacher]
+      parameters: [{name: nodeId, in: path, required: true, schema: {type: integer}}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}, focusNote: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/kp-lessons/{id}/publish:
+    put:
+      summary: 发布知识点同源双模课(支持覆盖默认皮肤与微调剧本) [teacher]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}, title: {type: string, maxLength: 128}, script: {$ref: '#/components/schemas/UnifiedLessonScript'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/questions/{questionId}:
+    get:
+      summary: 查询题目最新双模讲解剧本 [teacher/admin]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [explainer], properties: {explainer: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/QuestionExplainer'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/questions/{questionId}/generate:
+    post:
+      summary: 生成题目双模讲解剧本(先审题三色拆解→逐行推导→易错收束) [teacher]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/QuestionExplainer'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/question-explainers/{id}/publish:
+    put:
+      summary: 发布题目双模讲解剧本 [teacher]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {script: {$ref: '#/components/schemas/UnifiedLessonScript'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/QuestionExplainer'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/kp/catalog:
+    get:
+      summary: 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student]
+      parameters:
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [subjects, items], properties: {subjects: {type: array, items: {type: string}}, items: {type: array, items: {$ref: '#/components/schemas/StudentKpCatalogItem'}}}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/kp/{nodeId}/hub:
+    get:
+      summary: 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher]
+      parameters:
+        - {name: nodeId, in: path, required: true, schema: {type: integer}}
+        - {name: preview, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/StudentKpHub'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/questions/{questionId}/explainer:
+    get:
+      summary: 查看题目同源双模讲解(学生仅限已交卷作答或错题本内题目,防作弊;教师可随时预览) [student/teacher]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [explainer], properties: {explainer: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/QuestionExplainer'}]}} }}}}}}
         default: {$ref: '#/components/responses/Err'}

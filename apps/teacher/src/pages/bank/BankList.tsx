@@ -11,6 +11,7 @@ import type { KpGraphDto, KpNodeDto, QuestionDto, QuestionStatus, QuestionType }
 import { Button, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
+import { QuestionExplainerModal } from './components/QuestionExplainerModal';
 import { DIFF_LABEL, STATUS_LABEL, SUBJECTS, TYPE_LABEL, TYPE_TONE, formatDateCn, graphLabel } from './lib/transform';
 import { filterAndGroupNodes, graphsForSubject, resolveGraphForSubject } from './lib/kpTree';
 
@@ -59,6 +60,7 @@ export function BankList() {
   /** 题目列表加载失败:同样不能伪装成「没有符合条件的题目」 */
   const [listError, setListError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [explainerQuestion, setExplainerQuestion] = useState<QuestionDto | null>(null);
 
   useEffect(() => {
     setNodesError(false);
@@ -315,6 +317,7 @@ export function BankList() {
                     <span className="tabular-nums">组卷 {q.stats.usedInPapers} 次</span>
                     <span>录入:{q.ownerName} · {formatDateCn(q.createdAt)}</span>
                     <span className="ml-auto flex gap-3.5">
+                      <button type="button" className="text-[13px] font-semibold text-violet hover:underline" onClick={() => setExplainerQuestion(q)}>双模讲题</button>
                       <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => navigate(`/bank/${q.id}/edit`)}>编辑</button>
                       {q.status === 'draft' && (
                         <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => onPublish(q)}>入库</button>
@@ -345,6 +348,12 @@ export function BankList() {
           )}
         </div>
       </div>
+
+      <QuestionExplainerModal
+        question={explainerQuestion}
+        open={explainerQuestion != null}
+        onClose={() => setExplainerQuestion(null)}
+      />
     </div>
   );
 }

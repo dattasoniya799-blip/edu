@@ -23,7 +23,7 @@ export type ReviewCardKind = 'wrong_question' | 'kp_flashcard';
 export type FlashcardRating = 'again' | 'hard' | 'good' | 'easy';
 export type SessionStatus = 'scheduled' | 'live' | 'paused' | 'ended';
 export type ParticipantState = 'normal' | 'stuck' | 'hand_up' | 'offline';
-export type AiFeature = 'class_companion' | 'qa' | 'pre_grading' | 'diagnosis' | 'courseware';
+export type AiFeature = 'class_companion' | 'qa' | 'pre_grading' | 'diagnosis' | 'courseware' | 'lecture';
 export type GraphType = 'curriculum_knowledge' | 'problem_solving_ability' | 'problem_solving_strategy';
 export type EdgeRelation = 'parent_child' | 'prerequisite' | 'related';
 
@@ -324,6 +324,7 @@ export interface AiFeatureRoutesDto {
   class_companion: AiFeatureMode;
   diagnosis: AiFeatureMode;
   courseware: AiFeatureMode;
+  lecture: AiFeatureMode;
 }
 /** 测试连接结果 */
 export interface AiTestResultDto {
@@ -394,4 +395,155 @@ export interface AdminFeatureDto {
   whitelist: AdminFeatureWhitelistItemDto[];
   knownIssues: string[];
   acceptance: string[];
+}
+
+// ---------- 同源双模课堂与讲题讲解(Stage 3 C-3,2026-11-26 批准) ----------
+/** 八大 K12 动态 HTML PPT 版式母版(T1–T8) */
+export type SlideTemplateCode =
+  | 'hook_prereq'
+  | 'formula_anatomy'
+  | 'split_live_lab'
+  | 'derivation_chain'
+  | 'misconception_duel'
+  | 'problem_3color'
+  | 'active_checkpoint'
+  | 'four_quadrant_summary';
+
+/** 学生/教师右上角自选幻灯片视觉皮肤 */
+export type SlideSkin = 'academic' | 'chalk' | 'paper';
+/** 当前节拍焦点引导方式(严禁压暗已展示块,保持 100% 清晰可读) */
+export type SlideGuideStyle = 'circle' | 'laser' | 'accent_bar';
+/** 播放器双模视图:动态 PPT / AI 演算白板 / 左右同屏对照 */
+export type DualViewMode = 'ppt' | 'board' | 'split';
+/** 实时课堂视图策略:跟随教师画面 / 学生自由切换 */
+export type ClassroomViewPolicy = 'follow_teacher' | 'student_free';
+export type DualContentStatus = 'draft' | 'published';
+
+export interface SlideBlockDto {
+  id: string;
+  /** 第几个子节拍起浮现(0 起);已浮现内容保持 100% 清晰不压暗 */
+  revealAtBeat: number;
+  label?: string;
+  bodyLatex: string;
+  noteLatex?: string;
+  tone?: 'primary' | 'green' | 'orange' | 'red' | 'violet';
+  /** T6 审题三色高亮标记(可选) */
+  marks?: { text: string; kind: 'key' | 'data' | 'hidden' }[];
+}
+
+export interface SlideAnimEmbedDto {
+  /** 教学动画库模板 ID(如 phys-buoyancy-archimedes / math-plot-functions) */
+  templateId: string;
+  title: string;
+  params?: Record<string, unknown>;
+  /** 各子节拍驱动实验跳到的阶段/数值 */
+  stepByBeat?: (string | number)[];
+}
+
+export interface SlideCheckpointDto {
+  stemLatex: string;
+  options: { label: string; contentLatex: string }[];
+  correctLabel: string;
+  explanationLatex: string;
+}
+
+export interface BoardBeatCardDto {
+  id: string;
+  kind: 'heading' | 'formula' | 'points' | 'mistake' | 'summary';
+  label: string;
+  bodyLatex: string;
+  /** 当前拍用红圈圈出的关键子串(可选,其余卡片保持清晰不压暗) */
+  circleSnippet?: string | null;
+}
+
+export interface UnifiedLessonBeatDto {
+  seq: number;
+  narration: string;
+  speechText?: string;
+  focusBlockId?: string | null;
+  guideStyle?: SlideGuideStyle;
+  boardCard: BoardBeatCardDto;
+}
+
+export interface UnifiedLessonSlideDto {
+  seq: number;
+  template: SlideTemplateCode;
+  title: string;
+  subtitle?: string | null;
+  boardColumnTitle: string;
+  prereqChips?: { nodeId?: number; code: string; name: string; crossSubject?: boolean }[];
+  formulaHeroLatex?: string | null;
+  blocks: SlideBlockDto[];
+  anim?: SlideAnimEmbedDto | null;
+  checkpoint?: SlideCheckpointDto | null;
+  beats: UnifiedLessonBeatDto[];
+}
+
+export interface UnifiedLessonScriptDto {
+  version: 1;
+  kind: 'kp_lesson' | 'question_explainer';
+  title: string;
+  subject: string;
+  kpCode?: string | null;
+  kpName?: string | null;
+  questionId?: number | null;
+  defaultSkin: SlideSkin;
+  slides: UnifiedLessonSlideDto[];
+}
+
+export interface KpLessonDto {
+  id: number;
+  kpNodeId: number;
+  version: number;
+  status: DualContentStatus;
+  title: string;
+  defaultSkin: SlideSkin;
+  script: UnifiedLessonScriptDto;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface QuestionExplainerDto {
+  id: number;
+  questionId: number;
+  version: number;
+  status: DualContentStatus;
+  script: UnifiedLessonScriptDto;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface StudentKpCatalogItemDto {
+  nodeId: number;
+  code: string;
+  name: string;
+  subject: string;
+  grade: string | null;
+  chapter: string | null;
+  section: string | null;
+  category: string | null;
+  stars: number | null;
+  hasPublishedLesson: boolean;
+  mastery: number | null;
+}
+
+export interface StudentKpHubDto {
+  node: KpNodeDto;
+  lesson: KpLessonDto | null;
+  prereqs: {
+    nodeId: number;
+    code: string;
+    name: string;
+    subject: string;
+    crossSubject: boolean;
+    mastery: number | null;
+  }[];
+  nextNodes: {
+    nodeId: number;
+    code: string;
+    name: string;
+    subject: string;
+  }[];
+  examples: AttemptQuestionView[];
+  mastery: number | null;
 }

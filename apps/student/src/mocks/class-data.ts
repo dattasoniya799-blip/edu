@@ -8,6 +8,7 @@ import type { ClassSnapshot } from '@jingyun/contracts';
 import type { AttemptQuestionView } from '../pages/homework/types';
 import type { CoursewarePageView } from '../pages/classroom/types';
 import * as D from './data';
+import { LINEAR_IMAGE_SCRIPT } from './kp-dual-data';
 
 /** 今日第 4 讲的课堂会话 id(/student/today 的 sessionId 指向它) */
 export const CLASS_SESSION_ID = 401;
@@ -94,6 +95,11 @@ export const CLASS_COURSEWARE: CoursewarePageView[] = [
 /** 随堂练环节归属(M0-4):第 3 环节(practice)挂 CLASS_PAPER 全部题 */
 export const CLASS_PRACTICE_BY_SEGMENT: NonNullable<ClassSnapshot['practiceBySegment']> = [
   { segmentSeq: 3, questionIds: CLASS_PAPER.map((p) => p.questionId) },
+];
+
+/** Stage 3 · 第 2 环节(lecture)挂载的同源双模课剧本 */
+export const CLASS_DUAL_LESSONS: NonNullable<ClassSnapshot['dualLessons']> = [
+  { segmentSeq: 2, kpNodeId: 102, script: LINEAR_IMAGE_SCRIPT },
 ];
 
 /** AI 助教 canned 回复(引导式,宪法 §4:mock 不接 LLM;命中关键词,否则默认引导) */

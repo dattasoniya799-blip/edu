@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
-import type { RubricStep } from '@jingyun/contracts';
+import type { KpNodeMetaDto, RubricStep, UnifiedLessonScriptDto } from '@jingyun/contracts';
 import { num } from '../../admin/helpers';
 import type { JwtUser } from '../../auth/auth.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -56,11 +56,22 @@ export class QaService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  async ask(user: JwtUser, dto: { questionId?: number | null; attemptId?: number; message: string }): Promise<QaResult> {
+  async ask(
+    user: JwtUser,
+    dto: {
+      questionId?: number | null;
+      attemptId?: number;
+      kpNodeId?: number;
+      slideSeq?: number;
+      beatSeq?: number;
+      message: string;
+    },
+  ): Promise<QaResult> {
     await this.enforceRateLimit(user.uid);
 
-    const [questionCtx, trace] = await Promise.all([
+    const [questionCtx, kpCtx, trace] = await Promise.all([
       this.questionContext(dto.questionId),
+      this.kpContext(dto.kpNodeId, dto.slideSeq, dto.beatSeq),
       this.buildTrace(user, dto.attemptId),
     ]);
     const guided = await this.guideOnly();
@@ -69,6 +80,7 @@ export class QaService {
     const messages: Msg[] = [
       { role: 'system', content: loadAiConfigText(guided ? 'qa-guided-prompt.md' : 'qa-plain-prompt.md') },
       ...(questionCtx ? [{ role: 'system' as const, content: questionCtx }] : []),
+      ...(kpCtx ? [{ role: 'system' as const, content: kpCtx }] : []),
       ...tail,
       { role: 'user', content: dto.message },
     ];
@@ -117,6 +129,65 @@ export class QaService {
       q.analysisLatex ? `解析:${q.analysisLatex}` : '',
       rubric ? `评分要点:${rubric}` : '',
     ].filter(Boolean).join('\n');
+  }
+
+  /** 双模课举手追问上下文(同租户 KpNode + 对应幻灯片与节拍旁白;跨租户/不存在则忽略) */
+  private async kpContext(
+    kpNodeId?: number,
+    slideSeq?: number,
+    beatSeq?: number,
+  ): Promise<string | null> {
+    if (kpNodeId == null) return null;
+    const node = await this.prisma.client.kpNode.findFirst({
+      where: { id: BigInt(kpNodeId) },
+      select: {
+        id: true,
+        name: true,
+        summary: true,
+        meta: true,
+        graph: { select: { subject: true } },
+      },
+    });
+    if (!node) return null;
+
+    const meta = (node.meta ?? {}) as KpNodeMetaDto;
+    const lesson =
+      (await this.prisma.client.kpLesson.findFirst({
+        where: { kpNodeId: node.id, status: 'published' },
+        orderBy: { version: 'desc' },
+        select: { script: true },
+      })) ??
+      (await this.prisma.client.kpLesson.findFirst({
+        where: { kpNodeId: node.id },
+        orderBy: { version: 'desc' },
+        select: { script: true },
+      }));
+
+    const script = lesson?.script as unknown as UnifiedLessonScriptDto | undefined;
+    const slides = Array.isArray(script?.slides) ? script.slides : [];
+    const slide =
+      slideSeq != null
+        ? (slides.find((s) => s.seq === slideSeq) ?? slides[slideSeq - 1])
+        : slides[0];
+    const beats = Array.isArray(slide?.beats) ? slide.beats : [];
+    const beat =
+      beatSeq != null
+        ? (beats.find((b) => b.seq === beatSeq) ?? beats[beatSeq - 1])
+        : beats[0];
+
+    return [
+      '【当前双模课知识点上下文(帮助理解学生举手追问所处讲解画面)】',
+      `学科:${node.graph.subject} · 知识点:${node.name}`,
+      node.summary ? `摘要:${node.summary}` : '',
+      meta.aiIntuition ? `直观导读:${meta.aiIntuition}` : '',
+      slide ? `当前幻灯片(${slide.seq}. ${slide.title}, 母版=${slide.template})` : '',
+      beat ? `当前节拍(${beat.seq})旁白:${beat.narration}` : '',
+      beat?.boardCard
+        ? `同源白板卡片[${beat.boardCard.label}]:${beat.boardCard.bodyLatex}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   /** 归因富化:attemptId → assignment 的 lessonId / target.courseId */

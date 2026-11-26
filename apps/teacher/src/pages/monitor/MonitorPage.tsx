@@ -6,7 +6,15 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { ClassControl, ClassSnapshot, LessonDto, ParticipantMonitor, SessionStatus } from '@jingyun/contracts';
+import type {
+  ClassControl,
+  ClassSnapshot,
+  ClassroomViewPolicy,
+  DualViewMode,
+  LessonDto,
+  ParticipantMonitor,
+  SessionStatus,
+} from '@jingyun/contracts';
 import { Button, Card, EmptyState, Modal, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { getToken } from '../../auth/token';
@@ -90,6 +98,8 @@ export function MonitorPage() {
   const [sessionStatus, setSessionStatus] = useState<SessionStatus | null>(null);
   const [segments, setSegments] = useState<ClassSnapshot['session']['segments']>([]);
   const [currentSeg, setCurrentSeg] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<DualViewMode>('split');
+  const [viewPolicy, setViewPolicy] = useState<ClassroomViewPolicy>('student_free');
   const [confirmEnd, setConfirmEnd] = useState(false);
   const sourceRef = useRef<MonitorSource | null>(null);
   const { toast } = useToast();
@@ -138,12 +148,18 @@ export function MonitorPage() {
         setSessionStatus(snap.session.status);
         setSegments(snap.session.segments);
         setCurrentSeg(snap.session.currentSegmentSeq);
+        if (snap.session.mode.viewMode) setViewMode(snap.session.mode.viewMode);
+        if (snap.session.mode.viewPolicy) setViewPolicy(snap.session.mode.viewPolicy);
       },
       onControl: (c) => {
         if (c.action === 'pause') setSessionStatus('paused');
         else if (c.action === 'resume') setSessionStatus('live');
         else if (c.action === 'end') setSessionStatus('ended');
         else if (c.action === 'force_segment') setCurrentSeg(c.segmentSeq);
+        else if (c.action === 'view_mode') {
+          setViewMode(c.viewMode);
+          setViewPolicy(c.viewPolicy);
+        }
       },
       onException: (msg) => toast(msg, { variant: 'error' }),
     });
@@ -158,6 +174,10 @@ export function MonitorPage() {
     if (c.action === 'pause') setSessionStatus('paused');
     if (c.action === 'resume') setSessionStatus('live');
     if (c.action === 'force_segment') setCurrentSeg(c.segmentSeq);
+    if (c.action === 'view_mode') {
+      setViewMode(c.viewMode);
+      setViewPolicy(c.viewPolicy);
+    }
   };
   const endClass = () => {
     control({ action: 'end' });
@@ -167,6 +187,7 @@ export function MonitorPage() {
   };
   const ended = sessionStatus === 'ended';
   const paused = sessionStatus === 'paused';
+  const canDualViewControl = sessionStatus === 'live' || sessionStatus === 'paused';
 
   const stats = useMemo(() => deriveStats(participants), [participants]);
 
@@ -183,35 +204,90 @@ export function MonitorPage() {
       />
 
       {connected && !lessonError && !noSession && (
-        <div className={`mb-4 flex flex-wrap items-center gap-2.5 rounded-lg border px-4 py-3 shadow-card ${ended ? 'border-line bg-bg' : paused ? 'border-orange bg-orange-soft' : 'border-line bg-card'}`}>
-          <b className="text-[13.5px]">课堂控场</b>
-          {ended ? (
-            <Tag tone="gray">课堂已结束 · 学生端已收到小结</Tag>
-          ) : (
-            <Tag tone={paused ? 'orange' : 'green'}>{paused ? '已暂停(学生端遮罩中)' : '进行中'}</Tag>
-          )}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {segments.length > 0 && (
-              <label className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-                切环节
-                <select
-                  value={currentSeg ?? ''}
-                  disabled={ended}
-                  aria-label="强制切换全班环节"
-                  onChange={(e) => { const seq = Number(e.target.value); if (seq) control({ action: 'force_segment', segmentSeq: seq }); }}
-                  className="rounded-[10px] border-[1.5px] border-line bg-card px-2.5 py-[6px] text-[13px] text-ink outline-none focus:border-primary"
-                >
-                  <option value="">(不强制)</option>
-                  {segments.map((sg) => <option key={sg.seq} value={sg.seq}>{sg.seq} · {SEGMENT_LABEL[sg.type]}</option>)}
-                </select>
-              </label>
-            )}
-            {paused ? (
-              <Button variant="primary" disabled={ended} onClick={() => control({ action: 'resume' })}>继续上课</Button>
+        <div className={`mb-4 flex flex-col gap-3 rounded-lg border px-4 py-3 shadow-card ${ended ? 'border-line bg-bg' : paused ? 'border-orange bg-orange-soft' : 'border-line bg-card'}`}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <b className="text-[13.5px]">课堂控场</b>
+            {ended ? (
+              <Tag tone="gray">课堂已结束 · 学生端已收到小结</Tag>
             ) : (
-              <Button disabled={ended} onClick={() => control({ action: 'pause' })} title="学生端整屏遮罩「老师暂停了课堂」">暂停</Button>
+              <Tag tone={paused ? 'orange' : 'green'}>{paused ? '已暂停(学生端遮罩中)' : '进行中'}</Tag>
             )}
-            <Button variant="primary" disabled={ended} className={ended ? '' : '!bg-red !border-red hover:!bg-red'} onClick={() => setConfirmEnd(true)}>下课</Button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {segments.length > 0 && (
+                <label className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
+                  切环节
+                  <select
+                    value={currentSeg ?? ''}
+                    disabled={ended}
+                    aria-label="强制切换全班环节"
+                    onChange={(e) => { const seq = Number(e.target.value); if (seq) control({ action: 'force_segment', segmentSeq: seq }); }}
+                    className="rounded-[10px] border-[1.5px] border-line bg-card px-2.5 py-[6px] text-[13px] text-ink outline-none focus:border-primary"
+                  >
+                    <option value="">(不强制)</option>
+                    {segments.map((sg) => <option key={sg.seq} value={sg.seq}>{sg.seq} · {SEGMENT_LABEL[sg.type]}</option>)}
+                  </select>
+                </label>
+              )}
+              {paused ? (
+                <Button variant="primary" disabled={ended} onClick={() => control({ action: 'resume' })}>继续上课</Button>
+              ) : (
+                <Button disabled={ended} onClick={() => control({ action: 'pause' })} title="学生端整屏遮罩「老师暂停了课堂」">暂停</Button>
+              )}
+              <Button variant="primary" disabled={ended} className={ended ? '' : '!bg-red !border-red hover:!bg-red'} onClick={() => setConfirmEnd(true)}>下课</Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-2.5">
+            <span className="text-[12.5px] font-semibold text-ink-2">双模画面控场</span>
+            <div role="group" aria-label="双模画面控制策略" className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { value: 'student_free', label: '🔓 学生自由切换' },
+                  { value: 'follow_teacher', label: '🔒 全班跟随老师画面' },
+                ] as const
+              ).map((opt) => {
+                const active = viewPolicy === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={!canDualViewControl}
+                    aria-pressed={active}
+                    onClick={() => control({ action: 'view_mode', viewMode, viewPolicy: opt.value })}
+                    className={`rounded-[9px] border px-2.5 py-1 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      active ? 'border-violet bg-violet-soft text-violet' : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div role="group" aria-label="双模画面模式" className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+              {(
+                [
+                  { value: 'ppt', label: '🖥 动态 PPT' },
+                  { value: 'split', label: '🌗 双模分屏' },
+                  { value: 'board', label: '✍️ AI 白板' },
+                ] as const
+              ).map((opt) => {
+                const active = viewMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={!canDualViewControl}
+                    aria-pressed={active}
+                    onClick={() => control({ action: 'view_mode', viewMode: opt.value, viewPolicy })}
+                    className={`rounded-[9px] border px-2.5 py-1 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      active ? 'border-primary bg-primary text-card' : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

@@ -25,7 +25,7 @@ import {
 import { imageRealEntry, imageRealProvider, ROUTES_OVERRIDE_KEY, RouteTableService } from './llm/route-table.service';
 import type { RouteEntry, RouteTable } from './llm/types';
 
-const FEATURES: AiFeature[] = ['qa', 'pre_grading', 'class_companion', 'diagnosis', 'courseware'];
+const FEATURES: AiFeature[] = ['qa', 'pre_grading', 'class_companion', 'diagnosis', 'courseware', 'lecture'];
 const REAL_PROVIDER = 'openai_compatible';
 
 /** apiKey 脱敏:前缀 + **** + 后 4 位(绝不回明文);过短的整体打码 */
@@ -131,10 +131,11 @@ export class AiAdminService {
       class_companion: modeOf('class_companion'),
       diagnosis: modeOf('diagnosis'),
       courseware: modeOf('courseware'),
+      lecture: modeOf('lecture'),
     };
   }
 
-  async putRoutes(user: JwtUser, dto: AiFeatureRoutesDto, ip?: string): Promise<null> {
+  async putRoutes(user: JwtUser, dto: Omit<AiFeatureRoutesDto, 'lecture'> & { lecture?: AiFeatureMode }, ip?: string): Promise<null> {
     // [2026-08-22 audit-fix-server · P1-11] 生图是独立 key:切真实前先确认 IMAGE_API_KEY 有值,
     // 否则教师一发起就逐页失败(P0-1 后不再静默降级 mock),而管理员在这一步毫无提示。
     if (dto.courseware === 'real' && !this.envImageKey()) {
@@ -146,7 +147,8 @@ export class AiAdminService {
     }
     const routes: Record<string, RouteEntry> = {};
     for (const f of FEATURES) {
-      routes[f] = this.entryFor(f, dto[f]);
+      const mode: AiFeatureMode = f === 'lecture' ? (dto.lecture ?? 'mock') : dto[f];
+      routes[f] = this.entryFor(f, mode);
     }
     // 保留现有 pricing 覆盖(若有);仅改 routes
     const existing = await this.redis.get(ROUTES_OVERRIDE_KEY).catch(() => null);

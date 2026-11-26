@@ -115,6 +115,7 @@ enum AiFeature {
   pre_grading
   diagnosis
   courseware
+  lecture
 }
 enum GraphType {
   curriculum_knowledge
@@ -343,6 +344,7 @@ model KpNode {
   segments    LessonSegment[]
   resources    Resource[]        // 按知识点归档的课件
   contentPacks KpContentPack[]   // 内容包(@@unique([orgId,kpNodeId]) 保证每机构每节点至多一份)
+  kpLessons    KpLesson[]        // Stage 3 C-3:同源双模知识点课剧本
   @@unique([graphId, code])
   @@index([orgId, grade, chapter])
   @@map("kp_nodes")
@@ -411,6 +413,7 @@ model Question {
   tags            QuestionTag[]
   paperItems      PaperQuestion[]
   reviewCards     ReviewCard[]
+  explainers      QuestionExplainer[] // Stage 3 C-3:同源双模讲题剧本
   @@index([orgId, subject, status])
   @@map("questions")
 }
@@ -742,4 +745,41 @@ model ReviewCard {
   @@unique([orgId, studentId, cardKey])
   @@index([orgId, studentId, due])
   @@map("review_cards")
+}
+
+// ---------------- 同源双模课堂与讲题剧本(Stage 3 C-3,迁移 0008) ----------------
+model KpLesson {
+  id          BigInt    @id @default(autoincrement())
+  orgId       BigInt    @map("org_id")
+  kpNodeId    BigInt    @map("kp_node_id")
+  version     Int       @default(1)
+  status      String    @default("draft") @db.VarChar(16)    // draft | published
+  title       String    @db.VarChar(128)
+  defaultSkin String    @default("academic") @map("default_skin") @db.VarChar(16) // academic | chalk | paper
+  script      Json      @default("{}")                       // UnifiedLessonScriptDto
+  createdBy   BigInt    @map("created_by")
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  kpNode      KpNode    @relation(fields: [kpNodeId], references: [id])
+  @@unique([orgId, kpNodeId, version])
+  @@index([orgId, kpNodeId, status])
+  @@map("kp_lessons")
+}
+
+model QuestionExplainer {
+  id          BigInt    @id @default(autoincrement())
+  orgId       BigInt    @map("org_id")
+  questionId  BigInt    @map("question_id")
+  version     Int       @default(1)
+  status      String    @default("draft") @db.VarChar(16)    // draft | published
+  script      Json      @default("{}")                       // UnifiedLessonScriptDto
+  createdBy   BigInt    @map("created_by")
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  question    Question  @relation(fields: [questionId], references: [id])
+  @@unique([orgId, questionId, version])
+  @@index([orgId, questionId, status])
+  @@map("question_explainers")
 }

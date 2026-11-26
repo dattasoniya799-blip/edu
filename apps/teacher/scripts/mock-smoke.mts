@@ -176,6 +176,39 @@ try {
   const allRes = await api.get('/resources', { query: { page: 1, size: 50 } });
   assert(allRes.data.items.some((r) => r.kpNodeId === 102), '资源含 kpNodeId 归档(供编排按知识点过滤)');
 
+  // ===== Stage 3 C-3:同源双模课生成→学生视角预览→发布 & 题目双模讲解 =====
+  const kpLessonInit = await api.get('/lecture/kp-nodes/{nodeId}', { params: { nodeId: 401 } });
+  assert(kpLessonInit.data.lesson === null, '知识点 401 初始无双模课剧本');
+  const kpDraft = await api.post('/lecture/kp-nodes/{nodeId}/generate', {
+    params: { nodeId: 401 },
+    body: { defaultSkin: 'chalk', focusNote: '重点区分横纵坐标符号' },
+  });
+  assert(kpDraft.data.status === 'draft' && kpDraft.data.defaultSkin === 'chalk' && kpDraft.data.script.slides.length === 8,
+    '生成知识点 401 八母版双模课草稿(皮肤 chalk)');
+  const previewHub = await api.get('/student/kp/{nodeId}/hub', { params: { nodeId: 401 }, query: { preview: true } });
+  assert(previewHub.data.lesson?.id === kpDraft.data.id && previewHub.data.lesson.status === 'draft'
+    && previewHub.data.examples.length > 0,
+    '教师学生视角预览(/student/kp/401/hub?preview=true)可见未发布草稿与关联典例');
+  const kpPublished = await api.put('/lecture/kp-lessons/{id}/publish', {
+    params: { id: kpDraft.data.id },
+    body: { defaultSkin: 'paper' },
+  });
+  assert(kpPublished.data.status === 'published' && kpPublished.data.defaultSkin === 'paper',
+    '发布知识点 401 双模课并覆盖皮肤为 paper');
+
+  const qExpInit = await api.get('/lecture/questions/{questionId}', { params: { questionId: 1 } });
+  assert(qExpInit.data.explainer === null, '题目 1 初始无双模讲解');
+  const qExpDraft = await api.post('/lecture/questions/{questionId}/generate', {
+    params: { questionId: 1 },
+    body: { defaultSkin: 'academic' },
+  });
+  assert(qExpDraft.data.status === 'draft' && qExpDraft.data.script.slides[0]?.template === 'problem_3color',
+    '生成题目 1 双模讲解草稿(首屏 T6 审题三色拆解)');
+  const qExpPub = await api.put('/lecture/question-explainers/{id}/publish', {
+    params: { id: qExpDraft.data.id },
+  });
+  assert(qExpPub.data.status === 'published', '发布题目 1 双模讲解成功');
+
   // ===== C3 #4 作业总览:GET /assignments → AssignmentBrief[] =====
   const asgAll = await api.get('/assignments');
   const a1Brief = asgAll.data.find((a) => a.id === 1);

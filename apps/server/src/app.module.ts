@@ -28,6 +28,7 @@ import { FeaturesModule } from './features/features.module';
 import { FlashcardModule } from './flashcard/flashcard.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { KpModule } from './kp/kp.module';
+import { LectureModule } from './lecture/lecture.module';
 import { LessonModule } from './lesson/lesson.module';
 import { PaperModule } from './paper/paper.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -92,6 +93,7 @@ import { UploadModule } from './upload/upload.module';
     ClassroomModule,
     AnalyticsModule,
     StudentMiscModule,
+    LectureModule,
   ],
   controllers: [AppController],
   providers: [

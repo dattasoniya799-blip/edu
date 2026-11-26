@@ -13,6 +13,7 @@ import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } fro
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { paperQuestions } from '../paper/lib/paperLibrary';
+import { KpDualLessonPanel } from './components/KpDualLessonPanel';
 import {
   curriculumGraphsForSubject, curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword,
   graphOptionLabel, isKb53Graph, partitionNodeEdges, pickKnowledgeGraph, type KpTrack, type NodeEdgeLink,
@@ -476,6 +477,11 @@ export function KnowledgePage() {
                   <EdgePillRow label="关联方法/题型" items={nodeEdges.related} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
                 </div>
               </Card>
+            )}
+
+            {/* 同源双模课工坊 + 学生视角预览 */}
+            {(selectedNode.level == null || selectedNode.level >= 3) && (
+              <KpDualLessonPanel node={selectedNode} />
             )}
 
             {packLoading ? (

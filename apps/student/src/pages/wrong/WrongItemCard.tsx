@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import type { ErrorCause, WrongBookItemDto } from '@jingyun/contracts';
 import { AnalysisView, Button, Tag, TexText } from '@jingyun/ui';
+import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
 import { ERROR_CAUSES, ERROR_CAUSE_LABEL, formatNextReviewLabel } from './causes';
 
 const TYPE_LABEL: Record<string, string> = { single: '单选题', multi: '多选题', blank: '填空题', solution: '解答题' };
@@ -26,6 +27,7 @@ export interface WrongItemCardProps {
 
 export function WrongItemCard({ item, onRedo, redoing, onSelectCause, savingCause, subjectLabel }: WrongItemCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [explainerOpen, setExplainerOpen] = useState(false);
   const cleared = item.status === 'cleared';
   const teacherLocked = item.errorCauseBy === 'teacher';
   const hasAnalysis = !!(item.analysisLatex || item.analysisBriefLatex || item.analysisDetailLatex);
@@ -105,6 +107,9 @@ export function WrongItemCard({ item, onRedo, redoing, onSelectCause, savingCaus
             {expanded ? '收起解析' : '看解析'}
           </Button>
         )}
+        <Button className="min-h-touch" onClick={() => setExplainerOpen(true)}>
+          🎬 看讲解
+        </Button>
       </div>
 
       {expanded && hasAnalysis && (
@@ -113,6 +118,12 @@ export function WrongItemCard({ item, onRedo, redoing, onSelectCause, savingCaus
           brief={item.analysisBriefLatex}
           normal={item.analysisLatex}
           detail={item.analysisDetailLatex}
+        />
+      )}
+      {explainerOpen && (
+        <QuestionExplainerModal
+          questionId={item.questionId}
+          onClose={() => setExplainerOpen(false)}
         />
       )}
     </div>

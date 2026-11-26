@@ -552,3 +552,13 @@ export function lessonTimeline(courseId: number) {
     sessionId: lesson.status === 'ready' || lesson.status === 'in_progress' ? CLASS_SESSION_ID : null,
   }));
 }
+
+/**
+ * 防作弊判定:学生仅限查看已交卷作答(status !== 'in_progress')或错题本内题目的双模讲解
+ */
+export function canViewExplainer(questionId: number): boolean {
+  if (state.wrongBook.some((w) => w.questionId === questionId)) return true;
+  return state.attempts.some(
+    (at) => at.status !== 'in_progress' && at.answers.some((a) => a.questionId === questionId),
+  );
+}

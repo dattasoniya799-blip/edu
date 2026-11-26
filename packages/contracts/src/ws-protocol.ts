@@ -6,6 +6,7 @@
 import type {
   AnswerResponse, ParticipantState, SegmentType, SessionStatus,
   AttemptQuestionView, CoursewarePageView, // [2026-06-14 批准·B6课堂] 真实模式下发题面/课件
+  ClassroomViewPolicy, DualViewMode, UnifiedLessonScriptDto, // [2026-11-26 批准·Stage3 C-3] 同源双模课堂与控场策略
 } from './dto';
 
 // ---------------- Client → Server ----------------
@@ -39,7 +40,14 @@ export interface S2TEvents {
 
 export type ClassControl =
   | { action: 'pause' } | { action: 'resume' } | { action: 'end' }
-  | { action: 'force_segment'; segmentSeq: number };
+  | { action: 'force_segment'; segmentSeq: number }
+  | {
+      action: 'view_mode';
+      viewMode: DualViewMode;
+      viewPolicy: ClassroomViewPolicy;
+      slideSeq?: number;
+      beatSeq?: number;
+    };
 
 export interface AnswerResult {
   questionId: number;
@@ -58,7 +66,16 @@ export interface ClassSnapshot {
     segments: { seq: number; type: SegmentType; durationMin: number }[];
     currentSegmentSeq: number;  // 同步模式下的全班环节;自由节奏=me.segment
     elapsedSec: number;
-    mode: { guideOnly: boolean; stuckAlertMin: number; lockdown: boolean; syncSegments: boolean };
+    mode: {
+      guideOnly: boolean;
+      stuckAlertMin: number;
+      lockdown: boolean;
+      syncSegments: boolean;
+      viewMode?: DualViewMode;
+      viewPolicy?: ClassroomViewPolicy;
+      slideSeq?: number;
+      beatSeq?: number;
+    };
   };
   me: {
     segment: number;
@@ -84,6 +101,11 @@ export interface ClassSnapshot {
    * 放在快照层而不是 AttemptQuestionView 上:后者与作业作答共用,不能带课堂专属字段。
    */
   practiceBySegment?: { segmentSeq: number; questionIds: number[] }[];
+  /**
+   * [2026-11-26 批准·Stage3 C-3] 本讲各 lecture 环节挂载的已发布同源双模课剧本。
+   * 可选:环节未挂双模课时缺省,学生端回退原有 courseware 分页视图。
+   */
+  dualLessons?: { segmentSeq: number; kpNodeId: number; script: UnifiedLessonScriptDto }[];
 }
 
 export interface ParticipantSelfState {

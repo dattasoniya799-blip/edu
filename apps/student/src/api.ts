@@ -60,10 +60,102 @@ export async function uploadAnswerPhoto(file: File): Promise<string> {
   return ossKey;
 }
 
-/** 业务错误文案(ApiError 的 message 即服务端下发的 message) */
+/**
+ * 业务错误文案(ApiError 的 message 即服务端下发的 message)
+ */
 export function errorMessage(e: unknown, fallback: string): string {
   if (e instanceof Error && e.message && e.message !== 'error') return e.message;
   return fallback;
+}
+
+export interface AiQaRequest {
+  questionId?: number | null;
+  attemptId?: number;
+  kpNodeId?: number;
+  slideSeq?: number;
+  beatSeq?: number;
+  message: string;
+}
+
+function parseSseChunk(
+  rawBlock: string,
+  onDelta: (text: string) => void,
+  onDone?: (requestId: string) => void,
+): void {
+  let event = 'message';
+  const dataLines: string[] = [];
+  for (const rawLine of rawBlock.split('\n')) {
+    const line = rawLine.replace(/\r$/, '');
+    if (line.startsWith('event:')) event = line.slice(6).trim();
+    else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+  }
+  if (dataLines.length === 0) return;
+  const rawData = dataLines.join('\n');
+  try {
+    const parsed = JSON.parse(rawData) as { text?: string; requestId?: string };
+    if (event === 'delta' && typeof parsed.text === 'string') {
+      onDelta(parsed.text);
+    } else if (event === 'done') {
+      onDone?.(parsed.requestId ?? '');
+    }
+  } catch {
+    // 忽略非 JSON 心跳或格式异常分片
+  }
+}
+
+/**
+ * POST /ai/qa (SSE 流式答疑;支持双模课举手上下文 kpNodeId/slideSeq/beatSeq)
+ * createClient 仅支持 JSON 响应,故 SSE 流式端点统一收口在 api.ts。
+ */
+export async function streamAiQa(
+  body: AiQaRequest,
+  handlers: {
+    onDelta: (text: string) => void;
+    onDone?: (requestId: string) => void;
+    signal?: AbortSignal;
+  },
+): Promise<void> {
+  const token = getToken();
+  const res = await fetch('/api/v1/ai/qa', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: handlers.signal,
+  });
+  if (res.status === 401) unauthorizedHandler();
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => ({ message: `HTTP ${res.status}` }))) as {
+      code?: number;
+      message?: string;
+    };
+    throw new ApiError(errJson.code ?? -1, errJson.message ?? `HTTP ${res.status}`, undefined, res.status);
+  }
+
+  if (!res.body) {
+    const full = await res.text();
+    for (const block of full.split(/\r?\n\r?\n/)) {
+      if (block.trim()) parseSseChunk(block, handlers.onDelta, handlers.onDone);
+    }
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split(/\r?\n\r?\n/);
+    buf = parts.pop() ?? '';
+    for (const block of parts) {
+      if (block.trim()) parseSseChunk(block, handlers.onDelta, handlers.onDone);
+    }
+  }
+  if (buf.trim()) parseSseChunk(buf, handlers.onDelta, handlers.onDone);
 }
 
 /**

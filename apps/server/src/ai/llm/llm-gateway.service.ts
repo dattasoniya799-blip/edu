@@ -40,8 +40,8 @@ export const alertKey = (orgId: number, period = periodOf()) => `a7:ai:alert:${o
  * 且 retry 端点可反复触发。生成课件是全仓单价最高的能力,必须随答疑一起默认关闭。
  */
 const OVER_POLICY_BLOCKS: Record<string, AiFeature[]> = {
-  disable_qa: ['qa', 'courseware'],
-  pause_all: ['qa', 'class_companion', 'diagnosis', 'pre_grading', 'courseware'],
+  disable_qa: ['qa', 'courseware', 'lecture'],
+  pause_all: ['qa', 'class_companion', 'diagnosis', 'pre_grading', 'courseware', 'lecture'],
   record_only: [],
 };
 

@@ -38,6 +38,13 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-11-26 · Stage 3 同源双模课堂(`HTML 动态 PPT ⇄ AI 演算白板`)与讲题讲解闭环(`task/stage3-dual-classroom`)
+
+- **八大动态 PPT 母版与播放器(`@jingyun/ui`)**:新增共享 `<DualModeLessonPlayer />`,内置 `T1`–`T8` 八套 K12 数理化专属母版(`hook_prereq` / `formula_anatomy` / `split_live_lab` / `derivation_chain` / `misconception_duel` / `problem_3color` / `active_checkpoint` / `four_quadrant_summary`)、三套自选皮肤(`清爽学院蓝/沉浸黑板风/暖纸讲义风` 经 `slideSkins` 令牌注入,零裸色值)、**历史块 100% 清晰不压暗 + 圈住/激光笔/色条焦点引导**、内置可交互参数实验滑块,以及与手绘分列演算白板、双模分屏的同节拍无损切换。
+- **契约与数据库(C-3,经用户批准)**:迁移 `0007_ai_feature_lecture`(`AiFeature` 增 `lecture`)与 `0008_dual_mode_lessons_explainers`(新建 `kp_lessons`、`question_explainers`);OpenAPI 升至 99 路径 / 119 操作;`ws-protocol.ts` 扩展 `view_mode` 控场动作与 `dualLessons` 下发。
+- **后端 `LectureModule` 与防作弊门禁**:实现知识点双模课与题目三色审题讲解剧本生成(接入 `LlmGatewayService` `feature='lecture'` 计量与额度管控)、发布、`/student/kp/catalog` 与 `/student/kp/:nodeId/hub`(支持教师 `preview=true` 学生视角预览草稿)、`/student/questions/:questionId/explainer`(学生交卷或入错题本后方可查看,未交卷 403 拦截,跨租户全 404);扩展 `/ai/qa` 支持双模课节拍举手追问上下文。
+- **三端闭环落地**:管理端 `AiConfig` 新增 `lecture` 路由开关;教师端知识库接入双模课工坊与「👁 以学生视角预览」全宽弹窗、题库接入双模讲题生成发布、课堂监控接入「全班跟随老师画面 / 学生自由切换」实时控场;学生端上线 `/kp` 知识库与 `/kp/:nodeId` 自学中心(含举手问小启)、实时课堂双模同步播放、错题本与成绩单「看双模讲解」弹窗。
+
 ## 2026-11-26 · Stage 2《53 初中知识清单》三科全量接入 + `ts-fsrs` 科学记忆闭环(`task/stage2-kb53-fsrs`)
 
 - **目录与数据归位**:`data/kb53/` 迁入仓库承载《53 初中知识清单》(数学/物理/化学)经 Stage 1 核修充实后的 `book.json` 与 `relations.json`;离线教研对照查看器迁入 `labs/kb53-viewer/`;2,349 张裁切插图按 `.gitignore` 落存储卷同步,2.4GB 原书扫描页留仓外 `../知识清单/原书/`。

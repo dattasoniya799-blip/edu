@@ -61,9 +61,9 @@ describe('供应商配置 GET/PUT', () => {
 });
 
 describe('功能真假路由 GET/PUT', () => {
-  it('GET 五功能(含课件生成)均为 real|mock,契约 required 无缺项', async () => {
+  it('GET 六功能(含双模讲课与讲题)均为 real|mock,契约 required 无缺项', async () => {
     const r = await api.get('/admin/ai/routes');
-    const keys = ['qa', 'pre_grading', 'class_companion', 'diagnosis', 'courseware'] as const;
+    const keys = ['qa', 'pre_grading', 'class_companion', 'diagnosis', 'courseware', 'lecture'] as const;
     for (const key of keys) expect(['real', 'mock']).toContain(r.data[key]);
     expect(Object.keys(r.data).sort()).toEqual([...keys].sort());
   });

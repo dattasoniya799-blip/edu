@@ -10,6 +10,8 @@ import type {
   KpGraphDto, KpNodeDto, KpEdgeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   AiDiagnosisDto, CoursewareStyleInput,
+  KpLessonDto, QuestionExplainerDto, SlideSkin, StudentKpHubDto, UnifiedLessonScriptDto,
+  AttemptQuestionView,
 } from '@jingyun/contracts';
 // 界面/资源 mock 的配色取设计令牌(禁止裸写十六进制)。这里直指 design-tokens 模块而非包入口:
 // 包入口是 export * 汇总,tsx(test:mock 冒烟脚本)无法链接其运行时命名导出,只有类型导入可用。
@@ -1176,4 +1178,511 @@ export function retryCoursewareJob(job: CoursewareJobState): CoursewareJobState 
     p.dueAt = now + COURSEWARE_MS_PER_PAGE;
   }
   return job;
+}
+
+// ============ 同源双模课堂与讲题讲解(Stage 3 C-3) ============
+
+function subjectForNode(node: KpNodeDto): string {
+  return kpGraphs.find((g) => g.id === node.graphId)?.subject ?? '数学';
+}
+
+export function buildKpLessonScript(
+  node: KpNodeDto,
+  defaultSkin: SlideSkin = 'academic',
+  focusNote?: string,
+): UnifiedLessonScriptDto {
+  const subject = subjectForNode(node);
+  const prereqs = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.toNodeId === node.id)
+    .map((e) => ({ nodeId: e.fromNodeId, code: e.fromCode, name: e.fromName, crossSubject: e.crossSubject }));
+  const intuition = node.meta?.aiIntuition ?? `从生活情境抽象出「${node.name}」的核心关系。`;
+  const content = node.content ?? `核心概念:${node.name}`;
+  const firstSide = node.meta?.sides?.[0];
+  const qc = node.meta?.quickCheck;
+  const noteSuffix = focusNote?.trim() ? `（备课侧重：${focusNote.trim()}）` : '';
+
+  return {
+    version: 1,
+    kind: 'kp_lesson',
+    title: `${node.name} · 同源双模精讲`,
+    subject,
+    kpCode: node.code,
+    kpName: node.name,
+    questionId: null,
+    defaultSkin,
+    slides: [
+      {
+        seq: 1,
+        template: 'hook_prereq',
+        title: `现象引入与前置唤醒 · ${node.name}`,
+        subtitle: `衔接前置脉络，建立直观图像${noteSuffix}`,
+        boardColumnTitle: '一、知识起点',
+        prereqChips: prereqs.length ? prereqs : [{ code: node.code, name: node.chapter ?? '本节前置基础' }],
+        blocks: [
+          { id: 's1-b1', revealAtBeat: 0, label: '直观感知', bodyLatex: intuition, tone: 'primary' },
+          { id: 's1-b2', revealAtBeat: 1, label: '核心问题', bodyLatex: `围绕「${node.name}」抓住不变条件与变量对应关系。`, tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: `先回忆前置基础，再看直观导读：${intuition}${noteSuffix}`,
+            focusBlockId: 's1-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-1-1', kind: 'heading', label: '引入', bodyLatex: intuition, circleSnippet: node.name },
+          },
+          {
+            seq: 2,
+            narration: `明确本节要解决的核心问题，把生活描述翻译成数学/学科语言。`,
+            focusBlockId: 's1-b2',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-1-2', kind: 'points', label: '探究目标', bodyLatex: `把握「${node.name}」的关键条件与图像特征` },
+          },
+        ],
+      },
+      {
+        seq: 2,
+        template: 'formula_anatomy',
+        title: `核心概念解剖 · ${node.name}`,
+        subtitle: '拆解定义中的每一处限定条件',
+        boardColumnTitle: '二、定义与条件',
+        formulaHeroLatex: content,
+        blocks: [
+          { id: 's2-b1', revealAtBeat: 0, label: '教材正文', bodyLatex: content, tone: 'primary' },
+          { id: 's2-b2', revealAtBeat: 1, label: '条件警报', bodyLatex: firstSide ? `${firstSide.title ?? firstSide.kind}：${firstSide.body}` : '注意定义成立的限制条件，切忌忽略边界。', tone: 'orange' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '逐字拆解定义表达式与适用条件。',
+            focusBlockId: 's2-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'bc-2-1', kind: 'formula', label: '核心定义', bodyLatex: content },
+          },
+          {
+            seq: 2,
+            narration: '圈出最容易被忽略的限制条件。',
+            focusBlockId: 's2-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-2-2', kind: 'mistake', label: '限定条件', bodyLatex: firstSide?.body ?? '先验条件，再用结论' },
+          },
+        ],
+      },
+      {
+        seq: 3,
+        template: 'split_live_lab',
+        title: '左讲右演 · 参数变化规律',
+        subtitle: node.meta?.imageSummary ?? '观察图像随参数变化的趋势',
+        boardColumnTitle: '三、动态规律',
+        anim: {
+          templateId: subject === '物理' ? 'phys-motion-st-graph' : 'math-plot-functions',
+          title: `${node.name} 交互演示`,
+          stepByBeat: ['init', 'compare'],
+        },
+        blocks: [
+          { id: 's3-b1', revealAtBeat: 0, label: '图示精要', bodyLatex: node.meta?.imageSummary ?? '结合草图观察正负变化与交点位置。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '拖动参数观察图像与数值的同步联动。',
+            focusBlockId: 's3-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-3-1', kind: 'points', label: '图像联动', bodyLatex: node.meta?.imageSummary ?? '参数变化直接决定图像走向' },
+          },
+        ],
+      },
+      {
+        seq: 4,
+        template: 'derivation_chain',
+        title: '逐行推导 · 从条件到结论',
+        subtitle: '每一步标明依据，拒绝跳步',
+        boardColumnTitle: '四、规范推导',
+        blocks: [
+          { id: 's4-b1', revealAtBeat: 0, label: '第 1 步 · 设式', bodyLatex: '根据题意设出标准关系式并标明参数限制条件。', tone: 'primary' },
+          { id: 's4-b2', revealAtBeat: 1, label: '第 2 步 · 代入与求解', bodyLatex: '将已知条件逐一代入，联立求解并回代验证。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '先设标准形式并写全前提条件。',
+            focusBlockId: 's4-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-4-1', kind: 'points', label: 'Step 1', bodyLatex: '设式并标注条件' },
+          },
+          {
+            seq: 2,
+            narration: '代入已知条件解出未知参数后，务必回代检验。',
+            focusBlockId: 's4-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-4-2', kind: 'summary', label: 'Step 2', bodyLatex: '代入 → 求解 → 检验' },
+          },
+        ],
+      },
+      {
+        seq: 5,
+        template: 'misconception_duel',
+        title: '正误对决 · 避开高频陷阱',
+        subtitle: '对比常见错解与规范解法',
+        boardColumnTitle: '五、易错辨析',
+        blocks: [
+          { id: 's5-b1', revealAtBeat: 0, label: '常见错因', bodyLatex: firstSide?.body ?? '直接套用公式却未核对前提条件。', tone: 'red' },
+          { id: 's5-b2', revealAtBeat: 1, label: '规范修正', bodyLatex: '先列限定条件，再结合图像/定义验证结论。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '看看典型错解踩在了哪一步坑里。',
+            focusBlockId: 's5-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-5-1', kind: 'mistake', label: '避坑提示', bodyLatex: firstSide?.body ?? '勿漏限制条件' },
+          },
+        ],
+      },
+      {
+        seq: 6,
+        template: 'problem_3color',
+        title: '典例精讲 · 三色审题拆解',
+        subtitle: '关键句(红) / 数值条件(蓝) / 隐含条件(紫)',
+        boardColumnTitle: '六、典例演练',
+        blocks: [
+          {
+            id: 's6-b1',
+            revealAtBeat: 0,
+            label: '题干三色拆解',
+            bodyLatex: `已知与「${node.name}」相关的两个条件，求对应关系式并判断变化趋势。`,
+            marks: [
+              { text: node.name, kind: 'key' },
+              { text: '两个条件', kind: 'data' },
+              { text: '限定条件隐含其中', kind: 'hidden' },
+            ],
+            tone: 'primary',
+          },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用三色笔圈画题干信息，把隐含条件翻译出来再下笔。',
+            focusBlockId: 's6-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'bc-6-1', kind: 'points', label: '三色审题', bodyLatex: '红圈目标 · 蓝标数据 · 紫挖隐含' },
+          },
+        ],
+      },
+      {
+        seq: 7,
+        template: 'active_checkpoint',
+        title: '随堂预测秒测 · 即时检验',
+        subtitle: '先想后点，即时反馈',
+        boardColumnTitle: '七、随堂秒测',
+        checkpoint: {
+          stemLatex: qc?.q ?? `关于「${node.name}」，以下理解最准确的一项是？`,
+          options: [
+            { label: 'A', contentLatex: '必须先核对定义成立条件，再应用性质求解' },
+            { label: 'B', contentLatex: '只需记住结论公式，无需关注参数限制' },
+            { label: 'C', contentLatex: '遇到图像问题可以忽略坐标轴含义' },
+          ],
+          correctLabel: 'A',
+          explanationLatex: qc?.a ?? '先看成立条件再应用性质，是确保不丢分的关键习惯。',
+        },
+        blocks: [
+          { id: 's7-b1', revealAtBeat: 0, label: '秒测复盘', bodyLatex: qc?.a ?? '条件检验与性质应用缺一不可。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用 10 秒钟完成这道预测秒测，检验刚刚的掌握度。',
+            focusBlockId: 's7-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-7-1', kind: 'summary', label: '秒测点拨', bodyLatex: qc?.a ?? '紧扣条件与性质' },
+          },
+        ],
+      },
+      {
+        seq: 8,
+        template: 'four_quadrant_summary',
+        title: '四色收束卡 · 一页带走',
+        subtitle: '核心结论 · 解题通法 · 易错红线 · 迁移拓展',
+        boardColumnTitle: '八、课堂收束',
+        blocks: [
+          { id: 's8-b1', revealAtBeat: 0, label: '核心结论', bodyLatex: content, tone: 'primary' },
+          { id: 's8-b2', revealAtBeat: 0, label: '直观记忆', bodyLatex: intuition, tone: 'green' },
+          { id: 's8-b3', revealAtBeat: 0, label: '易错红线', bodyLatex: firstSide?.body ?? '核对边界与前提条件', tone: 'red' },
+          { id: 's8-b4', revealAtBeat: 0, label: '知识迁移', bodyLatex: '衔接后续综合题与跨学科应用。', tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用四色收束卡把本节主干、通法、避坑与迁移一次打包带走。',
+            focusBlockId: 's8-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-8-1', kind: 'summary', label: '收束口诀', bodyLatex: intuition },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const kpLessons: Record<number, KpLessonDto> = ((): Record<number, KpLessonDto> => {
+  const seedNode = kpNodes.find((n) => n.id === 402);
+  if (!seedNode) return {};
+  return {
+    402: {
+      id: 1,
+      kpNodeId: 402,
+      version: 1,
+      status: 'published',
+      title: `${seedNode.name} · 同源双模精讲`,
+      defaultSkin: 'academic',
+      script: buildKpLessonScript(seedNode, 'academic'),
+      publishedAt: '2026-11-25T10:00:00.000Z',
+      updatedAt: '2026-11-25T10:00:00.000Z',
+    },
+  };
+})();
+
+let nextKpLessonId = 2;
+
+export function findKpLessonById(id: number): KpLessonDto | undefined {
+  return Object.values(kpLessons).find((l) => l.id === id);
+}
+
+export function generateKpLessonMock(
+  node: KpNodeDto,
+  defaultSkin: SlideSkin = 'academic',
+  focusNote?: string,
+): KpLessonDto {
+  const prev = kpLessons[node.id];
+  const now = new Date().toISOString();
+  const lesson: KpLessonDto = {
+    id: prev?.status === 'draft' ? prev.id : nextKpLessonId++,
+    kpNodeId: node.id,
+    version: prev ? prev.version + 1 : 1,
+    status: 'draft',
+    title: `${node.name} · 同源双模精讲`,
+    defaultSkin,
+    script: buildKpLessonScript(node, defaultSkin, focusNote),
+    publishedAt: null,
+    updatedAt: now,
+  };
+  kpLessons[node.id] = lesson;
+  return lesson;
+}
+
+export function publishKpLessonMock(
+  id: number,
+  patch?: { defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto },
+): KpLessonDto | null {
+  const lesson = findKpLessonById(id);
+  if (!lesson) return null;
+  const now = new Date().toISOString();
+  const nextSkin = patch?.defaultSkin ?? lesson.defaultSkin;
+  const nextTitle = patch?.title ?? lesson.title;
+  const baseScript = patch?.script ?? lesson.script;
+  const updated: KpLessonDto = {
+    ...lesson,
+    status: 'published',
+    defaultSkin: nextSkin,
+    title: nextTitle,
+    script: { ...baseScript, defaultSkin: nextSkin, title: nextTitle },
+    publishedAt: now,
+    updatedAt: now,
+  };
+  kpLessons[lesson.kpNodeId] = updated;
+  return updated;
+}
+
+export function buildQuestionExplainerScript(
+  q: QuestionDto,
+  defaultSkin: SlideSkin = 'academic',
+): UnifiedLessonScriptDto {
+  const ansText = 'choice' in (q.answer ?? {})
+    ? `选项 ${(q.answer as { choice: string }).choice}`
+    : 'choices' in (q.answer ?? {})
+      ? `选项 ${(q.answer as { choices: string[] }).choices.join('、')}`
+      : 'texts' in (q.answer ?? {})
+        ? (q.answer as { texts: string[] }).texts.join('；')
+        : 'referenceLatex' in (q.answer ?? {})
+          ? (q.answer as { referenceLatex: string }).referenceLatex
+          : '参见标准解析';
+  const analysis = q.analysisDetailLatex ?? q.analysisLatex ?? q.analysisBriefLatex ?? '按照条件逐步推导并检验结果。';
+  return {
+    version: 1,
+    kind: 'question_explainer',
+    title: `第 ${q.id} 题 · 三色审题双模讲解`,
+    subject: q.subject,
+    kpCode: q.tags[0]?.code ?? null,
+    kpName: q.tags[0]?.name ?? null,
+    questionId: q.id,
+    defaultSkin,
+    slides: [
+      {
+        seq: 1,
+        template: 'problem_3color',
+        title: 'T6 审题三色拆解 · 读懂题干条件',
+        subtitle: `${q.subject} · ${q.chapter ?? '精选例题'}`,
+        boardColumnTitle: '一、三色审题',
+        blocks: [
+          {
+            id: 'q-s1-b1',
+            revealAtBeat: 0,
+            label: '原题干三色标注',
+            bodyLatex: q.stemLatex,
+            marks: [
+              { text: q.tags[0]?.name ?? '核心目标', kind: 'key' },
+              { text: '已知数值/关系', kind: 'data' },
+              { text: '隐含限制条件', kind: 'hidden' },
+            ],
+            tone: 'primary',
+          },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '先用红蓝紫三色拆解题目目标、已知数据与隐含条件。',
+            focusBlockId: 'q-s1-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'q-bc-1', kind: 'heading', label: '审题抓手', bodyLatex: q.stemLatex },
+          },
+        ],
+      },
+      {
+        seq: 2,
+        template: 'derivation_chain',
+        title: '逐行推导 · 规范作答过程',
+        subtitle: '步骤清晰，依据明确',
+        boardColumnTitle: '二、分步推导',
+        blocks: [
+          { id: 'q-s2-b1', revealAtBeat: 0, label: '思路与解析', bodyLatex: analysis, tone: 'primary' },
+          { id: 'q-s2-b2', revealAtBeat: 1, label: '标准答案', bodyLatex: ansText, tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '顺着审题线索展开逐步推导。',
+            focusBlockId: 'q-s2-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'q-bc-2', kind: 'formula', label: '推导过程', bodyLatex: analysis },
+          },
+          {
+            seq: 2,
+            narration: `得出最终结果：${ansText}，注意回代核验。`,
+            focusBlockId: 'q-s2-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'q-bc-3', kind: 'summary', label: '最终结论', bodyLatex: ansText },
+          },
+        ],
+      },
+      {
+        seq: 3,
+        template: 'four_quadrant_summary',
+        title: '易错收束 · 一题通一类',
+        subtitle: '复盘常见错因与同类题口诀',
+        boardColumnTitle: '三、方法收束',
+        blocks: [
+          { id: 'q-s3-b1', revealAtBeat: 0, label: '避坑提醒', bodyLatex: q.analysisBriefLatex ?? '注意符号方向与隐含条件核验。', tone: 'orange' },
+          { id: 'q-s3-b2', revealAtBeat: 0, label: '同类通法', bodyLatex: '先圈条件再列式，算出结果再检验。', tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '总结这类题的易错坑点与通用解题路径。',
+            focusBlockId: 'q-s3-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'q-bc-4', kind: 'mistake', label: '易错收束', bodyLatex: q.analysisBriefLatex ?? '复核方向与限定条件' },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const questionExplainers: Record<number, QuestionExplainerDto> = {};
+let nextQuestionExplainerId = 1;
+
+export function findQuestionExplainerById(id: number): QuestionExplainerDto | undefined {
+  return Object.values(questionExplainers).find((e) => e.id === id);
+}
+
+export function generateQuestionExplainerMock(
+  q: QuestionDto,
+  defaultSkin: SlideSkin = 'academic',
+): QuestionExplainerDto {
+  const prev = questionExplainers[q.id];
+  const now = new Date().toISOString();
+  const explainer: QuestionExplainerDto = {
+    id: prev?.status === 'draft' ? prev.id : nextQuestionExplainerId++,
+    questionId: q.id,
+    version: prev ? prev.version + 1 : 1,
+    status: 'draft',
+    script: buildQuestionExplainerScript(q, defaultSkin),
+    publishedAt: null,
+    updatedAt: now,
+  };
+  questionExplainers[q.id] = explainer;
+  return explainer;
+}
+
+export function publishQuestionExplainerMock(
+  id: number,
+  patch?: { script?: UnifiedLessonScriptDto },
+): QuestionExplainerDto | null {
+  const explainer = findQuestionExplainerById(id);
+  if (!explainer) return null;
+  const now = new Date().toISOString();
+  const updated: QuestionExplainerDto = {
+    ...explainer,
+    status: 'published',
+    script: patch?.script ?? explainer.script,
+    publishedAt: now,
+    updatedAt: now,
+  };
+  questionExplainers[explainer.questionId] = updated;
+  return updated;
+}
+
+export function buildStudentKpHubMock(node: KpNodeDto, preview: boolean): StudentKpHubDto {
+  const rawLesson = kpLessons[node.id] ?? null;
+  const lesson = preview ? rawLesson : rawLesson?.status === 'published' ? rawLesson : null;
+  const prereqs = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.toNodeId === node.id)
+    .map((e, i) => ({
+      nodeId: e.fromNodeId,
+      code: e.fromCode,
+      name: e.fromName,
+      subject: e.fromSubject,
+      crossSubject: e.crossSubject,
+      mastery: mastery.find((m) => m.nodeId === e.fromNodeId)?.mastery ?? Math.max(60, 88 - i * 8),
+    }));
+  const nextNodes = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.fromNodeId === node.id)
+    .map((e) => ({
+      nodeId: e.toNodeId,
+      code: e.toCode,
+      name: e.toName,
+      subject: e.toSubject,
+    }));
+  const matched = questions.filter((q) => q.tags.some((t) => t.nodeId === node.id));
+  const pool = (matched.length > 0 ? matched : questions).slice(0, 2);
+  const examples: AttemptQuestionView[] = pool.map((q, idx) => ({
+    seq: idx + 1,
+    questionId: q.id,
+    score: q.type === 'solution' ? 10 : 5,
+    type: q.type,
+    stemLatex: q.stemLatex,
+    figures: q.figures,
+    options: q.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+    correctAnswer: q.answer,
+    analysisLatex: q.analysisLatex,
+    analysisBriefLatex: q.analysisBriefLatex ?? undefined,
+    analysisDetailLatex: q.analysisDetailLatex ?? undefined,
+  }));
+  return {
+    node,
+    lesson,
+    prereqs,
+    nextNodes,
+    examples,
+    mastery: mastery.find((m) => m.nodeId === node.id)?.mastery ?? 76,
+  };
 }
