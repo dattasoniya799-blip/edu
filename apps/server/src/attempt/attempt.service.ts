@@ -433,9 +433,13 @@ export class AttemptService {
           ...(comment ? { teacherComment: comment } : {}),
         };
       }),
-      // 该题已判定(客观题即时判分)或整卷已交卷 → 下发正确答案 + 解析
+      // 该题已判定(客观题即时判分)或整卷已交卷 → 下发正确答案 + 解析;解析附图仅在交卷后(attemptRevealed)下发
       questions: pqs.map((pq): AttemptQuestionView =>
-        this.toQuestionView(pq, attemptRevealed || byQuestion.get(String(pq.questionId))?.isCorrect != null),
+        this.toQuestionView(
+          pq,
+          attemptRevealed || byQuestion.get(String(pq.questionId))?.isCorrect != null,
+          attemptRevealed,
+        ),
       ),
     };
   }
@@ -443,16 +447,26 @@ export class AttemptService {
   /**
    * 卷面行 → 学生题面视图(AttemptQuestionView)。toDto 与课堂随堂练共用此口径。
    * @param revealed 是否下发 correctAnswer/analysisLatex(false 时两者恒为 null,防作弊)。
+   * @param figuresRevealed 是否下发 anchor.target='analysis' 的解析附图(in_progress 未交卷时为 false,防 view-url 偷看解析图)。
    */
-  private toQuestionView(pq: PaperQuestionViewRow, revealed: boolean): AttemptQuestionView {
+  private toQuestionView(
+    pq: PaperQuestionViewRow,
+    revealed: boolean,
+    figuresRevealed = revealed,
+  ): AttemptQuestionView {
+    const rawFigures = (pq.question.figures ?? []) as unknown as QuestionFigure[];
+    const figures = figuresRevealed
+      ? rawFigures
+      : rawFigures.filter(
+          (f) => (f as { anchor?: { target?: string } } | null)?.anchor?.target !== 'analysis',
+        );
     return {
       seq: pq.seq,
       questionId: num(pq.questionId),
       score: dec(pq.score) ?? 0,
       type: pq.question.type,
       stemLatex: pq.question.stemLatex,
-      // figures 题目级 Json,原样下发(含 anchor)
-      figures: (pq.question.figures ?? []) as unknown as QuestionFigure[],
+      figures,
       // 学生视图:不含 isCorrect(沿用题目域学生序列化口径)
       options: pq.question.options.map(
         (o): QuestionOptionDto => ({ label: o.label, contentLatex: o.contentLatex }),

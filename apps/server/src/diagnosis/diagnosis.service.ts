@@ -1,23 +1,33 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   AnswerResponse,
   DiagnosisNextStateDto,
-  DiagnosisPathItemDto,
   DiagnosisQuestionView,
   DiagnosisReportDto,
   DiagnosisRootGapDto,
   DiagnosisSessionSummaryDto,
   DiagnosisStatus,
   DiagnosisStepRecordDto,
-  QuestionAnswer,
-  QuestionFigure,
   QuestionOptionDto,
   QuestionType,
 } from '@jingyun/contracts';
 import { iso, num } from '../admin/helpers';
 import { normalizeBlank } from '../attempt/attempt.service';
 import type { JwtUser } from '../auth/auth.service';
+import { FEATURE_GRAPH_DIAGNOSIS } from '../features/feature-catalog';
+import { FeatureGateService } from '../features/feature-gate.service';
 import { questionNeedsReview } from '../grading/formula-blank.util';
+import {
+  getInFlightHomeworkQuestionIds,
+  stripAnalysisFigures,
+} from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDiagnosisSessionDto, SubmitDiagnosisAnswerDto } from './diagnosis.dto';
 import {
@@ -28,8 +38,10 @@ import {
   computeEstimatedMasteryAvg,
   type GraphCatEdgeInput,
   type GraphCatNodeInput,
+  guessRateForQuestionType,
   initPosterior,
   type PosteriorMap,
+  prunePrerequisiteSubgraph,
   selectNextProbe,
   shouldStopDiagnosis,
   updatePosterior,
@@ -42,25 +54,81 @@ interface StoredScopeConfig {
   maxQuestions: number;
   candidateNodeCount: number;
   candidateNodeIds: number[];
+  seedNodeIds?: number[];
+  hopDistMap?: Record<string, number>;
+  priorMasteryMap?: Record<string, number>;
+  initialPosterior?: PosteriorMap;
   nodeQuestionMap: Record<string, number[]>;
   edges: GraphCatEdgeInput[];
   pendingQuestionId: number | null;
   pendingKpNodeId: number | null;
 }
 
+const MAX_SESSIONS_PER_MINUTE = 5;
+
+function normalizeChapterQuery(s: string): string {
+  return s.replace(/[、，,·\s\-—:：()（）]/g, '').toLowerCase();
+}
+
 @Injectable()
 export class DiagnosisService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly featureGate: FeatureGateService,
+  ) {}
 
   /** POST /student/diagnosis/sessions */
   async createSession(
     user: JwtUser,
     dto: CreateDiagnosisSessionDto,
   ): Promise<DiagnosisNextStateDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
+
     const subject = dto.subject.trim();
     const grade = dto.grade?.trim() || null;
     const chapter = dto.chapter?.trim() || null;
     const maxQuestions = dto.maxQuestions ?? 12;
+    const studentBid = BigInt(user.uid);
+
+    // 0. 限制每生同学科同时最多 1 个 in_progress 会话：同范围断点续测，异范围先关闭旧会话
+    const activeSessions = await this.prisma.client.diagnosisSession.findMany({
+      where: { studentId: studentBid, subject, status: 'in_progress' },
+      orderBy: { id: 'desc' },
+    });
+    if (activeSessions.length > 0) {
+      const latestActive = activeSessions[0];
+      const latestScope = this.parseScope(latestActive.scopeConfig);
+      if ((latestScope.grade ?? null) === grade && (latestScope.chapter ?? null) === chapter) {
+        if (activeSessions.length > 1) {
+          await this.prisma.client.diagnosisSession.updateMany({
+            where: {
+              studentId: studentBid,
+              subject,
+              status: 'in_progress',
+              id: { not: latestActive.id },
+            },
+            data: { status: 'completed', completedAt: new Date() },
+          });
+        }
+        return this.getState(user, num(latestActive.id));
+      }
+
+      await this.prisma.client.diagnosisSession.updateMany({
+        where: { studentId: studentBid, subject, status: 'in_progress' },
+        data: { status: 'completed', completedAt: new Date() },
+      });
+    }
+
+    // 频控：每生每分钟最多新建 5 次诊断会话，防恶意遍历刷题库
+    const recentCount = await this.prisma.client.diagnosisSession.count({
+      where: {
+        studentId: studentBid,
+        startedAt: { gte: new Date(Date.now() - 60_000) },
+      },
+    });
+    if (recentCount >= MAX_SESSIONS_PER_MINUTE) {
+      throw new HttpException('发起诊断过于频繁，请 1 分钟后再试', HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     // 1. 选择目标学科课程图谱：优先 code.includes('kb53')，无则回退任意 curriculum_knowledge 图谱
     const allGraphs = await this.prisma.client.kpGraph.findMany({
@@ -75,45 +143,70 @@ export class DiagnosisService {
     }
 
     const targetGraphIds = targetGraphs.map((g) => g.id);
-    const allNodes = await this.prisma.client.kpNode.findMany({
+    const rawNodes = await this.prisma.client.kpNode.findMany({
       where: { graphId: { in: targetGraphIds } },
       orderBy: { id: 'asc' },
-      select: { id: true, graphId: true, code: true, name: true, grade: true, chapter: true },
+      select: {
+        id: true,
+        graphId: true,
+        code: true,
+        name: true,
+        category: true,
+        grade: true,
+        chapter: true,
+      },
     });
-    if (!allNodes.length) {
+    if (!rawNodes.length) {
       throw new BadRequestException('所选学科或章节暂无可用于自适应诊断的客观母题');
     }
 
-    const filteredNodes = allNodes.filter((n) => {
+    // 在《53》三维清单图谱中，先修 DAG 全部构建在 category='kp' 知识点上（F/E 方法考法例题已主挂到对应 K 节点）；
+    // 若为兼容旧扁平测试图谱（无 category='kp' 标记），则保留全部节点。
+    const hasKpCategory = rawNodes.some((n) => n.category === 'kp');
+    const eligibleNodes = hasKpCategory
+      ? rawNodes.filter((n) => n.category === 'kp')
+      : rawNodes;
+
+    const normChapter = chapter ? normalizeChapterQuery(chapter) : '';
+    const filteredNodes = eligibleNodes.filter((n) => {
       if (grade && n.grade !== grade) return false;
-      if (chapter && !(n.chapter ?? '').includes(chapter)) return false;
+      if (chapter) {
+        const nodeCh = n.chapter ?? '';
+        if (!nodeCh.includes(chapter) && !normalizeChapterQuery(nodeCh).includes(normChapter)) {
+          return false;
+        }
+      }
       return true;
     });
     if (!filteredNodes.length) {
       throw new BadRequestException('所选学科或章节暂无可用于自适应诊断的客观母题');
     }
 
-    const allNodeIds = allNodes.map((n) => n.id);
-    const rawQuestions = await this.prisma.client.question.findMany({
-      where: {
-        deletedAt: null,
-        status: 'published',
-        type: { in: ['single', 'multi', 'blank'] },
-        tags: { some: { nodeId: { in: allNodeIds } } },
-      },
-      orderBy: { id: 'asc' },
-      select: {
-        id: true,
-        type: true,
-        answer: true,
-        tags: { where: { nodeId: { in: allNodeIds } }, select: { nodeId: true } },
-      },
-    });
+    const eligibleNodeIds = eligibleNodes.map((n) => n.id);
+    const [inFlightIds, rawQuestions] = await Promise.all([
+      getInFlightHomeworkQuestionIds(this.prisma, user.uid),
+      this.prisma.client.question.findMany({
+        where: {
+          deletedAt: null,
+          status: 'published',
+          type: { in: ['single', 'multi', 'blank'] },
+          tags: { some: { nodeId: { in: eligibleNodeIds } } },
+        },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          type: true,
+          answer: true,
+          tags: { where: { nodeId: { in: eligibleNodeIds } }, select: { nodeId: true } },
+        },
+      }),
+    ]);
 
     const nodeQuestionMapAll = new Map<number, number[]>();
     for (const q of rawQuestions) {
-      if (questionNeedsReview(q.type, q.answer)) continue;
       const qid = num(q.id);
+      if (inFlightIds.has(qid)) continue; // S-2: 排除在途未结作业题
+      if (questionNeedsReview(q.type, q.answer)) continue; // D-5: 排除需复核填空题
       for (const tag of q.tags) {
         const nid = num(tag.nodeId);
         const list = nodeQuestionMapAll.get(nid) ?? [];
@@ -122,59 +215,54 @@ export class DiagnosisService {
       }
     }
 
-    const seedNodes = filteredNodes.filter(
+    const seedNodesWithQuestions = filteredNodes.filter(
       (n) => (nodeQuestionMapAll.get(num(n.id))?.length ?? 0) > 0,
     );
-    if (!seedNodes.length) {
+    if (!seedNodesWithQuestions.length) {
       throw new BadRequestException('所选学科或章节暂无可用于自适应诊断的客观母题');
     }
 
-    // 2. 同图谱内的 prerequisite 上下游关联扩展
-    const nodeGraphMap = new Map(allNodes.map((n) => [num(n.id), num(n.graphId)]));
+    // 2. D-3 有向先修子图裁剪：仅沿 prerequisite 反向边向上游回溯最多 2 跳（严禁向下游或无向扩展）
+    const nodeGraphMap = new Map(eligibleNodes.map((n) => [num(n.id), num(n.graphId)]));
     const rawEdges = await this.prisma.client.kpEdge.findMany({
       where: {
         graphId: { in: targetGraphIds },
         relation: 'prerequisite',
-        fromNodeId: { in: allNodeIds },
-        toNodeId: { in: allNodeIds },
+        fromNodeId: { in: eligibleNodeIds },
+        toNodeId: { in: eligibleNodeIds },
       },
       orderBy: { id: 'asc' },
       select: { graphId: true, fromNodeId: true, toNodeId: true },
     });
 
     const sameGraphEdges: GraphCatEdgeInput[] = [];
-    const undirectedAdj = new Map<number, number[]>();
     for (const e of rawEdges) {
       const gid = num(e.graphId);
       const fromId = num(e.fromNodeId);
       const toId = num(e.toNodeId);
       if (nodeGraphMap.get(fromId) !== gid || nodeGraphMap.get(toId) !== gid) continue;
       sameGraphEdges.push({ fromNodeId: fromId, toNodeId: toId });
-      const l1 = undirectedAdj.get(fromId) ?? [];
-      l1.push(toId);
-      undirectedAdj.set(fromId, l1);
-      const l2 = undirectedAdj.get(toId) ?? [];
-      l2.push(fromId);
-      undirectedAdj.set(toId, l2);
     }
 
-    const candidateSet = new Set<number>(seedNodes.map((n) => num(n.id)));
-    const bfsQueue = [...candidateSet];
-    let head = 0;
-    while (head < bfsQueue.length) {
-      const cur = bfsQueue[head++];
-      for (const nxt of undirectedAdj.get(cur) ?? []) {
-        if (candidateSet.has(nxt)) continue;
-        candidateSet.add(nxt);
-        bfsQueue.push(nxt);
-      }
-    }
+    const allEligibleIds = eligibleNodes.map((n) => num(n.id));
+    const seedIds = filteredNodes.map((n) => num(n.id));
 
-    const candidateNodes = allNodes.filter((n) => candidateSet.has(num(n.id)));
-    const candidateNodeIds = candidateNodes.map((n) => num(n.id));
-    const candidateEdges = sameGraphEdges.filter(
-      (e) => candidateSet.has(e.fromNodeId) && candidateSet.has(e.toNodeId),
-    );
+    const { candidateNodeIds, candidateEdges, hopDistMap } =
+      grade || chapter
+        ? prunePrerequisiteSubgraph({
+            allNodeIds: allEligibleIds,
+            seedNodeIds: seedIds,
+            edges: sameGraphEdges,
+            maxUpstreamHops: 2,
+          })
+        : {
+            candidateNodeIds: allEligibleIds,
+            candidateEdges: sameGraphEdges,
+            hopDistMap: new Map(allEligibleIds.map((id) => [id, 0])),
+          };
+
+    const candidateSet = new Set(candidateNodeIds);
+    const candidateNodes = eligibleNodes.filter((n) => candidateSet.has(num(n.id)));
 
     const nodeQuestionRecord: Record<string, number[]> = {};
     let totalQuestions = 0;
@@ -187,37 +275,50 @@ export class DiagnosisService {
       throw new BadRequestException('所选学科或章节暂无可用于自适应诊断的客观母题');
     }
 
-    // 3. 融合学生历史 MasterySnapshot 初始化先验后验概率
+    // 3. 融合学生历史 MasterySnapshot 初始化先验概率
     const masteryRows = await this.prisma.client.masterySnapshot.findMany({
       where: {
-        studentId: BigInt(user.uid),
+        studentId: studentBid,
         nodeId: { in: candidateNodeIds.map((id) => BigInt(id)) },
       },
       select: { nodeId: true, mastery: true },
     });
-    const masteryMap = new Map(masteryRows.map((m) => [num(m.nodeId), m.mastery]));
+    const priorMasteryRecord: Record<string, number> = {};
+    for (const m of masteryRows) {
+      priorMasteryRecord[String(num(m.nodeId))] = m.mastery;
+    }
 
+    const hopDistRecord: Record<string, number> = {};
+    for (const [nid, dist] of hopDistMap.entries()) {
+      hopDistRecord[String(nid)] = dist;
+    }
+
+    const seedSet = new Set(seedIds);
     const engineNodes: GraphCatNodeInput[] = candidateNodes.map((n) => {
       const nid = num(n.id);
+      const hop = hopDistMap.get(nid) ?? 0;
       return {
         nodeId: nid,
         code: n.code,
         name: n.name,
         chapter: n.chapter,
         questionIds: nodeQuestionRecord[String(nid)] ?? [],
-        priorMastery: masteryMap.get(nid) ?? null,
+        priorMastery:
+          priorMasteryRecord[String(nid)] !== undefined ? priorMasteryRecord[String(nid)] : null,
+        isSeedTarget: seedSet.has(nid),
+        hopDist: hop,
       };
     });
 
     const topology = buildGraphTopology(candidateNodeIds, candidateEdges);
-    const posterior = initPosterior(engineNodes);
+    const initialPosterior = initPosterior(engineNodes);
     const askedQuestionIds = new Set<number>();
     const testedNodeIds = new Set<number>();
 
     const firstProbe = selectNextProbe({
       nodes: engineNodes,
       edges: candidateEdges,
-      posterior,
+      posterior: initialPosterior,
       askedQuestionIds,
       testedNodeIds,
       topology,
@@ -229,14 +330,16 @@ export class DiagnosisService {
     const nodeStates = buildNodeStates({
       nodes: engineNodes,
       edges: candidateEdges,
-      posterior,
+      posterior: initialPosterior,
       testedNodeIds,
+      initialPosterior,
       topology,
     });
     const rootGaps = buildRootGaps({ nodeStates, edges: candidateEdges, topology });
-    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(
-      nodeStates.filter((n) => n.prob < 65).map((n) => n.nodeId),
-    );
+    const weakNodeIds = nodeStates
+      .filter((n) => n.band === 'gap' || n.band === 'weak')
+      .map((n) => n.nodeId);
+    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(weakNodeIds);
     const recommendedPath = buildRecommendedPath({
       nodeStates,
       edges: candidateEdges,
@@ -251,6 +354,10 @@ export class DiagnosisService {
       maxQuestions,
       candidateNodeCount: candidateNodes.length,
       candidateNodeIds,
+      seedNodeIds: seedIds.filter((id) => candidateSet.has(id)),
+      hopDistMap: hopDistRecord,
+      priorMasteryMap: priorMasteryRecord,
+      initialPosterior,
       nodeQuestionMap: nodeQuestionRecord,
       edges: candidateEdges,
       pendingQuestionId: firstProbe.questionId,
@@ -259,13 +366,13 @@ export class DiagnosisService {
 
     const created = await this.prisma.client.diagnosisSession.create({
       data: {
-        studentId: BigInt(user.uid),
+        studentId: studentBid,
         subject,
         scopeConfig: scopeConfig as unknown as object,
         status: 'in_progress',
         maxQuestions,
         history: [] as unknown as object,
-        posterior: posterior as unknown as object,
+        posterior: initialPosterior as unknown as object,
         rootGaps: rootGaps as unknown as object,
         recommendedPath: recommendedPath as unknown as object,
       } as never,
@@ -288,6 +395,7 @@ export class DiagnosisService {
 
   /** GET /student/diagnosis/sessions */
   async listForStudent(user: JwtUser): Promise<DiagnosisSessionSummaryDto[]> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
     const rows = await this.prisma.client.diagnosisSession.findMany({
       where: { studentId: BigInt(user.uid) },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -298,6 +406,7 @@ export class DiagnosisService {
 
   /** GET /student/diagnosis/sessions/:id/state */
   async getState(user: JwtUser, id: number): Promise<DiagnosisNextStateDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
     const session = await this.mustOwnSession(user, id);
     const scope = this.parseScope(session.scopeConfig);
     const history = this.parseHistory(session.history);
@@ -311,6 +420,7 @@ export class DiagnosisService {
       edges: scope.edges,
       posterior,
       testedNodeIds,
+      initialPosterior: scope.initialPosterior,
       topology,
     });
 
@@ -348,6 +458,7 @@ export class DiagnosisService {
     id: number,
     dto: SubmitDiagnosisAnswerDto,
   ): Promise<DiagnosisNextStateDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
     const session = await this.mustOwnSession(user, id);
     if (session.status === 'completed') {
       throw new BadRequestException('该诊断会话已结束');
@@ -369,14 +480,21 @@ export class DiagnosisService {
 
     const question = await this.prisma.client.question.findFirst({
       where: { id: BigInt(dto.questionId), deletedAt: null },
-      select: { id: true, type: true, answer: true, analysisLatex: true },
+      select: { id: true, type: true, answer: true },
     });
     if (!question || questionNeedsReview(question.type, question.answer)) {
       throw new BadRequestException('题目不可用于客观诊断');
     }
 
-    const normalizedResp = this.validateObjectiveResponse(question.type, dto.response);
-    const isCorrect = this.judgeObjective(question.type, question.answer, normalizedResp);
+    const skipped = dto.skipped === true;
+    let isCorrect = false;
+    if (!skipped) {
+      if (!dto.response || typeof dto.response !== 'object' || Array.isArray(dto.response)) {
+        throw new BadRequestException('response 不能为空');
+      }
+      const normalizedResp = this.validateObjectiveResponse(question.type, dto.response);
+      isCorrect = this.judgeObjective(question.type, question.answer, normalizedResp);
+    }
 
     const engineNodes = await this.loadEngineNodes(scope);
     const answeredNode = engineNodes.find((n) => n.nodeId === scope.pendingKpNodeId);
@@ -384,6 +502,7 @@ export class DiagnosisService {
       throw new BadRequestException('当前诊断知识点不在候选范围内');
     }
 
+    const prevTestedNodeIds = new Set(history.map((h) => h.kpNodeId));
     const nextHistory: DiagnosisStepRecordDto[] = [
       ...history,
       {
@@ -393,22 +512,29 @@ export class DiagnosisService {
         kpCode: answeredNode.code,
         kpName: answeredNode.name,
         isCorrect,
+        ...(skipped ? { skipped: true } : {}),
         timeSpentSec: dto.timeSpentSec ?? null,
       },
     ];
 
     const topology = buildGraphTopology(scope.candidateNodeIds, scope.edges);
+    const guessRate = guessRateForQuestionType(question.type, skipped);
     const nextPosterior = updatePosterior({
       nodeId: answeredNode.nodeId,
       isCorrect,
       posterior,
       nodeIds: scope.candidateNodeIds,
       edges: scope.edges,
+      guessRate,
+      testedNodeIds: prevTestedNodeIds,
       topology,
     });
 
     const askedQuestionIds = new Set(nextHistory.map((h) => h.questionId));
     const testedNodeIds = new Set(nextHistory.map((h) => h.kpNodeId));
+    const failedNodeIds = new Set(
+      nextHistory.filter((h) => !h.isCorrect).map((h) => h.kpNodeId),
+    );
 
     const stopNow = shouldStopDiagnosis({
       answeredCount: nextHistory.length,
@@ -416,6 +542,9 @@ export class DiagnosisService {
       nodes: engineNodes,
       posterior: nextPosterior,
       askedQuestionIds,
+      testedNodeIds,
+      failedNodeIds,
+      topology,
     });
 
     const nextProbe = stopNow
@@ -426,6 +555,7 @@ export class DiagnosisService {
           posterior: nextPosterior,
           askedQuestionIds,
           testedNodeIds,
+          failedNodeIds,
           topology,
         });
 
@@ -437,12 +567,14 @@ export class DiagnosisService {
       edges: scope.edges,
       posterior: nextPosterior,
       testedNodeIds,
+      initialPosterior: scope.initialPosterior,
       topology,
     });
     const rootGaps = buildRootGaps({ nodeStates, edges: scope.edges, topology });
-    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(
-      nodeStates.filter((n) => n.prob < 65).map((n) => n.nodeId),
-    );
+    const weakNodeIds = nodeStates
+      .filter((n) => n.band === 'gap' || n.band === 'weak')
+      .map((n) => n.nodeId);
+    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(weakNodeIds);
     const recommendedPath = buildRecommendedPath({
       nodeStates,
       edges: scope.edges,
@@ -456,12 +588,16 @@ export class DiagnosisService {
       pendingKpNodeId: nextProbe ? nextProbe.nodeId : null,
     };
 
-    // 条件 CAS 更新防止并发重复作答写乱历史
+    // 条件 CAS 乐观锁：同时校验 status='in_progress' 且 pendingQuestionId === dto.questionId
     const updated = await this.prisma.client.diagnosisSession.updateMany({
       where: {
         id: session.id,
         studentId: BigInt(user.uid),
         status: 'in_progress',
+        scopeConfig: {
+          path: ['pendingQuestionId'],
+          equals: dto.questionId,
+        },
       },
       data: {
         status: nextStatus,
@@ -474,7 +610,7 @@ export class DiagnosisService {
       },
     });
     if (updated.count === 0) {
-      throw new BadRequestException('该诊断会话已结束');
+      throw new ConflictException('当前诊断题状态已变更，请勿重复提交');
     }
 
     let currentQuestion: DiagnosisQuestionView | null = null;
@@ -495,26 +631,33 @@ export class DiagnosisService {
       maxQuestions: session.maxQuestions,
       estimatedMasteryAvg: computeEstimatedMasteryAvg(nodeStates),
       currentQuestion,
+      // S-2 防泄题：作答全过程绝不下发标准答案与解析
       lastFeedback: {
         questionId: dto.questionId,
         isCorrect,
-        correctAnswer: (question.answer ?? {}) as QuestionAnswer,
-        analysisLatex: question.analysisLatex,
+        skipped,
+        correctAnswer: null,
+        analysisLatex: null,
       },
     };
   }
 
   /** GET /student/diagnosis/sessions/:id/report */
   async getReport(user: JwtUser, id: number): Promise<DiagnosisReportDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
     const session = await this.prisma.client.diagnosisSession.findFirst({
       where: {
         id: BigInt(id),
         ...(user.role === 'student' ? { studentId: BigInt(user.uid) } : {}),
       },
-      include: { student: { select: { name: true } } },
+      include: { student: { select: { id: true, name: true, deletedAt: true } } },
     });
-    if (!session) {
-      throw new NotFoundException('诊断会话不存在');
+    if (!session || session.student.deletedAt !== null) {
+      throw new NotFoundException('诊断记录不存在');
+    }
+
+    if (user.role === 'teacher') {
+      await this.assertTeacherTeachesStudent(user, session.studentId);
     }
 
     const scope = this.parseScope(session.scopeConfig);
@@ -529,12 +672,14 @@ export class DiagnosisService {
       edges: scope.edges,
       posterior,
       testedNodeIds,
+      initialPosterior: scope.initialPosterior,
       topology,
     });
     const rootGaps = buildRootGaps({ nodeStates, edges: scope.edges, topology });
-    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(
-      nodeStates.filter((n) => n.prob < 65).map((n) => n.nodeId),
-    );
+    const weakNodeIds = nodeStates
+      .filter((n) => n.band === 'gap' || n.band === 'weak')
+      .map((n) => n.nodeId);
+    const publishedLessonNodeIds = await this.getPublishedLessonNodeIds(weakNodeIds);
     const recommendedPath = buildRecommendedPath({
       nodeStates,
       edges: scope.edges,
@@ -572,13 +717,21 @@ export class DiagnosisService {
   }
 
   /** GET /diagnosis/students/:studentId/sessions */
-  async listForStudentByTeacher(studentId: number): Promise<DiagnosisSessionSummaryDto[]> {
+  async listForStudentByTeacher(
+    user: JwtUser,
+    studentId: number,
+  ): Promise<DiagnosisSessionSummaryDto[]> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_GRAPH_DIAGNOSIS);
     const student = await this.prisma.client.user.findFirst({
       where: { id: BigInt(studentId), role: 'student', deletedAt: null },
       select: { id: true },
     });
     if (!student) {
-      throw new NotFoundException('学生不存在');
+      throw new NotFoundException('诊断记录不存在');
+    }
+
+    if (user.role === 'teacher') {
+      await this.assertTeacherTeachesStudent(user, student.id);
     }
 
     const rows = await this.prisma.client.diagnosisSession.findMany({
@@ -590,6 +743,21 @@ export class DiagnosisService {
   }
 
   // ==================== 内部工具 ====================
+
+  /** S-4 师生授课班级门禁：教师仅可查看本人所授课程（active 选课）学生的诊断记录 */
+  private async assertTeacherTeachesStudent(user: JwtUser, studentId: bigint): Promise<void> {
+    const enrolled = await this.prisma.client.courseStudent.findFirst({
+      where: {
+        studentId,
+        status: 'active',
+        course: { teacherId: BigInt(user.uid), deletedAt: null },
+      },
+      select: { id: true },
+    });
+    if (!enrolled) {
+      throw new NotFoundException('诊断记录不存在');
+    }
+  }
 
   private async mustOwnSession(user: JwtUser, id: number) {
     const row = await this.prisma.client.diagnosisSession.findFirst({
@@ -637,6 +805,23 @@ export class DiagnosisService {
       maxQuestions: s.maxQuestions ?? 12,
       candidateNodeCount: s.candidateNodeCount ?? (s.candidateNodeIds?.length ?? 0),
       candidateNodeIds: Array.isArray(s.candidateNodeIds) ? s.candidateNodeIds : [],
+      seedNodeIds: Array.isArray(s.seedNodeIds) ? s.seedNodeIds : undefined,
+      hopDistMap:
+        s.hopDistMap && typeof s.hopDistMap === 'object' && !Array.isArray(s.hopDistMap)
+          ? s.hopDistMap
+          : undefined,
+      priorMasteryMap:
+        s.priorMasteryMap &&
+        typeof s.priorMasteryMap === 'object' &&
+        !Array.isArray(s.priorMasteryMap)
+          ? s.priorMasteryMap
+          : undefined,
+      initialPosterior:
+        s.initialPosterior &&
+        typeof s.initialPosterior === 'object' &&
+        !Array.isArray(s.initialPosterior)
+          ? s.initialPosterior
+          : undefined,
       nodeQuestionMap: s.nodeQuestionMap ?? {},
       edges: Array.isArray(s.edges) ? s.edges : [],
       pendingQuestionId: s.pendingQuestionId ?? null,
@@ -659,14 +844,30 @@ export class DiagnosisService {
       orderBy: { id: 'asc' },
       select: { id: true, code: true, name: true, chapter: true },
     });
+    const seedSet = scope.seedNodeIds ? new Set(scope.seedNodeIds) : null;
     return rows.map((n) => {
       const nid = num(n.id);
+      const key = String(nid);
+      const priorMastery =
+        scope.priorMasteryMap && scope.priorMasteryMap[key] !== undefined
+          ? scope.priorMasteryMap[key]
+          : null;
+      const isSeedTarget = seedSet ? seedSet.has(nid) : true;
+      const hopDist =
+        scope.hopDistMap && scope.hopDistMap[key] !== undefined
+          ? scope.hopDistMap[key]
+          : isSeedTarget
+            ? 0
+            : 1;
       return {
         nodeId: nid,
         code: n.code,
         name: n.name,
         chapter: n.chapter,
-        questionIds: scope.nodeQuestionMap[String(nid)] ?? [],
+        questionIds: scope.nodeQuestionMap[key] ?? [],
+        priorMastery,
+        isSeedTarget,
+        hopDist,
       };
     });
   }
@@ -711,7 +912,7 @@ export class DiagnosisService {
       score: 5,
       type: q.type,
       stemLatex: q.stemLatex,
-      figures: (q.figures ?? []) as unknown as QuestionFigure[],
+      figures: stripAnalysisFigures(q.figures),
       options: q.options.map(
         (o): QuestionOptionDto => ({ label: o.label, contentLatex: o.contentLatex }),
       ),

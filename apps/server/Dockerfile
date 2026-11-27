@@ -89,9 +89,10 @@ ENV NODE_ENV=production \
     TZ=Asia/Shanghai \
     ORG_TIMEZONE=Asia/Shanghai
 WORKDIR /app
-# openssl:Prisma 引擎依赖;ca-certificates:出站 HTTPS(LLM 网关等);tzdata:让 TZ=Asia/Shanghai 对 Date 本地方法生效
+# openssl:Prisma 引擎依赖;ca-certificates:出站 HTTPS(LLM 网关等);tzdata:让 TZ=Asia/Shanghai 对 Date 本地方法生效;fonts-noto-cjk:Typst 讲义中文字体
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates openssl tzdata \
+  && apt-get install -y --no-install-recommends ca-certificates openssl tzdata fontconfig fonts-noto-cjk \
+  && fc-cache -fv \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=proddeps --chown=node:node /repo/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/server/dist ./dist

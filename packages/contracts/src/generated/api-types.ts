@@ -3138,7 +3138,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 确认得分与评语(可选标注错因) [teacher] */
+        /** 确认得分与评语(可选标注或显式置空清除错因) [teacher] */
         put: {
             parameters: {
                 query?: never;
@@ -3153,7 +3153,7 @@ export interface paths {
                     "application/json": {
                         finalScore: number;
                         comment?: string;
-                        errorCause?: components["schemas"]["ErrorCause"];
+                        errorCause?: null | components["schemas"]["ErrorCause"];
                     };
                 };
             };
@@ -4753,6 +4753,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lecture/kp-lessons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 保存知识点双模课草稿微调(支持标题/皮肤/逐页剧本编辑,不立即转正) [teacher] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                        title?: string;
+                        script?: components["schemas"]["UnifiedLessonScript"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpLesson"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lecture/kp-lessons/{id}/publish": {
         parameters: {
             query?: never;
@@ -4954,12 +5005,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student] */
+        /** 学生知识点自学目录(默认拉《53》统一主干图谱,支持按年级/章节筛选与章节汇总) [student] */
         get: {
             parameters: {
                 query?: {
                     subject?: string;
+                    grade?: string;
+                    chapter?: string;
                     keyword?: string;
+                    limit?: number;
                 };
                 header?: never;
                 path?: never;
@@ -4978,6 +5032,8 @@ export interface paths {
                             message: string;
                             data: {
                                 subjects: string[];
+                                total?: number;
+                                chapters?: components["schemas"]["StudentKpChapterSummary"][];
                                 items: components["schemas"]["StudentKpCatalogItem"][];
                             };
                         };
@@ -5001,7 +5057,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher] */
+        /** 知识点自学中心聚合(排除在途作业题且学生列表默认不带答案;支持教师 preview=true 预览) [student/teacher] */
         get: {
             parameters: {
                 query?: {
@@ -5033,6 +5089,56 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/kp/{nodeId}/examples/{questionId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 自学页单道典例提交自测或查看解析(严禁查看在途作业题目,防作弊) [student/teacher] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: number;
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        response?: components["schemas"]["AnswerResponseBody"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["CheckKpExampleResult"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5211,7 +5317,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student] */
+        /** 提交当前诊断题答案或标记我不会跳过(作答过程不返回标准答案防作弊) [student] */
         post: {
             parameters: {
                 query?: never;
@@ -5225,7 +5331,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         questionId: number;
-                        response: components["schemas"]["AnswerResponseBody"];
+                        response?: null | components["schemas"]["AnswerResponseBody"];
+                        skipped?: boolean;
                         timeSpentSec?: number;
                     };
                 };
@@ -5924,6 +6031,7 @@ export interface components {
             finalScore: null | number;
             comment: null | string;
             errorCause?: null | components["schemas"]["ErrorCause"];
+            studentErrorCause?: null | components["schemas"]["ErrorCause"];
         };
         WrongBookItem: {
             id: number;
@@ -5966,6 +6074,12 @@ export interface components {
             reps: number;
             lapses: number;
             scheduledDays: number;
+            questionType?: null | components["schemas"]["QuestionType"];
+            options?: {
+                label: string;
+                contentLatex: string;
+            }[];
+            figures?: components["schemas"]["QuestionFigure"][];
         };
         TodayFlashcards: {
             dueCount: number;
@@ -6166,6 +6280,8 @@ export interface components {
             version: 1;
             /** @enum {string} */
             kind: "kp_lesson" | "question_explainer";
+            /** @enum {string} */
+            source?: "llm" | "template";
             title: string;
             subject: string;
             kpCode?: null | string;
@@ -6229,10 +6345,25 @@ export interface components {
             examples: components["schemas"]["AttemptQuestionView"][];
             mastery: null | number;
         };
+        StudentKpChapterSummary: {
+            grade: null | string;
+            chapter: string;
+            count: number;
+        };
+        CheckKpExampleResult: {
+            questionId: number;
+            judged: boolean;
+            isCorrect: null | boolean;
+            correctAnswer: null | components["schemas"]["QuestionAnswer"];
+            analysisLatex: null | string;
+            analysisBriefLatex?: string;
+            analysisDetailLatex?: string;
+            analysisFigures?: components["schemas"]["QuestionFigure"][];
+        };
         /** @enum {string} */
         DiagnosisStatus: "in_progress" | "completed";
         /** @enum {string} */
-        MasteryBand: "mastered" | "partial" | "weak" | "gap";
+        MasteryBand: "mastered" | "partial" | "weak" | "gap" | "untested";
         DiagnosisScope: {
             subject: string;
             grade?: null | string;
@@ -6247,6 +6378,7 @@ export interface components {
             kpCode: string;
             kpName: string;
             isCorrect: boolean;
+            skipped?: boolean;
             timeSpentSec: null | number;
         };
         DiagnosisNodeState: {
@@ -6307,8 +6439,9 @@ export interface components {
             lastFeedback?: null | {
                 questionId: number;
                 isCorrect: boolean;
-                correctAnswer: components["schemas"]["QuestionAnswer"];
-                analysisLatex: null | string;
+                skipped?: boolean;
+                correctAnswer?: null | components["schemas"]["QuestionAnswer"];
+                analysisLatex?: null | string;
             };
         };
         DiagnosisReport: {
@@ -6342,6 +6475,8 @@ export interface components {
             kind: components["schemas"]["HandoutKind"];
             paperSize: components["schemas"]["HandoutPaperSize"];
             qrAnchorCode: string;
+            degraded: boolean;
+            degradedQuestionIds?: number[];
         };
         /** @description AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
         AiDiagnosis: {

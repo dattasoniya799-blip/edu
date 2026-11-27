@@ -63,6 +63,7 @@ export function useClassroom(sessionId: number, wsOpts?: Partial<ClassWsOptions>
 
   const actions = useMemo<Omit<UseClassroom, 'state'>>(() => ({
     gotoSegment(seq) {
+      if (stateRef.current.session?.mode.syncSegments) return;
       dispatch({ type: 'segment', seq });
       clientRef.current?.segment(seq);
     },

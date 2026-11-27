@@ -1,5 +1,13 @@
-/** 接口调用唯一入口:contracts createClient(宪法:禁止手写 fetch) */
-import { ApiError, createClient, ERROR_CODES } from '@jingyun/contracts';
+/**
+ * 接口调用唯一入口：contracts createClient（宪法：组件内严禁手写 fetch）。
+ *
+ * 仓库内仅有的两处文档化原生 `fetch` 豁免均收口于本文件：
+ *   1. `uploadAnswerPhoto`：对后端 `/uploads/sts` 下发的预签名绝对 `uploadUrl` 直接 `PUT` 原始字节流
+ *      （对象存储直传语义不应携带业务 Bearer 鉴权头，且 `createClient` 仅处理相对 `baseUrl` 的 JSON 端点）；
+ *   2. `streamAiQa`：`POST /api/v1/ai/qa` 采用 `text/event-stream` SSE 流式分片读取
+ *      （`ReadableStream` 增量解码无法走仅解析 JSON 响应体的 `createClient`，但请求体严格复用契约 `AiQaRequestDto`）。
+ */
+import { ApiError, createClient, ERROR_CODES, type AiQaRequestDto } from '@jingyun/contracts';
 import { resolveOssUrlAsync, type FigureSrcResolver } from '@jingyun/ui';
 import { getToken } from './auth/token';
 
@@ -43,10 +51,9 @@ export const MAX_ANSWER_PHOTO_BYTES = 15 * 1024 * 1024;
 /**
  * 解答题拍照真上传(#2,两步直传,契约形状同教师录题插图):
  *   1. POST /uploads/sts(purpose=answer_photo)→ { uploadUrl, ossKey }(走 contracts createClient,带 token)
- *   2. 对 uploadUrl 直接 PUT 原始文件字节 —— 这是仓库内**唯一豁免**的原生 fetch:uploadUrl 是
- *      sts 下发的预签名**绝对 URL**(local 驱动指向 PUT /uploads/local/{token},该端点 2026-08-31
- *      已进 openapi;OSS 驱动则指向外部对象存储),createClient 只表达相对 baseUrl 的契约路径,
- *      预签名直传按其语义就应绕过鉴权头直接 PUT(mock 由 msw 拦截)。
+ *   2. 对 uploadUrl 直接 PUT 原始文件字节 —— 仓库两处文档化原生 fetch 豁免之一(另一处为下方 streamAiQa 的 SSE 流式读取):
+ *      uploadUrl 是 sts 下发的预签名**绝对 URL**(local 驱动指向 PUT /uploads/local/{token};OSS 驱动指向外部对象存储),
+ *      createClient 只表达相对 baseUrl 的 JSON 契约路径,预签名直传按其语义绕过鉴权头直接 PUT(mock 由 msw 拦截)。
  * 返回入库用的真实 ossKey;任一步失败抛错(调用方提示用户、不落假 key)。
  */
 export async function uploadAnswerPhoto(file: File): Promise<string> {
@@ -68,14 +75,8 @@ export function errorMessage(e: unknown, fallback: string): string {
   return fallback;
 }
 
-export interface AiQaRequest {
-  questionId?: number | null;
-  attemptId?: number;
-  kpNodeId?: number;
-  slideSeq?: number;
-  beatSeq?: number;
-  message: string;
-}
+/** 复用 @jingyun/contracts 生成的 AiQaRequestDto，保持导出别名向后兼容 */
+export type AiQaRequest = AiQaRequestDto;
 
 function parseSseChunk(
   rawBlock: string,

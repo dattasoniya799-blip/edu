@@ -15,11 +15,23 @@ import type { AiTrace, Msg } from '../llm/types';
 export const qaRateKey = (uid: number) => `a7:ai:qa:rl:${uid}`;
 /**
  * 对话尾部(最近 6 条,设计文档 §8.3 上下文裁剪)。
- * fix-core A2:键增加 questionId 维度(无题上下文的通用提问归入 :general),
- * 换题后不再把旧题对话尾巴拼进新题上下文(修复跨题串扰导致首答答非所问)。
+ * fix-core A2 + S-6:按 questionId 或 kpNodeId(:kp{id})隔离对话历史,
+ * 换题/换知识点后不再把旧对话尾巴拼进新上下文(无题无知识点归入 :general)。
  */
-export const qaTailKey = (orgId: number, uid: number, questionId?: number | null) =>
-  `a7:ai:qa:tail:${orgId}:${uid}:${questionId ?? 'general'}`;
+export const qaTailKey = (
+  orgId: number,
+  uid: number,
+  questionId?: number | null,
+  kpNodeId?: number | null,
+) => {
+  const scope =
+    questionId != null
+      ? String(questionId)
+      : kpNodeId != null
+        ? `kp${kpNodeId}`
+        : 'general';
+  return `a7:ai:qa:tail:${orgId}:${uid}:${scope}`;
+};
 
 const RATE_LIMIT_PER_MIN = 6;
 const TAIL_KEEP = 6;
@@ -75,7 +87,7 @@ export class QaService {
       this.buildTrace(user, dto.attemptId),
     ]);
     const guided = await this.guideOnly();
-    const tail = await this.loadTail(user, dto.questionId);
+    const tail = await this.loadTail(user, dto.questionId, dto.kpNodeId);
 
     const messages: Msg[] = [
       { role: 'system', content: loadAiConfigText(guided ? 'qa-guided-prompt.md' : 'qa-plain-prompt.md') },
@@ -91,7 +103,7 @@ export class QaService {
       text = loadAiConfigJson<ReviewConfig>('qa-review.json').rewrite;
       rewritten = true;
     }
-    await this.saveTail(user, dto.questionId, dto.message, text);
+    await this.saveTail(user, dto.questionId, dto.kpNodeId, dto.message, text);
     return { requestId: `qa-${randomUUID()}`, text, rewritten };
   }
 
@@ -151,17 +163,12 @@ export class QaService {
     if (!node) return null;
 
     const meta = (node.meta ?? {}) as KpNodeMetaDto;
-    const lesson =
-      (await this.prisma.client.kpLesson.findFirst({
-        where: { kpNodeId: node.id, status: 'published' },
-        orderBy: { version: 'desc' },
-        select: { script: true },
-      })) ??
-      (await this.prisma.client.kpLesson.findFirst({
-        where: { kpNodeId: node.id },
-        orderBy: { version: 'desc' },
-        select: { script: true },
-      }));
+    // S-6: 仅读取已发布(published)双模课剧本,严禁回退读取教师未发布草稿(draft)
+    const lesson = await this.prisma.client.kpLesson.findFirst({
+      where: { kpNodeId: node.id, status: 'published' },
+      orderBy: { version: 'desc' },
+      select: { script: true },
+    });
 
     const script = lesson?.script as unknown as UnifiedLessonScriptDto | undefined;
     const slides = Array.isArray(script?.slides) ? script.slides : [];
@@ -211,8 +218,16 @@ export class QaService {
     return ai?.qaGuideOnly !== false; // 默认引导模式
   }
 
-  private async loadTail(user: JwtUser, questionId?: number | null): Promise<Msg[]> {
-    const rows = await this.redis.lrange(qaTailKey(user.orgId, user.uid, questionId), -TAIL_KEEP, -1);
+  private async loadTail(
+    user: JwtUser,
+    questionId?: number | null,
+    kpNodeId?: number | null,
+  ): Promise<Msg[]> {
+    const rows = await this.redis.lrange(
+      qaTailKey(user.orgId, user.uid, questionId, kpNodeId),
+      -TAIL_KEEP,
+      -1,
+    );
     const msgs: Msg[] = [];
     for (const row of rows) {
       try {
@@ -228,10 +243,11 @@ export class QaService {
   private async saveTail(
     user: JwtUser,
     questionId: number | null | undefined,
+    kpNodeId: number | null | undefined,
     question: string,
     reply: string,
   ): Promise<void> {
-    const key = qaTailKey(user.orgId, user.uid, questionId);
+    const key = qaTailKey(user.orgId, user.uid, questionId, kpNodeId);
     await this.redis
       .multi()
       .rpush(key, JSON.stringify({ role: 'user', content: question }), JSON.stringify({ role: 'assistant', content: reply }))

@@ -124,7 +124,7 @@ const buttonByText = (host: ParentNode, text: string): HTMLButtonElement => {
 };
 
 describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库讲题与课堂控场', () => {
-  it('知识点库：生成八母版双模课 → 播放器预览 → 一键发布至课堂与学生端', async () => {
+  it('知识点库：生成八母版双模课 → 显示模板来源徽标 → 微调当前剧本保存草稿并发布至课堂与学生端', async () => {
     const host = mountElement(
       <MemoryRouter>
         <KnowledgePage />
@@ -156,17 +156,54 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     await settle();
 
     expect(host.textContent).toContain('草稿 · v1');
+    expect(host.textContent).toContain('五三结构化模板初稿 · 建议审校微调');
     expect(host.querySelector('[data-testid="dual-mode-lesson-player"]')).toBeTruthy();
     expect(host.textContent).toContain('T1 现象引入');
     expect(host.textContent).toContain('T8 四色收束卡');
 
-    // 点击发布
+    // 打开「微调当前剧本」修改课程总标题、本页标题、核心主角公式、内容块与旁白并保存草稿
     await act(async () => {
-      buttonByText(host, '发布至课堂与学生端').click();
+      buttonByText(host, '微调当前剧本').click();
+    });
+    await settle();
+
+    const editor = host.querySelector('[data-testid="kp-lesson-script-editor"]')!;
+    expect(editor).toBeTruthy();
+
+    const setInputValue = (el: HTMLInputElement | HTMLTextAreaElement, val: string) => {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value')!.set!;
+      setter.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    await act(async () => {
+      setInputValue(editor.querySelector<HTMLInputElement>('input[aria-label="课程总标题"]')!, '平面直角坐标系 · 教师审校精讲版');
+      setInputValue(editor.querySelector<HTMLInputElement>('input[aria-label="本页标题"]')!, '生活定位与笛卡尔坐标引入');
+      setInputValue(editor.querySelector<HTMLInputElement>('input[aria-label="核心主角公式"]')!, '$$d_x = |b|,\\ d_y = |a|$$');
+      setInputValue(editor.querySelector<HTMLTextAreaElement>('textarea[aria-label="内容块 1 正文"]')!, '电影院排号与座位号构成有序数对 $(a,b)$。');
+      setInputValue(editor.querySelector<HTMLTextAreaElement>('textarea[aria-label="第 1 拍旁白"]')!, '请同学们先找一找自己在教室里的行列坐标。');
+    });
+    await settle();
+
+    // 点击「保存草稿」调用 PUT /lecture/kp-lessons/{id}
+    await act(async () => {
+      buttonByText(editor, '保存草稿').click();
+    });
+    await settle();
+
+    expect(host.textContent).toContain('平面直角坐标系 · 教师审校精讲版');
+    expect(host.textContent).toContain('请同学们先找一找自己在教室里的行列坐标。');
+
+    // 点击「发布双模课」把最新 { title, defaultSkin, script } 一并提交到 publish
+    await act(async () => {
+      buttonByText(editor, '发布双模课').click();
     });
     await settle();
 
     expect(host.textContent).toContain('已发布 · v1');
+    expect(host.textContent).toContain('生活定位与笛卡尔坐标引入');
   });
 
   it('知识点库：「👁 以学生视角预览」弹窗真实还原学生自学中心（含未发布草稿）', async () => {
@@ -285,6 +322,8 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
       action: 'view_mode',
       viewMode: 'ppt',
       viewPolicy: 'follow_teacher',
+      slideSeq: 1,
+      beatSeq: 1,
     });
     expect(followBtn.getAttribute('aria-pressed')).toBe('true');
 
@@ -297,8 +336,25 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
       action: 'view_mode',
       viewMode: 'board',
       viewPolicy: 'follow_teacher',
+      slideSeq: 1,
+      beatSeq: 1,
     });
     expect(boardBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // 教师在内嵌主讲同步翻页器点击「下一拍 →」，立即向全班广播最新 slideSeq / beatSeq
+    const syncPager = host.querySelector('[data-testid="teacher-sync-pager"]')!;
+    expect(syncPager).toBeTruthy();
+    await act(async () => {
+      buttonByText(syncPager, '下一拍').click();
+    });
+    await settle();
+    expect(monitorControlCalls.at(-1)).toEqual({
+      action: 'view_mode',
+      viewMode: 'board',
+      viewPolicy: 'follow_teacher',
+      slideSeq: 1,
+      beatSeq: 2,
+    });
 
     // 服务端广播 ended 后，双模画面控场按钮应禁用
     await act(async () => {

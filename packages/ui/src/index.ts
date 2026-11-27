@@ -8,7 +8,15 @@ export { ErrorBoundary, type ErrorBoundaryProps } from './ErrorBoundary';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { StatCard, type StatCardProps } from './StatCard';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
-export { TexText, renderMix, type TexTextProps } from './TexText';
+export {
+  TexText,
+  renderMix,
+  parseTexSegments,
+  stripFigurePlaceholders,
+  type TexTextProps,
+  type TexSegment,
+  type ParsedTableCell,
+} from './TexText';
 export { AnalysisView, type AnalysisViewProps } from './AnalysisView';
 export {
   FormulaKeypad,
@@ -38,5 +46,8 @@ export {
   DualModeLessonPlayer,
   SLIDE_TEMPLATE_LABELS,
   SLIDE_SKIN_LABELS,
+  LIVE_LAB_REGISTRY,
+  resolveLiveLabKind,
   type DualModeLessonPlayerProps,
+  type LiveLabKind,
 } from './DualModeLessonPlayer';

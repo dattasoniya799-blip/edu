@@ -20,6 +20,8 @@ export interface ClassHeadProps {
   elapsedSec: number;
   /** 重连提示(>0 显示) */
   reconnectAttempt: number;
+  /** 教师开启环节同步时锁定顶部环节步进器 */
+  syncSegments?: boolean;
   onStep(seq: number): void;
   onExit(): void;
 }
@@ -30,7 +32,7 @@ function fmt(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function ClassHead({ title, segments, seg, elapsedSec, reconnectAttempt, onStep, onExit }: ClassHeadProps) {
+export function ClassHead({ title, segments, seg, elapsedSec, reconnectAttempt, syncSegments = false, onStep, onExit }: ClassHeadProps) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((x) => x + 1), 1000);
@@ -53,8 +55,9 @@ export function ClassHead({ title, segments, seg, elapsedSec, reconnectAttempt, 
               : 'bg-card/10 text-card/50 hover:text-card/80';
           return (
             <button key={s.seq} type="button" role="tab" aria-selected={s.seq === seg}
+              disabled={syncSegments && s.seq !== seg}
               onClick={() => onStep(s.seq)}
-              className={`min-h-touch flex items-center gap-1 rounded-pill px-3 text-[11.5px] transition-all ${stateCls}`}>
+              className={`min-h-touch flex items-center gap-1 rounded-pill px-3 text-[11.5px] transition-all disabled:cursor-not-allowed disabled:opacity-60 ${stateCls}`}>
               {s.seq < seg ? '✓' : CIRCLED[i] ?? s.seq} {STEP_LABELS[s.type] ?? s.type}
             </button>
           );

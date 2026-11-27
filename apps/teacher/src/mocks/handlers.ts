@@ -675,10 +675,16 @@ export const handlers = [
   http.put(`${BASE}/grading/answers/:id/review`, authed(async ({ request, params }) => {
     const g = D.gradingAnswers.find((x) => x.answerId === Number(params.id));
     if (!g) return err(404, 4040, '答卷不存在');
-    const body = (await request.json()) as { finalScore: number; comment?: string; errorCause?: ErrorCause };
+    const body = (await request.json()) as {
+      finalScore: number;
+      comment?: string;
+      errorCause?: ErrorCause | null;
+    };
     g.finalScore = body.finalScore;
     g.comment = body.comment ?? null;
-    g.errorCause = body.errorCause ?? null;
+    if ('errorCause' in body) {
+      g.errorCause = body.errorCause ?? null;
+    }
     return okVoid();
   })),
   // 出分:仍有未复核 → 4501 + detail=pendingAnswerIds(A5 口径)
@@ -781,6 +787,15 @@ export const handlers = [
     if (!node) return err(404, 4040, '知识点不存在');
     const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin; focusNote?: string };
     return ok(D.generateKpLessonMock(node, body.defaultSkin ?? 'academic', body.focusNote));
+  })),
+  http.put(`${BASE}/lecture/kp-lessons/:id`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as {
+      defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto;
+    };
+    const updated = D.updateKpLessonMock(id, body);
+    if (!updated) return err(404, 4040, '双模课剧本不存在');
+    return ok(updated);
   })),
   http.put(`${BASE}/lecture/kp-lessons/:id/publish`, authed(async ({ params, request }) => {
     const id = Number(params.id);

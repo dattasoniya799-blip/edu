@@ -42,6 +42,7 @@ type AnswerWithGrading = {
     aiSteps: unknown;
     aiErrorTags: unknown;
     finalScore: unknown;
+    errorCause: string | null;
     comment: string | null;
   } | null;
 };
@@ -229,12 +230,15 @@ export class GradingService {
     status?: 'pending' | 'graded',
   ): Promise<GradingAnswerBriefDto[]> {
     const assignment = await this.mustAssignment(user, assignmentId);
-    // 卷面 seq 映射(逐题作答按题序展示)
+    // 卷面 seq 与满分映射(逐题作答按题序展示)
     const pqs = await this.prisma.client.paperQuestion.findMany({
       where: { paperId: assignment.paperId },
-      select: { questionId: true, seq: true },
+      select: { questionId: true, seq: true, score: true },
     });
     const seqByQuestion = new Map(pqs.map((pq) => [String(pq.questionId), pq.seq]));
+    const fullScoreByQuestion = new Map(
+      pqs.map((pq) => [String(pq.questionId), dec(pq.score) ?? 0]),
+    );
     // 走复核管线的题(solution + 公式填空)
     const reviewIds = new Set(
       (
@@ -257,8 +261,8 @@ export class GradingService {
         id: true,
         questionId: true,
         score: true,
-        grading: { select: { aiScore: true, finalScore: true } },
-        attempt: { select: { student: { select: { id: true, name: true } } } },
+        grading: { select: { aiScore: true, finalScore: true, errorCause: true } },
+        attempt: { select: { status: true, student: { select: { id: true, name: true } } } },
       },
     });
 
@@ -270,19 +274,27 @@ export class GradingService {
               studentId: { in: studentIds },
               questionId: { in: [...reviewIds].map((id) => BigInt(id)) },
             },
-            select: { studentId: true, questionId: true, errorCause: true },
+            select: { studentId: true, questionId: true, errorCause: true, errorCauseBy: true },
           })
         : [];
-    const causeBySQ = new Map(
+    const teacherCauseBySQ = new Map(
       wrongEntries
-        .filter((w) => w.errorCause != null)
+        .filter((w) => w.errorCause != null && w.errorCauseBy === 'teacher')
         .map((w) => [`${w.studentId}:${w.questionId}`, w.errorCause as ErrorCause]),
     );
 
     const briefs: GradingAnswerBriefDto[] = answers.map((a) => {
       // 已复核 = grading.final_score 已写 或 该作答已出分(answers.score 非空)
-      const graded = a.grading?.finalScore != null || dec(a.score) != null;
-      const errorCause = causeBySQ.get(`${a.attempt.student.id}:${a.questionId}`);
+      const finalScoreVal = dec(a.grading?.finalScore);
+      const graded = finalScoreVal != null || dec(a.score) != null;
+      const fullScore = fullScoreByQuestion.get(String(a.questionId)) ?? 0;
+      const isFullScore = finalScoreVal != null && finalScoreVal >= fullScore;
+      const gradingCause = (a.grading?.errorCause as ErrorCause | null) ?? null;
+      const wrongTeacherCause =
+        a.attempt.status === 'graded'
+          ? (teacherCauseBySQ.get(`${a.attempt.student.id}:${a.questionId}`) ?? null)
+          : null;
+      const errorCause = isFullScore ? undefined : (gradingCause ?? wrongTeacherCause ?? undefined);
       return {
         answerId: num(a.id),
         studentId: num(a.attempt.student.id),
@@ -291,7 +303,7 @@ export class GradingService {
         seq: seqByQuestion.get(String(a.questionId)) ?? 0,
         status: graded ? 'graded' : 'pending',
         aiScore: dec(a.grading?.aiScore),
-        finalScore: dec(a.grading?.finalScore),
+        finalScore: finalScoreVal,
         ...(errorCause ? { errorCause } : {}),
       };
     });
@@ -308,29 +320,53 @@ export class GradingService {
         grading: true,
         attempt: {
           select: {
+            status: true,
             student: { select: { id: true, name: true } },
-            assignment: { select: { id: true, teacherId: true, lessonId: true, target: true } },
+            assignment: {
+              select: { id: true, teacherId: true, lessonId: true, target: true, paperId: true },
+            },
           },
         },
       },
     });
     if (!ans) throw new NotFoundException('作答不存在');
     await this.assertAssignmentOwned(user, ans.attempt.assignment); // 归属:teacher 锚点统一规则
-    const question = await this.prisma.client.question.findFirst({
-      where: { id: ans.questionId },
-      select: { stemLatex: true, rubric: true },
-    });
+    const [question, pq, wrongEntry] = await Promise.all([
+      this.prisma.client.question.findFirst({
+        where: { id: ans.questionId },
+        select: { stemLatex: true, rubric: true },
+      }),
+      this.prisma.client.paperQuestion.findFirst({
+        where: { paperId: ans.attempt.assignment.paperId, questionId: ans.questionId },
+        select: { score: true },
+      }),
+      this.prisma.client.wrongBookEntry.findFirst({
+        where: { studentId: ans.attempt.student.id, questionId: ans.questionId },
+        select: { errorCause: true, errorCauseBy: true },
+      }),
+    ]);
     if (!question) throw new NotFoundException('题目不存在');
-    const wrongEntry = await this.prisma.client.wrongBookEntry.findFirst({
-      where: { studentId: ans.attempt.student.id, questionId: ans.questionId },
-      select: { errorCause: true },
-    });
     const resp = ans.response as
       | { text?: string; photoOssKey?: string; texts?: string[] }
       | null;
     // 公式填空无 photo/text,各空作答拼接到 textResponse 供教师查看
     const textResponse =
       resp?.text ?? (Array.isArray(resp?.texts) ? resp.texts.join(' | ') : null);
+    const finalScoreVal = dec(ans.grading?.finalScore);
+    const fullScore = dec(pq?.score) ?? 0;
+    const isFullScore = finalScoreVal != null && finalScoreVal >= fullScore;
+    const gradingCause = (ans.grading?.errorCause as ErrorCause | null) ?? null;
+    const wrongTeacherCause =
+      ans.attempt.status === 'graded' && wrongEntry?.errorCauseBy === 'teacher'
+        ? ((wrongEntry.errorCause as ErrorCause | null) ?? null)
+        : null;
+    const teacherErrorCause = isFullScore
+      ? undefined
+      : (gradingCause ?? wrongTeacherCause ?? undefined);
+    const studentErrorCause =
+      wrongEntry?.errorCauseBy === 'student' && wrongEntry.errorCause
+        ? (wrongEntry.errorCause as ErrorCause)
+        : undefined;
     return {
       answerId: num(ans.id),
       studentId: num(ans.attempt.student.id),
@@ -343,9 +379,10 @@ export class GradingService {
       aiScore: dec(ans.grading?.aiScore),
       aiSteps: (ans.grading?.aiSteps as GradingItemDto['aiSteps']) ?? [],
       aiErrorTags: (ans.grading?.aiErrorTags as string[]) ?? [],
-      finalScore: dec(ans.grading?.finalScore),
+      finalScore: finalScoreVal,
       comment: ans.grading?.comment ?? null,
-      ...(wrongEntry?.errorCause ? { errorCause: wrongEntry.errorCause as ErrorCause } : {}),
+      ...(teacherErrorCause ? { errorCause: teacherErrorCause } : {}),
+      ...(studentErrorCause ? { studentErrorCause } : {}),
     };
   }
 
@@ -384,6 +421,15 @@ export class GradingService {
     const fullScore = dec(pq?.score) ?? 0;
     if (dto.finalScore < 0 || dto.finalScore > fullScore)
       throw new BadRequestException(`finalScore 必须在 0 ~ ${fullScore} 之间`);
+
+    const isFullScore = dto.finalScore >= fullScore;
+    const gradingCauseUpdate = isFullScore
+      ? { errorCause: null }
+      : dto.errorCause !== undefined
+        ? { errorCause: dto.errorCause }
+        : {};
+    const gradingCauseCreate = isFullScore ? null : (dto.errorCause ?? null);
+
     await this.prisma.client.gradingRecord.upsert({
       where: { answerId: ans.id },
       update: {
@@ -391,65 +437,95 @@ export class GradingService {
         comment: dto.comment ?? null,
         reviewerId: BigInt(user.uid),
         reviewedAt: new Date(),
+        ...gradingCauseUpdate,
       },
       create: {
         answerId: ans.id,
         finalScore: dto.finalScore,
         comment: dto.comment ?? null,
+        errorCause: gradingCauseCreate,
         reviewerId: BigInt(user.uid),
         reviewedAt: new Date(),
       } as never,
     });
 
-    if (dto.errorCause != null) {
-      const existingWrong = await this.prisma.client.wrongBookEntry.findFirst({
-        where: { studentId: ans.attempt.studentId, questionId: ans.questionId },
-        select: { id: true },
-      });
-      const causeNow = new Date();
-      if (existingWrong) {
-        await this.prisma.client.wrongBookEntry.update({
-          where: { id: existingWrong.id },
-          data: {
-            errorCause: dto.errorCause,
-            errorCauseBy: 'teacher',
-            errorCauseAt: causeNow,
-          },
-        });
-      } else if (dto.finalScore < fullScore) {
-        await this.prisma.client.wrongBookEntry.create({
-          data: {
-            studentId: ans.attempt.studentId,
-            questionId: ans.questionId,
-            sourceAnswerId: ans.id,
-            wrongCount: ans.attempt.status === 'graded' ? 1 : 0,
-            errorTags: [],
-            errorCause: dto.errorCause,
-            errorCauseBy: 'teacher',
-            errorCauseAt: causeNow,
-            status: 'open',
-          } as never,
+    // S-3 & C-5:尚未 finalize 出分前严禁写入错题本,仅暂存于 GradingRecord.errorCause
+    if (ans.attempt.status !== 'graded') {
+      if (isFullScore) {
+        await this.prisma.client.wrongBookEntry.deleteMany({
+          where: { studentId: ans.attempt.studentId, questionId: ans.questionId, wrongCount: 0 },
         });
       }
-    } else if (dto.finalScore >= fullScore) {
+      return null;
+    }
+
+    // 已出分(graded)后重审:同步维护错题本教师错因与分数
+    if (isFullScore) {
       await this.prisma.client.wrongBookEntry.deleteMany({
         where: { studentId: ans.attempt.studentId, questionId: ans.questionId, wrongCount: 0 },
       });
+      const existingWrong = await this.prisma.client.wrongBookEntry.findFirst({
+        where: { studentId: ans.attempt.studentId, questionId: ans.questionId },
+        select: { id: true, errorCauseBy: true },
+      });
+      if (existingWrong && existingWrong.errorCauseBy === 'teacher') {
+        await this.prisma.client.wrongBookEntry.update({
+          where: { id: existingWrong.id },
+          data: { errorCause: null, errorCauseBy: null, errorCauseAt: null },
+        });
+      }
+    } else if (dto.errorCause !== undefined) {
+      const existingWrong = await this.prisma.client.wrongBookEntry.findFirst({
+        where: { studentId: ans.attempt.studentId, questionId: ans.questionId },
+        select: { id: true, errorCauseBy: true },
+      });
+      if (dto.errorCause === null) {
+        if (existingWrong && existingWrong.errorCauseBy === 'teacher') {
+          await this.prisma.client.wrongBookEntry.update({
+            where: { id: existingWrong.id },
+            data: { errorCause: null, errorCauseBy: null, errorCauseAt: null },
+          });
+        }
+      } else {
+        const causeNow = new Date();
+        if (existingWrong) {
+          await this.prisma.client.wrongBookEntry.update({
+            where: { id: existingWrong.id },
+            data: {
+              errorCause: dto.errorCause,
+              errorCauseBy: 'teacher',
+              errorCauseAt: causeNow,
+            },
+          });
+        } else {
+          await this.prisma.client.wrongBookEntry.create({
+            data: {
+              studentId: ans.attempt.studentId,
+              questionId: ans.questionId,
+              sourceAnswerId: ans.id,
+              wrongCount: 1,
+              errorTags: [],
+              errorCause: dto.errorCause,
+              errorCauseBy: 'teacher',
+              errorCauseAt: causeNow,
+              status: 'open',
+            } as never,
+          });
+        }
+      }
     }
 
     // 对已出分(graded)的作答再次 review:回写 answers.score 并重算 attempt 分数,
     // 避免「批改详情分」与「学生成绩分」分叉(尚未 finalize 的 submitted 态仍由 finalize 统一出分)。
-    if (ans.attempt.status === 'graded') {
-      await this.resyncGradedAnswer(
-        ans.id,
-        question.type,
-        dto.finalScore,
-        fullScore,
-        ans.attempt.id,
-        ans.attempt.assignment.paperId,
-        dec(ans.attempt.objectiveScore) ?? 0,
-      );
-    }
+    await this.resyncGradedAnswer(
+      ans.id,
+      question.type,
+      dto.finalScore,
+      fullScore,
+      ans.attempt.id,
+      ans.attempt.assignment.paperId,
+      dec(ans.attempt.objectiveScore) ?? 0,
+    );
     return null;
   }
 
@@ -549,7 +625,7 @@ export class GradingService {
   async accountObjectiveOnSubmit(attemptId: bigint): Promise<void> {
     const at = await this.prisma.client.attempt.findFirst({
       where: { id: attemptId, status: 'submitted' },
-      include: { answers: true, assignment: { select: { kind: true, paperId: true } } },
+      include: { answers: true, assignment: { select: { id: true, kind: true, paperId: true } } },
     });
     if (!at) return;
     const meta = await this.paperMeta(at.assignment.paperId);
@@ -562,7 +638,9 @@ export class GradingService {
         fullScore: m.fullScore, type: m.type, needsReview: false, errorTags: [],
       });
     }
-    if (items.length) await this.wrongBook.accountAttempt(at.studentId, at.assignment.kind, items);
+    if (items.length) {
+      await this.wrongBook.accountAttempt(at.studentId, at.assignment.kind, items, at.assignment.id);
+    }
   }
 
   /**
@@ -673,6 +751,7 @@ export class GradingService {
         type: m.type,
         needsReview: m.needsReview,
         errorTags: (a.grading?.aiErrorTags as string[]) ?? [],
+        teacherErrorCause: (a.grading?.errorCause as ErrorCause | null) ?? null,
       });
     }
     if (hasReview && subjective == null) subjective = 0;
@@ -699,7 +778,12 @@ export class GradingService {
 
     // 含需复核题的卷:客观题已在交卷时入账(accountObjectiveOnSubmit),这里只入账需复核题,避免重复计数;
     // 纯客观卷(自动出分)一次性全部入账。
-    await this.wrongBook.accountAttempt(at.studentId, kind, hasReview ? items.filter((i) => i.needsReview) : items);
+    await this.wrongBook.accountAttempt(
+      at.studentId,
+      kind,
+      hasReview ? items.filter((i) => i.needsReview) : items,
+      source?.id,
+    );
     // 课后作业出分 → 按本次答错的客观题为该生生成「订正」作业(F-5;幂等,见 WrongBookService)
     if (kind === 'homework' && source) {
       const wrongObjective = items

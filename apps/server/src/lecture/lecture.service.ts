@@ -6,42 +6,66 @@ import {
 } from '@nestjs/common';
 import type {
   AttemptQuestionView,
+  CheckKpExampleResultDto,
   KpLessonDto,
   KpNodeDto,
   KpNodeMetaDto,
   QuestionAnswer,
   QuestionExplainerDto,
   QuestionFigure,
+  QuestionType,
   RubricStep,
   SlideSkin,
   StudentKpCatalogItemDto,
+  StudentKpChapterSummaryDto,
   StudentKpHubDto,
   UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
 import { iso, num } from '../admin/helpers';
+import { normalizeBlank } from '../attempt/attempt.service';
 import type { JwtUser } from '../auth/auth.service';
+import { FEATURE_DUAL_CLASSROOM } from '../features/feature-catalog';
+import { FeatureGateService } from '../features/feature-gate.service';
+import { questionNeedsReview } from '../grading/formula-blank.util';
 import { PrismaService } from '../prisma/prisma.service';
-import { LectureScriptBuilder } from './lecture-script.builder';
 import {
+  extractAnalysisFigures,
+  getInFlightHomeworkQuestionIds,
+  stripAnalysisFigures,
+} from './in-flight-homework.util';
+import {
+  LectureScriptBuilder,
+  type RealCheckpointQuestionInput,
+  validateUnifiedScript,
+} from './lecture-script.builder';
+import {
+  CheckKpExampleDto,
   GenerateKpLessonDto,
   GenerateQuestionExplainerDto,
   PublishKpLessonDto,
   PublishQuestionExplainerDto,
   StudentKpCatalogQueryDto,
   StudentKpHubQueryDto,
+  UpdateKpLessonDto,
 } from './lecture.dto';
+
+function normalizeChapterQuery(s: string): string {
+  return s.replace(/[、，,·\s\-—:：()（）]/g, '').toLowerCase();
+}
 
 @Injectable()
 export class LectureService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly builder: LectureScriptBuilder,
+    private readonly featureGate: FeatureGateService,
   ) {}
 
   // ==================== 教师端：知识点双模课 ====================
 
   /** GET /lecture/kp-nodes/:nodeId */
-  async getKpLesson(nodeId: number): Promise<{ lesson: KpLessonDto | null }> {
+  async getKpLesson(user: JwtUser, nodeId: number): Promise<{ lesson: KpLessonDto | null }> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const node = await this.prisma.client.kpNode.findFirst({
       where: { id: BigInt(nodeId) },
       select: { id: true },
@@ -61,26 +85,65 @@ export class LectureService {
     nodeId: number,
     dto: GenerateKpLessonDto = {},
   ): Promise<KpLessonDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const node = await this.prisma.client.kpNode.findFirst({
       where: { id: BigInt(nodeId) },
       include: { graph: { select: { subject: true } } },
     });
     if (!node) throw new NotFoundException('知识点节点不存在');
 
-    const prereqEdges = await this.prisma.client.kpEdge.findMany({
-      where: { toNodeId: node.id, relation: 'prerequisite' },
-      include: {
-        fromNode: {
-          select: { id: true, code: true, name: true, graph: { select: { subject: true } } },
+    const [prereqEdges, candidateSingleQuestions] = await Promise.all([
+      this.prisma.client.kpEdge.findMany({
+        where: { toNodeId: node.id, relation: 'prerequisite' },
+        include: {
+          fromNode: {
+            select: { id: true, code: true, name: true, graph: { select: { subject: true } } },
+          },
         },
-      },
-      orderBy: { id: 'asc' },
-    });
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.client.question.findMany({
+        where: {
+          deletedAt: null,
+          status: 'published',
+          type: 'single',
+          tags: { some: { nodeId: node.id } },
+        },
+        orderBy: { id: 'asc' },
+        take: 5,
+        include: {
+          options: {
+            orderBy: { label: 'asc' },
+            select: { label: true, contentLatex: true },
+          },
+        },
+      }),
+    ]);
+
+    let checkpointQuestion: RealCheckpointQuestionInput | null = null;
+    for (const q of candidateSingleQuestions) {
+      const choice = (q.answer as { choice?: unknown } | null)?.choice;
+      if (
+        typeof choice === 'string' &&
+        choice.trim() &&
+        q.options.length >= 2 &&
+        q.options.some((o) => o.label === choice.trim() && o.contentLatex.trim().length > 0)
+      ) {
+        checkpointQuestion = {
+          id: num(q.id),
+          stemLatex: q.stemLatex,
+          options: q.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+          correctLabel: choice.trim(),
+          analysisLatex: q.analysisLatex ?? q.analysisBriefLatex ?? q.analysisDetailLatex ?? null,
+        };
+        break;
+      }
+    }
 
     const defaultSkin: SlideSkin = dto.defaultSkin ?? 'academic';
-    const meta = (node.meta && typeof node.meta === 'object' && !Array.isArray(node.meta)
-      ? node.meta
-      : {}) as KpNodeMetaDto;
+    const meta = (
+      node.meta && typeof node.meta === 'object' && !Array.isArray(node.meta) ? node.meta : {}
+    ) as KpNodeMetaDto;
 
     const script = await this.builder.buildKpLessonScript({
       orgId: user.orgId,
@@ -103,55 +166,58 @@ export class LectureService {
         name: e.fromNode.name,
         crossSubject: e.fromNode.graph.subject !== node.graph.subject,
       })),
+      checkpointQuestion,
       defaultSkin,
       focusNote: dto.focusNote,
     });
+    validateUnifiedScript(script, 'kp_lesson');
 
     const latest = await this.prisma.client.kpLesson.findFirst({
       where: { kpNodeId: node.id },
       orderBy: { version: 'desc' },
     });
 
-    const saved =
-      latest && latest.status === 'draft'
-        ? await this.prisma.client.kpLesson.update({
-            where: { id: latest.id },
-            data: {
-              title: script.title.slice(0, 128),
-              defaultSkin,
-              script: script as unknown as object,
-              createdBy: BigInt(user.uid),
-            },
-          })
-        : await this.prisma.client.kpLesson.create({
-            data: {
-              kpNodeId: node.id,
-              version: (latest?.version ?? 0) + 1,
-              status: 'draft',
-              title: script.title.slice(0, 128),
-              defaultSkin,
-              script: script as unknown as object,
-              createdBy: BigInt(user.uid),
-            } as never,
-          });
+    const canReuseDraft =
+      latest &&
+      latest.status === 'draft' &&
+      (user.role === 'admin' || latest.createdBy === BigInt(user.uid));
+
+    const saved = canReuseDraft
+      ? await this.prisma.client.kpLesson.update({
+          where: { id: latest.id },
+          data: {
+            title: script.title.slice(0, 128),
+            defaultSkin,
+            script: script as unknown as object,
+          },
+        })
+      : await this.prisma.client.kpLesson.create({
+          data: {
+            kpNodeId: node.id,
+            version: (latest?.version ?? 0) + 1,
+            status: 'draft',
+            title: script.title.slice(0, 128),
+            defaultSkin,
+            script: script as unknown as object,
+            createdBy: BigInt(user.uid),
+          } as never,
+        });
 
     return this.toKpLessonDto(saved);
   }
 
-  /** PUT /lecture/kp-lessons/:id/publish */
-  async publishKpLesson(
-    _user: JwtUser,
+  /** PUT /lecture/kp-lessons/:id —— 保存草稿微调（已发布版本自动派生新版本行，不原地篡改） */
+  async updateKpLesson(
+    user: JwtUser,
     id: number,
-    dto: PublishKpLessonDto = {},
+    dto: UpdateKpLessonDto = {},
   ): Promise<KpLessonDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const existing = await this.prisma.client.kpLesson.findFirst({
       where: { id: BigInt(id) },
     });
     if (!existing) throw new NotFoundException('知识点双模课不存在');
-
-    if (dto.script !== undefined) {
-      this.assertValidScriptShape(dto.script);
-    }
+    this.assertOwnerOrAdmin(user, existing.createdBy);
 
     const nextSkin: SlideSkin = dto.defaultSkin ?? (existing.defaultSkin as SlideSkin);
     const nextTitle = dto.title?.trim() || existing.title;
@@ -163,12 +229,93 @@ export class LectureService {
       title: dto.script?.title?.trim() || nextTitle,
       defaultSkin: nextSkin,
     };
+    validateUnifiedScript(nextScript, 'kp_lesson');
+
+    if (existing.status === 'published') {
+      const maxRow = await this.prisma.client.kpLesson.findFirst({
+        where: { kpNodeId: existing.kpNodeId },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const created = await this.prisma.client.kpLesson.create({
+        data: {
+          kpNodeId: existing.kpNodeId,
+          version: (maxRow?.version ?? existing.version) + 1,
+          status: 'draft',
+          publishedAt: null,
+          defaultSkin: nextSkin,
+          title: nextTitle.slice(0, 128),
+          script: nextScript as unknown as object,
+          createdBy: BigInt(user.uid),
+        } as never,
+      });
+      return this.toKpLessonDto(created);
+    }
+
+    const updated = await this.prisma.client.kpLesson.update({
+      where: { id: existing.id },
+      data: {
+        status: 'draft',
+        defaultSkin: nextSkin,
+        title: nextTitle.slice(0, 128),
+        script: nextScript as unknown as object,
+      },
+    });
+    return this.toKpLessonDto(updated);
+  }
+
+  /** PUT /lecture/kp-lessons/:id/publish —— 发布双模课（已发布版本再次发布时派生新版本行） */
+  async publishKpLesson(
+    user: JwtUser,
+    id: number,
+    dto: PublishKpLessonDto = {},
+  ): Promise<KpLessonDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
+    const existing = await this.prisma.client.kpLesson.findFirst({
+      where: { id: BigInt(id) },
+    });
+    if (!existing) throw new NotFoundException('知识点双模课不存在');
+    this.assertOwnerOrAdmin(user, existing.createdBy);
+
+    const nextSkin: SlideSkin = dto.defaultSkin ?? (existing.defaultSkin as SlideSkin);
+    const nextTitle = dto.title?.trim() || existing.title;
+    const baseScript = (dto.script ?? existing.script) as unknown as UnifiedLessonScriptDto;
+    const nextScript: UnifiedLessonScriptDto = {
+      ...baseScript,
+      version: 1,
+      kind: 'kp_lesson',
+      title: dto.script?.title?.trim() || nextTitle,
+      defaultSkin: nextSkin,
+    };
+    validateUnifiedScript(nextScript, 'kp_lesson');
+
+    const now = new Date();
+    if (existing.status === 'published') {
+      const maxRow = await this.prisma.client.kpLesson.findFirst({
+        where: { kpNodeId: existing.kpNodeId },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const created = await this.prisma.client.kpLesson.create({
+        data: {
+          kpNodeId: existing.kpNodeId,
+          version: (maxRow?.version ?? existing.version) + 1,
+          status: 'published',
+          publishedAt: now,
+          defaultSkin: nextSkin,
+          title: nextTitle.slice(0, 128),
+          script: nextScript as unknown as object,
+          createdBy: BigInt(user.uid),
+        } as never,
+      });
+      return this.toKpLessonDto(created);
+    }
 
     const updated = await this.prisma.client.kpLesson.update({
       where: { id: existing.id },
       data: {
         status: 'published',
-        publishedAt: new Date(),
+        publishedAt: now,
         defaultSkin: nextSkin,
         title: nextTitle.slice(0, 128),
         script: nextScript as unknown as object,
@@ -180,7 +327,11 @@ export class LectureService {
   // ==================== 教师端：题目双模讲解剧本 ====================
 
   /** GET /lecture/questions/:questionId */
-  async getQuestionExplainer(questionId: number): Promise<{ explainer: QuestionExplainerDto | null }> {
+  async getQuestionExplainer(
+    user: JwtUser,
+    questionId: number,
+  ): Promise<{ explainer: QuestionExplainerDto | null }> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const q = await this.prisma.client.question.findFirst({
       where: { id: BigInt(questionId), deletedAt: null },
       select: { id: true },
@@ -200,6 +351,7 @@ export class LectureService {
     questionId: number,
     dto: GenerateQuestionExplainerDto = {},
   ): Promise<QuestionExplainerDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const q = await this.prisma.client.question.findFirst({
       where: { id: BigInt(questionId), deletedAt: null },
       include: {
@@ -220,6 +372,7 @@ export class LectureService {
         subject: q.subject,
         chapter: q.chapter,
         stemLatex: q.stemLatex,
+        figures: stripAnalysisFigures(q.figures),
         options: q.options.map((o) => ({
           label: o.label,
           contentLatex: o.contentLatex,
@@ -238,48 +391,50 @@ export class LectureService {
       },
       defaultSkin,
     });
+    validateUnifiedScript(script, 'question_explainer');
 
     const latest = await this.prisma.client.questionExplainer.findFirst({
       where: { questionId: q.id },
       orderBy: { version: 'desc' },
     });
 
-    const saved =
-      latest && latest.status === 'draft'
-        ? await this.prisma.client.questionExplainer.update({
-            where: { id: latest.id },
-            data: {
-              script: script as unknown as object,
-              createdBy: BigInt(user.uid),
-            },
-          })
-        : await this.prisma.client.questionExplainer.create({
-            data: {
-              questionId: q.id,
-              version: (latest?.version ?? 0) + 1,
-              status: 'draft',
-              script: script as unknown as object,
-              createdBy: BigInt(user.uid),
-            } as never,
-          });
+    const canReuseDraft =
+      latest &&
+      latest.status === 'draft' &&
+      (user.role === 'admin' || latest.createdBy === BigInt(user.uid));
+
+    const saved = canReuseDraft
+      ? await this.prisma.client.questionExplainer.update({
+          where: { id: latest.id },
+          data: {
+            script: script as unknown as object,
+          },
+        })
+      : await this.prisma.client.questionExplainer.create({
+          data: {
+            questionId: q.id,
+            version: (latest?.version ?? 0) + 1,
+            status: 'draft',
+            script: script as unknown as object,
+            createdBy: BigInt(user.uid),
+          } as never,
+        });
 
     return this.toExplainerDto(saved);
   }
 
   /** PUT /lecture/question-explainers/:id/publish */
   async publishQuestionExplainer(
-    _user: JwtUser,
+    user: JwtUser,
     id: number,
     dto: PublishQuestionExplainerDto = {},
   ): Promise<QuestionExplainerDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const existing = await this.prisma.client.questionExplainer.findFirst({
       where: { id: BigInt(id) },
     });
     if (!existing) throw new NotFoundException('讲题剧本不存在');
-
-    if (dto.script !== undefined) {
-      this.assertValidScriptShape(dto.script);
-    }
+    this.assertOwnerOrAdmin(user, existing.createdBy);
 
     const baseScript = (dto.script ?? existing.script) as unknown as UnifiedLessonScriptDto;
     const nextScript: UnifiedLessonScriptDto = {
@@ -288,12 +443,33 @@ export class LectureService {
       kind: 'question_explainer',
       questionId: num(existing.questionId),
     };
+    validateUnifiedScript(nextScript, 'question_explainer');
+
+    const now = new Date();
+    if (existing.status === 'published') {
+      const maxRow = await this.prisma.client.questionExplainer.findFirst({
+        where: { questionId: existing.questionId },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const created = await this.prisma.client.questionExplainer.create({
+        data: {
+          questionId: existing.questionId,
+          version: (maxRow?.version ?? existing.version) + 1,
+          status: 'published',
+          publishedAt: now,
+          script: nextScript as unknown as object,
+          createdBy: BigInt(user.uid),
+        } as never,
+      });
+      return this.toExplainerDto(created);
+    }
 
     const updated = await this.prisma.client.questionExplainer.update({
       where: { id: existing.id },
       data: {
         status: 'published',
-        publishedAt: new Date(),
+        publishedAt: now,
         script: nextScript as unknown as object,
       },
     });
@@ -306,7 +482,13 @@ export class LectureService {
   async studentKpCatalog(
     user: JwtUser,
     q: StudentKpCatalogQueryDto,
-  ): Promise<{ subjects: string[]; items: StudentKpCatalogItemDto[] }> {
+  ): Promise<{
+    subjects: string[];
+    total: number;
+    chapters: StudentKpChapterSummaryDto[];
+    items: StudentKpCatalogItemDto[];
+  }> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const allGraphs = await this.prisma.client.kpGraph.findMany({
       where: { graphType: 'curriculum_knowledge' },
       orderBy: { id: 'asc' },
@@ -321,7 +503,7 @@ export class LectureService {
       ? targetGraphs.filter((g) => g.subject === subjectFilter)
       : targetGraphs;
     if (!filteredGraphs.length) {
-      return { subjects, items: [] };
+      return { subjects, total: 0, chapters: [], items: [] };
     }
 
     const graphSubjectMap = new Map(filteredGraphs.map((g) => [String(g.id), g.subject]));
@@ -344,7 +526,6 @@ export class LectureService {
       },
     });
 
-    // 按图谱分组识别 3 级节点（若该图谱无 level=3 则回落为叶子节点，兼容简化测试图谱）
     const byGraph = new Map<string, typeof allNodes>();
     for (const n of allNodes) {
       const k = String(n.graphId);
@@ -361,20 +542,53 @@ export class LectureService {
         continue;
       }
       const parentCodes = new Set(
-        nodes.map((n) => n.parentCode).filter((c): c is string => typeof c === 'string' && c.length > 0),
+        nodes
+          .map((n) => n.parentCode)
+          .filter((c): c is string => typeof c === 'string' && c.length > 0),
       );
       const leaves = nodes.filter((n) => !parentCodes.has(n.code));
       leafNodes.push(...(leaves.length > 0 ? leaves : nodes));
     }
 
+    // 统计该学科下各 grade + chapter 的知识点数（供学生端目录与诊断页选章节复用）
+    const chapterMap = new Map<string, StudentKpChapterSummaryDto>();
+    for (const n of leafNodes) {
+      const ch = n.chapter?.trim();
+      if (!ch) continue;
+      const key = `${n.grade ?? ''}::${ch}`;
+      const existing = chapterMap.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        chapterMap.set(key, { grade: n.grade ?? null, chapter: ch, count: 1 });
+      }
+    }
+    const chapters = [...chapterMap.values()];
+
+    const gradeFilter = q.grade?.trim();
+    const chapterFilter = q.chapter?.trim();
+    const normChapterFilter = chapterFilter ? normalizeChapterQuery(chapterFilter) : '';
     const keyword = q.keyword?.trim().toLowerCase();
-    const matched = keyword
-      ? leafNodes.filter((n) =>
-          [n.name, n.chapter ?? '', n.section ?? '', n.code, n.summary ?? ''].some((s) =>
-            s.toLowerCase().includes(keyword),
-          ),
-        )
-      : leafNodes;
+
+    const matched = leafNodes.filter((n) => {
+      if (gradeFilter && n.grade !== gradeFilter) return false;
+      if (chapterFilter) {
+        const nodeCh = n.chapter ?? '';
+        if (!nodeCh.includes(chapterFilter) && !normalizeChapterQuery(nodeCh).includes(normChapterFilter)) {
+          return false;
+        }
+      }
+      if (keyword) {
+        const hit = [n.name, n.chapter ?? '', n.section ?? '', n.code, n.summary ?? ''].some((s) =>
+          s.toLowerCase().includes(keyword),
+        );
+        if (!hit) return false;
+      }
+      return true;
+    });
+
+    const total = matched.length;
+    const takeLimit = Math.min(600, Math.max(1, q.limit ?? 200));
 
     const publishedLessons = await this.prisma.client.kpLesson.findMany({
       where: { status: 'published' },
@@ -383,13 +597,12 @@ export class LectureService {
     });
     const publishedSet = new Set(publishedLessons.map((l) => String(l.kpNodeId)));
 
-    // 优先展示已有已发布双模课的节点，单次最多返回 200 条
     const sorted = [...matched].sort((a, b) => {
       const pa = publishedSet.has(String(a.id)) ? 0 : 1;
       const pb = publishedSet.has(String(b.id)) ? 0 : 1;
       return pa - pb || Number(a.id - b.id);
     });
-    const picked = sorted.slice(0, 200);
+    const picked = sorted.slice(0, takeLimit);
 
     const masteryRows = picked.length
       ? await this.prisma.client.masterySnapshot.findMany({
@@ -416,7 +629,7 @@ export class LectureService {
       };
     });
 
-    return { subjects, items };
+    return { subjects, total, chapters, items };
   }
 
   /** GET /student/kp/:nodeId/hub */
@@ -425,22 +638,28 @@ export class LectureService {
     nodeId: number,
     q: StudentKpHubQueryDto = {},
   ): Promise<StudentKpHubDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const node = await this.prisma.client.kpNode.findFirst({
       where: { id: BigInt(nodeId) },
       include: { graph: { select: { subject: true } } },
     });
     if (!node) throw new NotFoundException('知识点节点不存在');
 
+    const isStudent = user.role === 'student';
     const allowDraft = user.role === 'teacher' && q.preview === true;
-    const lessonRow = await this.prisma.client.kpLesson.findFirst({
-      where: {
-        kpNodeId: node.id,
-        ...(allowDraft ? {} : { status: 'published' }),
-      },
-      orderBy: { version: 'desc' },
-    });
 
-    const [prereqEdges, nextEdges, exampleRows] = await Promise.all([
+    const inFlightIds = isStudent
+      ? await getInFlightHomeworkQuestionIds(this.prisma, user.uid)
+      : new Set<number>();
+
+    const [lessonRow, prereqEdges, nextEdges, exampleRows] = await Promise.all([
+      this.prisma.client.kpLesson.findFirst({
+        where: {
+          kpNodeId: node.id,
+          ...(allowDraft ? {} : { status: 'published' }),
+        },
+        orderBy: { version: 'desc' },
+      }),
       this.prisma.client.kpEdge.findMany({
         where: { toNodeId: node.id, relation: 'prerequisite' },
         include: {
@@ -464,8 +683,11 @@ export class LectureService {
           deletedAt: null,
           status: 'published',
           tags: { some: { nodeId: node.id } },
+          ...(inFlightIds.size > 0
+            ? { id: { notIn: [...inFlightIds].map((id) => BigInt(id)) } }
+            : {}),
         },
-        orderBy: { id: 'desc' },
+        orderBy: { id: 'asc' },
         take: 6,
         include: {
           options: {
@@ -477,7 +699,7 @@ export class LectureService {
     ]);
 
     const masteryMap = new Map<string, number>();
-    if (user.role === 'student') {
+    if (isStudent) {
       const targetNodeIds = [node.id, ...prereqEdges.map((e) => e.fromNode.id)];
       const rows = await this.prisma.client.masterySnapshot.findMany({
         where: { studentId: BigInt(user.uid), nodeId: { in: targetNodeIds } },
@@ -509,19 +731,34 @@ export class LectureService {
         : {}),
     };
 
-    const examples: AttemptQuestionView[] = exampleRows.map((row, idx) => ({
-      seq: idx + 1,
-      questionId: num(row.id),
-      score: 5,
-      type: row.type,
-      stemLatex: row.stemLatex,
-      figures: (row.figures ?? []) as unknown as QuestionFigure[],
-      options: row.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
-      correctAnswer: (row.answer ?? null) as QuestionAnswer | null,
-      analysisLatex: row.analysisLatex,
-      ...(row.analysisBriefLatex ? { analysisBriefLatex: row.analysisBriefLatex } : {}),
-      ...(row.analysisDetailLatex ? { analysisDetailLatex: row.analysisDetailLatex } : {}),
-    }));
+    const examples: AttemptQuestionView[] = exampleRows.map((row, idx) => {
+      if (isStudent) {
+        return {
+          seq: idx + 1,
+          questionId: num(row.id),
+          score: 5,
+          type: row.type,
+          stemLatex: row.stemLatex,
+          figures: stripAnalysisFigures(row.figures),
+          options: row.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+          correctAnswer: null,
+          analysisLatex: null,
+        };
+      }
+      return {
+        seq: idx + 1,
+        questionId: num(row.id),
+        score: 5,
+        type: row.type,
+        stemLatex: row.stemLatex,
+        figures: (row.figures ?? []) as unknown as QuestionFigure[],
+        options: row.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+        correctAnswer: (row.answer ?? null) as QuestionAnswer | null,
+        analysisLatex: row.analysisLatex,
+        ...(row.analysisBriefLatex ? { analysisBriefLatex: row.analysisBriefLatex } : {}),
+        ...(row.analysisDetailLatex ? { analysisDetailLatex: row.analysisDetailLatex } : {}),
+      };
+    });
 
     return {
       node: nodeDto,
@@ -541,7 +778,66 @@ export class LectureService {
         subject: e.toNode.graph.subject,
       })),
       examples,
-      mastery: user.role === 'student' ? (masteryMap.get(String(node.id)) ?? null) : null,
+      mastery: isStudent ? (masteryMap.get(String(node.id)) ?? null) : null,
+    };
+  }
+
+  /** POST /student/kp/:nodeId/examples/:questionId/check */
+  async checkKpExample(
+    user: JwtUser,
+    nodeId: number,
+    questionId: number,
+    dto: CheckKpExampleDto = {},
+  ): Promise<CheckKpExampleResultDto> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
+    const node = await this.prisma.client.kpNode.findFirst({
+      where: { id: BigInt(nodeId) },
+      select: { id: true },
+    });
+    if (!node) throw new NotFoundException('知识点节点不存在');
+
+    const q = await this.prisma.client.question.findFirst({
+      where: {
+        id: BigInt(questionId),
+        deletedAt: null,
+        status: 'published',
+        tags: { some: { nodeId: node.id } },
+      },
+    });
+    if (!q) throw new NotFoundException('该知识点下不存在此典例题目');
+
+    if (user.role === 'student') {
+      const inFlightIds = await getInFlightHomeworkQuestionIds(this.prisma, user.uid);
+      if (inFlightIds.has(questionId)) {
+        throw new ForbiddenException('该题目存在于未完结作业中，交卷出分前不可自测查看解析');
+      }
+    }
+
+    let judged = false;
+    let isCorrect: boolean | null = null;
+    const resp = dto?.response;
+    if (
+      resp &&
+      typeof resp === 'object' &&
+      !Array.isArray(resp) &&
+      Object.keys(resp).length > 0 &&
+      !questionNeedsReview(q.type, q.answer)
+    ) {
+      isCorrect = this.judgeObjectiveExample(q.type, q.answer, resp);
+      judged = true;
+    }
+
+    const analysisFigures = extractAnalysisFigures(q.figures);
+
+    return {
+      questionId: num(q.id),
+      judged,
+      isCorrect,
+      correctAnswer: (q.answer ?? null) as QuestionAnswer | null,
+      analysisLatex: q.analysisLatex,
+      ...(q.analysisBriefLatex ? { analysisBriefLatex: q.analysisBriefLatex } : {}),
+      ...(q.analysisDetailLatex ? { analysisDetailLatex: q.analysisDetailLatex } : {}),
+      ...(analysisFigures.length > 0 ? { analysisFigures } : {}),
     };
   }
 
@@ -550,6 +846,7 @@ export class LectureService {
     user: JwtUser,
     questionId: number,
   ): Promise<{ explainer: QuestionExplainerDto | null }> {
+    await this.featureGate.assertStageAllowed(user, FEATURE_DUAL_CLASSROOM);
     const q = await this.prisma.client.question.findFirst({
       where: { id: BigInt(questionId), deletedAt: null },
       select: { id: true },
@@ -558,7 +855,8 @@ export class LectureService {
 
     if (user.role === 'student') {
       const sid = BigInt(user.uid);
-      const [wrongEntry, submittedAttempt] = await Promise.all([
+      const [inFlightIds, wrongEntry, submittedAttempt] = await Promise.all([
+        getInFlightHomeworkQuestionIds(this.prisma, user.uid),
         this.prisma.client.wrongBookEntry.findFirst({
           where: { studentId: sid, questionId: q.id },
           select: { id: true },
@@ -575,7 +873,7 @@ export class LectureService {
           select: { id: true },
         }),
       ]);
-      if (!wrongEntry && !submittedAttempt) {
+      if (inFlightIds.has(questionId) || (!wrongEntry && !submittedAttempt)) {
         throw new ForbiddenException('请先提交作业后再查看题目讲解');
       }
 
@@ -602,15 +900,58 @@ export class LectureService {
 
   // ==================== 内部工具 ====================
 
-  private assertValidScriptShape(script: UnifiedLessonScriptDto): void {
-    if (!script || typeof script !== 'object' || !Array.isArray(script.slides) || !script.slides.length) {
-      throw new BadRequestException('script.slides 必须为非空数组');
+  private assertOwnerOrAdmin(user: JwtUser, createdBy: bigint): void {
+    if (user.role !== 'admin' && createdBy !== BigInt(user.uid)) {
+      throw new ForbiddenException('仅创建者本人或管理员可修改或发布该双模剧本');
     }
-    for (const s of script.slides) {
-      if (!s || typeof s !== 'object' || !Array.isArray(s.blocks) || !Array.isArray(s.beats) || !s.beats.length) {
-        throw new BadRequestException('每页幻灯片必须包含有效的 blocks 与非空 beats');
+  }
+
+  private judgeObjectiveExample(
+    type: QuestionType,
+    rawAnswer: unknown,
+    resp: Record<string, unknown>,
+  ): boolean {
+    const answer = rawAnswer as {
+      choice?: string;
+      choices?: string[];
+      texts?: string[];
+    } | null;
+
+    if (type === 'single') {
+      if (typeof resp.choice !== 'string' || !resp.choice.trim()) {
+        throw new BadRequestException('single 题 response 需为 {choice}');
       }
+      return resp.choice.trim() === answer?.choice;
     }
+    if (type === 'multi') {
+      if (
+        !Array.isArray(resp.choices) ||
+        !resp.choices.length ||
+        resp.choices.some((c) => typeof c !== 'string')
+      ) {
+        throw new BadRequestException('multi 题 response 需为 {choices[]}');
+      }
+      const mine = [...(resp.choices as string[])].sort().join(',');
+      const std = [...(answer?.choices ?? [])].sort().join(',');
+      return std !== '' && mine === std;
+    }
+    if (type === 'blank') {
+      if (
+        !Array.isArray(resp.texts) ||
+        !resp.texts.length ||
+        resp.texts.some((t) => typeof t !== 'string')
+      ) {
+        throw new BadRequestException('blank 题 response 需为 {texts[]}');
+      }
+      const mine = resp.texts as string[];
+      const std = answer?.texts ?? [];
+      return (
+        std.length > 0 &&
+        mine.length === std.length &&
+        mine.every((t, i) => normalizeBlank(t) === normalizeBlank(std[i]))
+      );
+    }
+    throw new BadRequestException('仅支持客观题即时判分');
   }
 
   private toKpLessonDto(row: {

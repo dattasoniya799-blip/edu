@@ -13,15 +13,15 @@
       "kp": 696,
       "method": 531,
       "exam": 417,
-      "prereq": 1368,
-      "prereq_hard": 906,
-      "prereq_cross_subject": 70,
-      "also_indirect": 233,
+      "prereq": 1375,
+      "prereq_hard": 899,
+      "prereq_cross_subject": 69,
+      "also_indirect": 241,
       "roots": 27,
-      "uses": 1980
+      "uses": 1981
     },
     "how": "第一轮：教材版图谱的前置经 zk53_to_v2 对应表机械推导出初稿；第二轮：9 个 Claude Opus（medium）分片先检查条目、再逐条重写；第三轮：程序全库检查（无互为前置、无环、每个知识点有前置或标为起点、每个方法/考点考法恰好一个 main）",
-    "updated": "2026-11-26"
+    "updated": "2026-11-27"
   },
   "items": [
     {

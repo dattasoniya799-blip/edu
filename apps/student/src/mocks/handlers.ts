@@ -26,13 +26,17 @@ const okVoid = () => HttpResponse.json({ code: 0, message: 'ok', data: null });
 const err = (status: number, code: number, message: string) =>
   HttpResponse.json({ code, message }, { status });
 
-/** student-store 业务错误 → HTTP(4040→404,4000→400,其余 409,与 A5 错误码模式一致) */
+/** student-store 业务错误 → HTTP(4040→404,4000→400,4030→403,其余 409,与真实后端错误码一致) */
 function fromStore(fn: () => unknown) {
   try {
     return ok(fn());
   } catch (e) {
     if (e instanceof S.StoreError) {
-      const status = e.code === 4040 ? 404 : e.code === 4000 ? 400 : 409;
+      const status =
+        e.code === 4040 ? 404
+        : e.code === 4000 ? 400
+        : e.code === 4030 ? 403
+        : 409;
       return err(status, e.code, e.message);
     }
     throw e;
@@ -312,24 +316,25 @@ export const handlers = [
   http.get(`${BASE}/student/report`, authed(() => ok(S.reportView()))),
   http.get(`${BASE}/student/kp/catalog`, authed(({ request }) => {
     const url = new URL(request.url);
-    const subject = url.searchParams.get('subject')?.trim() ?? '';
-    const keyword = url.searchParams.get('keyword')?.trim().toLowerCase() ?? '';
-    const subjects = [...new Set(K.kpCatalogItems.map((it) => it.subject))];
-    let items = K.kpCatalogItems;
-    if (subject) items = items.filter((it) => it.subject === subject);
-    if (keyword) {
-      items = items.filter(
-        (it) =>
-          it.name.toLowerCase().includes(keyword) ||
-          it.code.toLowerCase().includes(keyword) ||
-          (it.chapter ?? '').toLowerCase().includes(keyword),
-      );
-    }
-    return ok({ subjects, items });
+    const limitRaw = url.searchParams.get('limit');
+    return ok(K.buildKpCatalogMock({
+      subject: url.searchParams.get('subject') ?? undefined,
+      grade: url.searchParams.get('grade') ?? undefined,
+      chapter: url.searchParams.get('chapter') ?? undefined,
+      keyword: url.searchParams.get('keyword') ?? undefined,
+      limit: limitRaw ? Number(limitRaw) : undefined,
+    }));
   })),
-  http.get(`${BASE}/student/kp/:nodeId/hub`, authed(({ params }) => {
-    const hub = K.getKpHubMock(Number(params.nodeId));
+  http.get(`${BASE}/student/kp/:nodeId/hub`, authed((info) => {
+    const me = currentUser(info.request)!;
+    const hub = K.getKpHubMock(Number(info.params.nodeId), me.role);
     return hub ? ok(hub) : err(404, 4040, '知识点不存在');
+  })),
+  http.post(`${BASE}/student/kp/:nodeId/examples/:questionId/check`, authed(async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as { response?: AnswerResponse };
+    return fromStore(() =>
+      S.checkKpExample(Number(params.nodeId), Number(params.questionId), body?.response),
+    );
   })),
   http.get(`${BASE}/student/questions/:questionId/explainer`, authed((info) => {
     const me = currentUser(info.request)!;
@@ -351,7 +356,12 @@ export const handlers = [
   http.get(`${BASE}/student/diagnosis/sessions/:id/state`, authed(({ params }) =>
     fromStore(() => S.getDiagnosisState(Number(params.id))))),
   http.post(`${BASE}/student/diagnosis/sessions/:id/answer`, authed(async ({ params, request }) => {
-    const body = (await request.json()) as { questionId: number; response: AnswerResponse; timeSpentSec?: number };
+    const body = (await request.json()) as {
+      questionId: number;
+      response?: AnswerResponse | null;
+      skipped?: boolean;
+      timeSpentSec?: number;
+    };
     return fromStore(() => S.submitDiagnosisAnswer(Number(params.id), body));
   })),
   http.get(`${BASE}/student/diagnosis/sessions/:id/report`, authed(({ params }) =>

@@ -4,9 +4,12 @@
  * 审题三色拆解讲题剧本（T6 → T4 → T8）
  */
 import type {
+  AttemptQuestionView,
   KpLessonDto,
   KpNodeDto,
+  QuestionAnswer,
   QuestionExplainerDto,
+  QuestionFigure,
   StudentKpCatalogItemDto,
   StudentKpHubDto,
   UnifiedLessonScriptDto,
@@ -1061,7 +1064,179 @@ const hubNodes: Record<number, KpNodeDto> = {
   },
 };
 
-export function getKpHubMock(nodeId: number): StudentKpHubDto | null {
+export interface MockRawKpExample {
+  seq: number;
+  questionId: number;
+  score: number;
+  type: AttemptQuestionView['type'];
+  stemLatex: string;
+  allFigures: QuestionFigure[];
+  options: { label: string; contentLatex: string }[];
+  expectedAnswer: QuestionAnswer;
+  analysisBriefLatex?: string;
+  analysisLatex: string | null;
+  analysisDetailLatex?: string;
+}
+
+const RAW_EXAMPLES_MAP: Record<number, MockRawKpExample[]> = {
+  201: [
+    {
+      seq: 1,
+      questionId: 901,
+      score: 5,
+      type: 'single',
+      stemLatex: '【《53》典例】将重 $6\\text{ N}$ 的物体浸没在装满水的溢水杯中，溢出水重 $4\\text{ N}$，则物体受到的浮力为（  ）',
+      allFigures: [
+        { ossKey: 'demo/figures/kp201-ex1-analysis.png', position: 1, anchor: { target: 'analysis' } },
+      ],
+      options: [
+        { label: 'A', contentLatex: '$2\\text{ N}$' },
+        { label: 'B', contentLatex: '$4\\text{ N}$' },
+        { label: 'C', contentLatex: '$6\\text{ N}$' },
+        { label: 'D', contentLatex: '$10\\text{ N}$' },
+      ],
+      expectedAnswer: { choice: 'B' },
+      analysisBriefLatex: '由阿基米德原理 $F_{\\text{浮}} = G_{\\text{排}}$ 直接得 $4\\text{ N}$。',
+      analysisLatex: '物体浸没在装满水的溢水杯中，溢出水的重力即排开水的重力 $G_{\\text{排}} = 4\\text{ N}$，由阿基米德原理 $F_{\\text{浮}} = G_{\\text{排}} = 4\\text{ N}$。',
+    },
+    {
+      seq: 2,
+      questionId: 903,
+      score: 5,
+      type: 'blank',
+      stemLatex: '【《53》变式填空】体积为 $2 \\times 10^{-4}\\text{ m}^3$ 的实心铁块完全浸没在水中（$g=10\\text{ N/kg}$），受到的浮力为 ________ $\\text{N}$。',
+      allFigures: [],
+      options: [],
+      expectedAnswer: { texts: ['2'] },
+      analysisBriefLatex: '直接代入 $F_{\\text{浮}} = \\rho_{\\text{水}} g V_{\\text{排}}$。',
+      analysisLatex: '完全浸没时 $V_{\\text{排}} = 2 \\times 10^{-4}\\text{ m}^3$，故 $F_{\\text{浮}} = 1.0 \\times 10^3 \\times 10 \\times 2 \\times 10^{-4} = 2\\text{ N}$。',
+    },
+  ],
+  105: [
+    {
+      seq: 1,
+      questionId: 902,
+      score: 5,
+      type: 'single',
+      stemLatex: '【《53》典例】抛物线 $y = 2(x - 3)^2 + 1$ 的顶点坐标是（  ）',
+      allFigures: [],
+      options: [
+        { label: 'A', contentLatex: '$(-3, 1)$' },
+        { label: 'B', contentLatex: '$(3, 1)$' },
+        { label: 'C', contentLatex: '$(3, -1)$' },
+        { label: 'D', contentLatex: '$(-3, -1)$' },
+      ],
+      expectedAnswer: { choice: 'B' },
+      analysisBriefLatex: '对照 $y=a(x-h)^2+k$，得 $h=3, k=1$。',
+      analysisLatex: '由顶点式 $y=a(x-h)^2+k$ 的顶点坐标为 $(h,k)$，可知 $y=2(x-3)^2+1$ 的顶点为 $(3, 1)$。',
+    },
+  ],
+  102: [
+    {
+      seq: 1,
+      questionId: 13,
+      score: 5,
+      type: 'single',
+      stemLatex: D.questions[12].stemLatex,
+      allFigures: D.questions[12].figures,
+      options: D.questions[12].options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+      expectedAnswer: D.questions[12].answer!,
+      analysisBriefLatex: D.questions[12].analysisBriefLatex ?? undefined,
+      analysisLatex: D.questions[12].analysisLatex,
+      analysisDetailLatex: D.questions[12].analysisDetailLatex ?? undefined,
+    },
+  ],
+  104: [
+    {
+      seq: 1,
+      questionId: 13,
+      score: 5,
+      type: 'single',
+      stemLatex: D.questions[12].stemLatex,
+      allFigures: D.questions[12].figures,
+      options: D.questions[12].options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+      expectedAnswer: D.questions[12].answer!,
+      analysisBriefLatex: D.questions[12].analysisBriefLatex ?? undefined,
+      analysisLatex: D.questions[12].analysisLatex,
+      analysisDetailLatex: D.questions[12].analysisDetailLatex ?? undefined,
+    },
+  ],
+  301: [
+    {
+      seq: 1,
+      questionId: 904,
+      score: 6,
+      type: 'solution',
+      stemLatex: '【《53》实验简答】用高锰酸钾制取氧气并用排水法收集氧气结束时，正确的收尾操作顺序是什么？请说明原因。',
+      allFigures: [],
+      options: [],
+      expectedAnswer: {
+        referenceLatex: '先将导管移出水面，再熄灭酒精灯；防止水槽中的冷水倒吸进入热试管引起试管炸裂。',
+      },
+      analysisBriefLatex: '口诀「先移导管后熄灯」，防倒吸炸裂。',
+      analysisLatex: '若先熄灭酒精灯，试管内温度骤降、气压减小，水槽中的水会在大气压作用下倒吸入热试管，造成试管炸裂。',
+    },
+  ],
+};
+
+export function getRawKpExampleMock(nodeId: number, questionId: number): MockRawKpExample | null {
+  const list = RAW_EXAMPLES_MAP[nodeId] ?? [];
+  return list.find((ex) => ex.questionId === questionId) ?? null;
+}
+
+export function buildKpCatalogMock(query: {
+  subject?: string;
+  grade?: string;
+  chapter?: string;
+  keyword?: string;
+  limit?: number;
+}) {
+  const subject = query.subject?.trim() ?? '';
+  const grade = query.grade?.trim() ?? '';
+  const chapter = query.chapter?.trim() ?? '';
+  const keyword = query.keyword?.trim().toLowerCase() ?? '';
+  const maxLimit = query.limit != null && query.limit > 0 ? Math.min(500, query.limit) : 200;
+
+  const subjects = [...new Set(kpCatalogItems.map((it) => it.subject))];
+  const subjectItems = subject
+    ? kpCatalogItems.filter((it) => it.subject === subject)
+    : kpCatalogItems;
+
+  const chapterMap = new Map<string, { grade: string | null; chapter: string; count: number }>();
+  for (const it of subjectItems) {
+    const g = it.grade ?? null;
+    const ch = it.chapter?.trim() || '核心专题';
+    const key = `${g ?? ''}||${ch}`;
+    const prev = chapterMap.get(key);
+    if (prev) prev.count += 1;
+    else chapterMap.set(key, { grade: g, chapter: ch, count: 1 });
+  }
+  const chapters = [...chapterMap.values()];
+
+  let matched = subjectItems;
+  if (grade) matched = matched.filter((it) => (it.grade ?? '') === grade);
+  if (chapter) matched = matched.filter((it) => (it.chapter?.trim() || '核心专题') === chapter);
+  if (keyword) {
+    matched = matched.filter(
+      (it) =>
+        it.name.toLowerCase().includes(keyword)
+        || it.code.toLowerCase().includes(keyword)
+        || (it.chapter ?? '').toLowerCase().includes(keyword),
+    );
+  }
+
+  return {
+    subjects,
+    total: matched.length,
+    chapters,
+    items: matched.slice(0, maxLimit),
+  };
+}
+
+export function getKpHubMock(
+  nodeId: number,
+  role: 'student' | 'teacher' | 'admin' = 'student',
+): StudentKpHubDto | null {
   const node = hubNodes[nodeId];
   if (!node) return null;
   const item = kpCatalogItems.find((x) => x.nodeId === nodeId);
@@ -1088,69 +1263,35 @@ export function getKpHubMock(nodeId: number): StudentKpHubDto | null {
     301: [],
   };
 
-  const examplesMap: Record<number, StudentKpHubDto['examples']> = {
-    201: [
-      {
-        seq: 1, questionId: 901, score: 5, type: 'single',
-        stemLatex: '【《53》典例】将重 $6\\text{ N}$ 的物体浸没在装满水的溢水杯中，溢出水重 $4\\text{ N}$，则物体受到的浮力为（  ）',
-        figures: [],
-        options: [
-          { label: 'A', contentLatex: '$2\\text{ N}$' },
-          { label: 'B', contentLatex: '$4\\text{ N}$' },
-          { label: 'C', contentLatex: '$6\\text{ N}$' },
-          { label: 'D', contentLatex: '$10\\text{ N}$' },
-        ],
-        correctAnswer: { choice: 'B' },
-        analysisBriefLatex: '由阿基米德原理 $F_{\\text{浮}} = G_{\\text{排}}$ 直接得 $4\\text{ N}$。',
-        analysisLatex: '物体浸没在装满水的溢水杯中，溢出水的重力即排开水的重力 $G_{\\text{排}} = 4\\text{ N}$，由阿基米德原理 $F_{\\text{浮}} = G_{\\text{排}} = 4\\text{ N}$。',
-      },
-    ],
-    105: [
-      {
-        seq: 1, questionId: 902, score: 5, type: 'single',
-        stemLatex: '【《53》典例】抛物线 $y = 2(x - 3)^2 + 1$ 的顶点坐标是（  ）',
-        figures: [],
-        options: [
-          { label: 'A', contentLatex: '$(-3, 1)$' },
-          { label: 'B', contentLatex: '$(3, 1)$' },
-          { label: 'C', contentLatex: '$(3, -1)$' },
-          { label: 'D', contentLatex: '$(-3, -1)$' },
-        ],
-        correctAnswer: { choice: 'B' },
-        analysisBriefLatex: '对照 $y=a(x-h)^2+k$，得 $h=3, k=1$。',
-        analysisLatex: '由顶点式 $y=a(x-h)^2+k$ 的顶点坐标为 $(h,k)$，可知 $y=2(x-3)^2+1$ 的顶点为 $(3, 1)$。',
-      },
-    ],
-    102: [
-      {
-        seq: 1, questionId: 13, score: 5, type: 'single',
-        stemLatex: D.questions[12].stemLatex,
-        figures: [],
-        options: D.questions[12].options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
-        correctAnswer: D.questions[12].answer,
-        analysisBriefLatex: D.questions[12].analysisBriefLatex ?? undefined,
-        analysisLatex: D.questions[12].analysisLatex,
-      },
-    ],
-    104: [
-      {
-        seq: 1, questionId: 13, score: 5, type: 'single',
-        stemLatex: D.questions[12].stemLatex,
-        figures: [],
-        options: D.questions[12].options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
-        correctAnswer: D.questions[12].answer,
-        analysisBriefLatex: D.questions[12].analysisBriefLatex ?? undefined,
-        analysisLatex: D.questions[12].analysisLatex,
-      },
-    ],
-  };
+  const rawExamples = RAW_EXAMPLES_MAP[nodeId] ?? [];
+  const hideSolutions = role === 'student';
+  const examples: StudentKpHubDto['examples'] = rawExamples.map((ex) => ({
+    seq: ex.seq,
+    questionId: ex.questionId,
+    score: ex.score,
+    type: ex.type,
+    stemLatex: ex.stemLatex,
+    figures: hideSolutions
+      ? ex.allFigures.filter(
+          (f) =>
+            f.anchor?.target !== 'analysis'
+            && f.anchor?.target !== 'reference'
+            && f.anchor?.target !== 'rubric',
+        )
+      : ex.allFigures,
+    options: ex.options,
+    correctAnswer: hideSolutions ? null : ex.expectedAnswer,
+    analysisLatex: hideSolutions ? null : ex.analysisLatex,
+    analysisBriefLatex: hideSolutions ? undefined : ex.analysisBriefLatex,
+    analysisDetailLatex: hideSolutions ? undefined : ex.analysisDetailLatex,
+  }));
 
   return {
     node,
     lesson,
     prereqs: prereqsMap[nodeId] ?? [],
     nextNodes: nextMap[nodeId] ?? [],
-    examples: examplesMap[nodeId] ?? [],
+    examples,
     mastery: item?.mastery ?? null,
   };
 }

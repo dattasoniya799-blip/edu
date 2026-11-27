@@ -27,5 +27,6 @@ import { UploadService } from './upload.service';
       },
     },
   ],
+  exports: [STORAGE_ADAPTER, UploadService],
 })
 export class UploadModule {}

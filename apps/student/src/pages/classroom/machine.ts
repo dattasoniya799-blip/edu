@@ -202,6 +202,7 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
     case 'narration':
       return { ...s, narration: a.text };
     case 'segment': {
+      if (s.session?.mode.syncSegments) return s;
       const max = Math.max(1, s.session?.segments.length ?? 4);
       return { ...s, seg: Math.min(max, Math.max(1, a.seq)) };
     }
@@ -241,15 +242,36 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
       if (c.action === 'resume') return { ...s, paused: false };
       if (c.action === 'end') return { ...s, ended: true, paused: false, seg: Math.max(1, s.session?.segments.length ?? 4) };
       if (c.action === 'view_mode') {
+        const nextSlideSeq = c.slideSeq ?? s.teacherSlideSeq;
+        const nextBeatSeq =
+          c.beatSeq ?? (c.slideSeq != null && c.slideSeq !== s.teacherSlideSeq ? 1 : s.teacherBeatSeq);
         return {
           ...s,
+          session: s.session
+            ? {
+                ...s.session,
+                mode: {
+                  ...s.session.mode,
+                  viewPolicy: c.viewPolicy,
+                  viewMode: c.viewMode,
+                  slideSeq: nextSlideSeq,
+                  beatSeq: nextBeatSeq,
+                },
+              }
+            : s.session,
           viewPolicy: c.viewPolicy,
           viewMode: c.viewPolicy === 'follow_teacher' ? c.viewMode : s.viewMode,
-          teacherSlideSeq: c.slideSeq ?? s.teacherSlideSeq,
-          teacherBeatSeq: c.beatSeq ?? s.teacherBeatSeq,
+          teacherSlideSeq: nextSlideSeq,
+          teacherBeatSeq: nextBeatSeq,
         };
       }
-      return reduceClass(s, { type: 'segment', seq: c.segmentSeq });
+      const max = Math.max(1, s.session?.segments.length ?? 4);
+      const nextSeg = Math.min(max, Math.max(1, c.segmentSeq));
+      return {
+        ...s,
+        seg: nextSeg,
+        session: s.session ? { ...s.session, currentSegmentSeq: nextSeg } : s.session,
+      };
     }
     case 'state':
       return { ...s, self: a.self };

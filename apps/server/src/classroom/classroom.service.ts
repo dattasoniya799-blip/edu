@@ -93,12 +93,14 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   /** 本实例正在服务的课堂(消费者/回写循环的工作集) */
   private readonly active = new Set<number>();
   private readonly roster = new Map<number, RosterThrottle>();
+  private readonly teacherDisconnectTimers = new Map<number, NodeJS.Timeout>();
   private consumerTimer: NodeJS.Timeout | null = null;
   private writebackTimer: NodeJS.Timeout | null = null;
 
   private readonly throttleMs: number;
   private readonly consumerMs: number;
   private readonly writebackMs: number;
+  private readonly teacherDisconnectGraceMs: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -113,6 +115,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     this.throttleMs = Number(cfg.get('CLS_ROSTER_THROTTLE_MS', '5000'));
     this.consumerMs = Number(cfg.get('CLS_CONSUMER_INTERVAL_MS', '1000'));
     this.writebackMs = Number(cfg.get('CLS_WRITEBACK_INTERVAL_MS', '30000'));
+    this.teacherDisconnectGraceMs = Number(cfg.get('CLS_TEACHER_DISCONNECT_GRACE_MS', '15000'));
   }
 
   setServer(nsp: Namespace) {
@@ -123,9 +126,11 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     this.consumerTimer = setInterval(() => {
       for (const sid of this.active) this.consumeSessionEvents(sid).catch(() => undefined);
     }, this.consumerMs);
+    this.consumerTimer.unref();
     this.writebackTimer = setInterval(() => {
       for (const sid of this.active) this.writebackSession(sid).catch(() => undefined);
     }, this.writebackMs);
+    this.writebackTimer.unref();
   }
 
   onModuleDestroy() {
@@ -133,6 +138,8 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     if (this.writebackTimer) clearInterval(this.writebackTimer);
     for (const st of this.roster.values()) if (st.timer) clearTimeout(st.timer);
     this.roster.clear();
+    for (const timer of this.teacherDisconnectTimers.values()) clearTimeout(timer);
+    this.teacherDisconnectTimers.clear();
   }
 
   // ================= C→S 事件处理(均已处于 runAsUser 租户上下文) =================
@@ -185,6 +192,11 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     socket.data.sessionId = sid;
     await socket.join(ROOM(sid));
     if (user.role === 'teacher') {
+      const pendingTimer = this.teacherDisconnectTimers.get(sid);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        this.teacherDisconnectTimers.delete(sid);
+      }
       await socket.join(TEACHER_ROOM(sid));
       this.markDirty(sid); // 教师进场即推一帧 roster(节流内)
       return this.buildSnapshot(sid, user);
@@ -473,14 +485,27 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         }
 
         const curMode = this.parseJson<Record<string, unknown>>(meta.mode, {});
+        const resolvedSlideSeq =
+          p.slideSeq !== undefined
+            ? Number(p.slideSeq)
+            : curMode.slideSeq !== undefined && Number.isFinite(Number(curMode.slideSeq))
+              ? Number(curMode.slideSeq)
+              : undefined;
+        const resolvedBeatSeq =
+          p.beatSeq !== undefined
+            ? Number(p.beatSeq)
+            : curMode.beatSeq !== undefined && Number.isFinite(Number(curMode.beatSeq))
+              ? Number(curMode.beatSeq)
+              : undefined;
+
         const nextMode: Record<string, unknown> = {
           ...curMode,
           viewMode: p.viewMode,
           viewPolicy: p.viewPolicy,
         };
-        if (p.slideSeq !== undefined) nextMode.slideSeq = Number(p.slideSeq);
+        if (resolvedSlideSeq !== undefined) nextMode.slideSeq = resolvedSlideSeq;
         else delete nextMode.slideSeq;
-        if (p.beatSeq !== undefined) nextMode.beatSeq = Number(p.beatSeq);
+        if (resolvedBeatSeq !== undefined) nextMode.beatSeq = resolvedBeatSeq;
         else delete nextMode.beatSeq;
 
         await this.redis.hset(kMeta(sid), { mode: JSON.stringify(nextMode) });
@@ -492,8 +517,8 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
           action: 'view_mode',
           viewMode: p.viewMode,
           viewPolicy: p.viewPolicy,
-          ...(p.slideSeq !== undefined ? { slideSeq: Number(p.slideSeq) } : {}),
-          ...(p.beatSeq !== undefined ? { beatSeq: Number(p.beatSeq) } : {}),
+          ...(resolvedSlideSeq !== undefined ? { slideSeq: resolvedSlideSeq } : {}),
+          ...(resolvedBeatSeq !== undefined ? { beatSeq: resolvedBeatSeq } : {}),
         });
         return;
       }
@@ -509,10 +534,33 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** 断线:热状态下线 + leave 事件 + 参与者 leaveAt(作答本体在 PG,课堂还在,7.1) */
+  /**
+   * 断线处理:
+   * - 学生断线:热状态下线 + leave 事件 + 参与者 leaveAt(作答本体在 PG,课堂还在,7.1)
+   * - 教师断线:若本课已无其他在线教师连接且宽限期(默认 15s)内未重连,且当前处于 follow_teacher,
+   *   自动降级为 student_free 并向全班广播,避免全班画面永久锁死。
+   */
   async onDisconnect(user: JwtUser, socket: Socket): Promise<void> {
     const sid = socket.data.sessionId as number | undefined;
-    if (!sid || user.role !== 'student') return;
+    if (!sid) return;
+
+    if (user.role === 'teacher') {
+      const stillOnline = await this.hasOnlineTeacherInRoom(sid, socket.id);
+      if (stillOnline) return;
+
+      const prev = this.teacherDisconnectTimers.get(sid);
+      if (prev) clearTimeout(prev);
+
+      const timer = setTimeout(() => {
+        this.teacherDisconnectTimers.delete(sid);
+        this.releaseFollowLockIfTeacherAbsent(sid).catch(() => undefined);
+      }, this.teacherDisconnectGraceMs);
+      timer.unref();
+      this.teacherDisconnectTimers.set(sid, timer);
+      return;
+    }
+
+    if (user.role !== 'student') return;
     await this.prisma.client.sessionParticipant.updateMany({
       where: { sessionId: BigInt(sid), studentId: BigInt(user.uid) },
       data: { leaveAt: new Date() },
@@ -521,6 +569,69 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     await this.redis.hset(kStu(sid, user.uid), { online: '0', state: 'offline' });
     await this.xadd(sid, 'leave', user.uid, {});
     this.markDirty(sid);
+  }
+
+  private async hasOnlineTeacherInRoom(sid: number, excludeSocketId?: string): Promise<boolean> {
+    if (!this.nsp) return false;
+    try {
+      const sockets = await this.nsp.in(TEACHER_ROOM(sid)).fetchSockets();
+      return sockets.some((s) => s.id !== excludeSocketId);
+    } catch {
+      const room = (
+        this.nsp.adapter as unknown as { rooms?: Map<string, Set<string>> } | undefined
+      )?.rooms?.get(TEACHER_ROOM(sid));
+      if (!room) return false;
+      for (const id of room) {
+        if (id !== excludeSocketId) return true;
+      }
+      return false;
+    }
+  }
+
+  private async releaseFollowLockIfTeacherAbsent(sid: number): Promise<void> {
+    if (await this.hasOnlineTeacherInRoom(sid)) return;
+    if (!(await this.redis.exists(kMeta(sid)))) return;
+
+    const meta = (await this.redis.hgetall(kMeta(sid))) as unknown as MetaState;
+    if (!meta.org_id || meta.status === 'ended') return;
+
+    const curMode = this.parseJson<Record<string, unknown>>(meta.mode, {});
+    if (curMode.viewPolicy !== 'follow_teacher') return;
+
+    const viewMode: DualViewMode =
+      curMode.viewMode === 'ppt' || curMode.viewMode === 'board' || curMode.viewMode === 'split'
+        ? curMode.viewMode
+        : 'ppt';
+    const slideSeq =
+      curMode.slideSeq !== undefined && Number.isFinite(Number(curMode.slideSeq))
+        ? Number(curMode.slideSeq)
+        : undefined;
+    const beatSeq =
+      curMode.beatSeq !== undefined && Number.isFinite(Number(curMode.beatSeq))
+        ? Number(curMode.beatSeq)
+        : undefined;
+
+    const nextMode: Record<string, unknown> = {
+      ...curMode,
+      viewMode,
+      viewPolicy: 'student_free',
+    };
+
+    await this.redis.hset(kMeta(sid), { mode: JSON.stringify(nextMode) });
+    await this.runAsOrgSystem(meta, () =>
+      this.prisma.client.classSession.updateMany({
+        where: { id: BigInt(sid) },
+        data: { mode: nextMode as object },
+      }),
+    );
+
+    this.broadcast(sid, {
+      action: 'view_mode',
+      viewMode,
+      viewPolicy: 'student_free',
+      ...(slideSeq !== undefined ? { slideSeq } : {}),
+      ...(beatSeq !== undefined ? { beatSeq } : {}),
+    });
   }
 
   // ================= 热状态:确保 / 从 PG 重建(7.4 落库策略 + 7.5) =================
@@ -903,6 +1014,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       st!.lastEmit = Date.now();
       this.emitRoster(sid).catch(() => undefined);
     }, delay);
+    st.timer.unref();
   }
 
   private async emitRoster(sid: number): Promise<void> {
@@ -1045,6 +1157,9 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     const st = this.roster.get(sid);
     if (st?.timer) clearTimeout(st.timer);
     this.roster.delete(sid);
+    const tdTimer = this.teacherDisconnectTimers.get(sid);
+    if (tdTimer) clearTimeout(tdTimer);
+    this.teacherDisconnectTimers.delete(sid);
   }
 
   // ================= 内部工具 =================

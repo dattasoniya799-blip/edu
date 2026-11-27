@@ -22,6 +22,10 @@ export interface FeatureCatalogItem {
 
 export const FEATURE_AI_COURSEWARE = 'ai_courseware';
 export const FEATURE_PHOTO_PREGRADE = 'photo_pregrade';
+export const FEATURE_FLASHCARD_FSRS = 'flashcard_fsrs';
+export const FEATURE_DUAL_CLASSROOM = 'dual_classroom';
+export const FEATURE_GRAPH_DIAGNOSIS = 'graph_diagnosis';
+export const FEATURE_HANDOUT_TYPST = 'handout_typst';
 
 export const FEATURE_CATALOG: FeatureCatalogItem[] = [
   {
@@ -53,6 +57,42 @@ export const FEATURE_CATALOG: FeatureCatalogItem[] = [
       '接入真实 OCR(Qwen3-VL 路线)',
       '预批结果在真实手写样本抽检达标后开 beta',
     ],
+  },
+  {
+    key: FEATURE_FLASHCARD_FSRS,
+    name: 'FSRS 记忆闪卡与复考',
+    description: '基于 ts-fsrs 的科学间隔重复记忆闪卡与到期错题复考单自动组卷。',
+    audienceRole: 'student',
+    defaultStage: 'ga',
+    knownIssues: [],
+    acceptance: ['评分 CAS 幂等与到期错题复考单真实时序验证通过'],
+  },
+  {
+    key: FEATURE_DUAL_CLASSROOM,
+    name: '同源双模课堂与讲题',
+    description: '八大 K12 动态 HTML PPT 母版 ⇄ AI 演算白板同源剧本生成、工坊微调、课堂翻页控场与知识点自学。',
+    audienceRole: 'teacher',
+    defaultStage: 'ga',
+    knownIssues: [],
+    acceptance: ['防作弊门禁、课堂页码同步与参数化实验注册表验证通过'],
+  },
+  {
+    key: FEATURE_GRAPH_DIAGNOSIS,
+    name: 'Graph-CAT 自适应诊断',
+    description: '沿《53》先修 DAG 有向回溯裁剪与在线 BKT 更新的知识断点快速诊断。',
+    audienceRole: 'student',
+    defaultStage: 'ga',
+    knownIssues: [],
+    acceptance: ['真实《53》图谱章节范围与未测态隔离模拟验收通过'],
+  },
+  {
+    key: FEATURE_HANDOUT_TYPST,
+    name: 'Typst 出版级讲义导出',
+    description: 'A4/B5 学生挖空讲义、教师红字详案、诊断报告与专属错题周清册 PDF 异步编译导出。',
+    audienceRole: 'teacher',
+    defaultStage: 'ga',
+    knownIssues: [],
+    acceptance: ['《53》全库 7,840 字段公式转换回归、题图嵌入与 CJK 字体编译通过'],
   },
 ];
 

@@ -132,7 +132,7 @@ export function GradingReviewPage() {
         body: {
           finalScore: value,
           ...(comment.trim() ? { comment: comment.trim() } : {}),
-          ...(errorCause ? { errorCause } : {}),
+          errorCause,
         },
       });
       // 复核后用端点重新拉名单:该项 pending→graded(与服务端口径一致)
@@ -375,15 +375,25 @@ export function GradingReviewPage() {
                 {detail.finalScore != null && <Tag tone="green" className="ml-auto">已复核</Tag>}
               </div>
               <div className="mt-3.5">
-                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-ink-2">
-                  <span>错因定性(可选)</span>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>错因定性(可选)</span>
+                    {detail.studentErrorCause && (
+                      <span
+                        data-testid="student-error-cause-badge"
+                        className="rounded-pill border border-line bg-bg px-2 py-0.5 text-[11px] font-normal text-ink-2"
+                      >
+                        学生自评：{ERROR_CAUSE_LABEL[detail.studentErrorCause]}
+                      </span>
+                    )}
+                  </div>
                   {errorCause && (
                     <button
                       type="button"
                       className="text-[11.5px] font-medium text-ink-3 hover:text-ink"
                       onClick={() => setErrorCause(null)}
                     >
-                      清除
+                      清除错因
                     </button>
                   )}
                 </div>

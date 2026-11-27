@@ -38,6 +38,13 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-11-27 · 独立代码审查全量加固(`task/fix-audit-all`)
+
+- **防作弊与权限收口(S-1 ~ S-6)**:自学页 `/student/kp/:nodeId/hub` 与诊断题池自动排除学生所有未完结在途作业题,学生端列表置空答案并新增 `POST /student/kp/:nodeId/examples/:questionId/check` 先自测后揭晓;诊断作答中 `lastFeedback` 不下发答案,过滤题面 `analysis` 解析附图;批改复核 `errorCause` 暂存于 `grading_records` 待 `finalize` 出分后再入错题本,区分 `studentErrorCause` 与教师定因并支持显式置空清除;普通教师查看学生诊断/导出错题册收紧至本人授课班级(`CourseStudent`),教师红字详案独立前缀防学生续签;`qa` 答疑仅读已发布双模课并按知识点隔离对话上下文;四项新功能全部登记入 `feature-catalog.ts`(`defaultStage: 'ga'`)。
+- **Graph-CAT 真实图谱可用性重构(D-3 / D-4 / P1-21)**:废除无向全连通分量扩散,改为按所选年级/章节作有向 `k=2` 跳前置子图裁剪 + 答错强回溯追测直接前置 +「我不会」跳过(`skipped: true`);新增 `MasteryBand = 'untested'` 隔离未测节点(不拉低总分、不混入补弱路径);新增基于《53》真实图谱与典例的自动化模拟验收。
+- **Typst 讲义全语料 0 失败回归与生产加固(D-1 / D-2 / D-8 / S-5)**:`Dockerfile` 运行阶段内置 `fonts-noto-cjk` 杜绝中文方块字;补齐 `\xlongequal`、`\xrightarrow`、`\overset{\frown}`、`AB//CD`、混合上下标 `m$^2$`、物理单位与粘连空格规则,通过《53》全库 7,840 个文本字段真实编译回归;改为单题局部降级并透出 `degraded` 标识;嵌入题干图/选项图与 `<table>` 表格,接入 `STORAGE_ADAPTER` 兼容 OSS,编译迁入 `worker_threads` 并加用户限流,二维码改为真实 Web URL。
+- **FSRS 闪卡与双模课堂体验闭环(C-1 / D-6 / D-7 / P1-7 ~ P1-14)**:修复刷完闪卡生成复考单 400 时序冲突并清理 MSW mock 假兜底;闪卡评分加 CAS 幂等与 `learning_steps` 落库,正面完整展示选择题选项与题图,同张复考单防连交刷消错;导入器增补插图强校验与内容哈希稳定幂等键;`DualModeLessonPlayer` 改为显式微实验注册表(补齐欧姆定律/一次函数/勾股定理/凸透镜/酸碱滴定等)、切白板状态无损保活、支持教师监控台实时同步翻页锁屏与工坊逐页微调编辑;`TexText` 安全渲染 `<table>` 表格。
+
 ## 2026-11-26 · Stage 4 `Graph-CAT` 图谱二分自适应诊断 + `Typst` 出版级纸质讲义与二维码错题册 PDF(`task/stage4-cat-typst`)
 
 - **契约与数据库(C-4 + C-5,经用户批准)**:新增迁移 `0009_diagnosis_sessions`(36 张表);OpenAPI 升至 105 路径 / 126 操作;接入 `@myriaddreamin/typst-ts-node-compiler` 与 `qrcode`。

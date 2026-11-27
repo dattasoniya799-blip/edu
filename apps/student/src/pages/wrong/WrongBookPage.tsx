@@ -191,7 +191,12 @@ export function WrongBookPage() {
       </div>
 
       {pdfResult && (
-        <HandoutPdfBanner result={pdfResult} onClose={() => setPdfResult(null)} />
+        <HandoutPdfBanner
+          result={pdfResult}
+          onRegenerate={exportWrongBooklet}
+          regenerating={exportingPdf}
+          onClose={() => setPdfResult(null)}
+        />
       )}
 
       {error ? (

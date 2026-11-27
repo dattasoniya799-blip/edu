@@ -1,7 +1,11 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,18 +20,26 @@ import type {
   KpNodeMetaDto,
   MasteryBand,
   QuestionAnswer,
+  QuestionFigure,
   RubricStep,
 } from '@jingyun/contracts';
 import { randomBytes } from 'crypto';
-import { mkdir, writeFile } from 'fs/promises';
-import { dirname, resolve, sep } from 'path';
+import { existsSync } from 'fs';
+import { readdir, readFile, stat, unlink } from 'fs/promises';
+import type Redis from 'ioredis';
+import { basename, join, resolve, sep } from 'path';
 import { num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { getJwtSecret } from '../common/env-assert';
 import { PrismaService } from '../prisma/prisma.service';
+import { REDIS } from '../redis/redis.module';
+import { LocalStorageAdapter } from '../upload/storage/local-storage.adapter';
 import { signStorageUrl } from '../upload/storage/storage-sign.util';
+import { STORAGE_ADAPTER, StorageAdapter } from '../upload/storage/storage.adapter';
 import { GenerateHandoutDto } from './handout.dto';
 import {
+  cleanBareFigureTags,
+  escapeTypstString,
   escapeTypstText,
   renderFallbackSafeTypst,
   renderMixedToTypst,
@@ -35,11 +47,13 @@ import {
 import { TypstCompilerService } from './typst-compiler.service';
 
 interface QuestionRenderItem {
+  id: number;
   seq: number;
   type: string;
   subject: string;
   score?: number;
   stemLatex: string;
+  figures: QuestionFigure[];
   options: { label: string; contentLatex: string; isCorrect: boolean }[];
   answer: QuestionAnswer | null;
   rubric: RubricStep[];
@@ -74,6 +88,21 @@ interface WrongBookRenderItem {
   question: QuestionRenderItem;
 }
 
+interface LoadedFigureAsset {
+  format: 'jpg' | 'png' | 'gif' | 'svg';
+  bytes: Buffer;
+}
+
+interface RenderModeContext {
+  globalSafeMode: boolean;
+  degradedQuestionIds: Set<number>;
+  degradedKpIds: Set<number>;
+}
+
+const HANDOUT_RATE_LIMIT_PER_MIN = 8;
+const HANDOUT_TEMP_TTL_MS = 24 * 3600_000;
+const MAX_FIGURE_EMBED_BYTES = 5 * 1024 * 1024;
+
 const ERROR_CAUSE_LABELS: Record<string, string> = {
   reading: '审题失误',
   concept: '概念不清',
@@ -82,10 +111,11 @@ const ERROR_CAUSE_LABELS: Record<string, string> = {
 };
 
 const MASTERY_BAND_INFO: Record<MasteryBand, { label: string; color: string; bg: string }> = {
-  mastered: { label: '已掌握', color: '#15803d', bg: '#dcfce7' },
-  partial: { label: '部分掌握', color: '#1d4ed8', bg: '#dbeafe' },
-  weak: { label: '薄弱项', color: '#b45309', bg: '#fef3c7' },
-  gap: { label: '断层缺口', color: '#b91c1c', bg: '#fee2e2' },
+  mastered: { label: '掌握', color: '#15803d', bg: '#dcfce7' },
+  partial: { label: '熟悉', color: '#1d4ed8', bg: '#dbeafe' },
+  weak: { label: '薄弱', color: '#b45309', bg: '#fef3c7' },
+  gap: { label: '断点', color: '#b91c1c', bg: '#fee2e2' },
+  untested: { label: '未测', color: '#64748b', bg: '#f1f5f9' },
 };
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
@@ -97,10 +127,14 @@ const QUESTION_TYPE_LABELS: Record<string, string> = {
 
 @Injectable()
 export class HandoutService {
+  private readonly logger = new Logger(HandoutService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cfg: ConfigService,
     private readonly compiler: TypstCompilerService,
+    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
+    @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
   /** POST /handouts/pdf */
@@ -108,23 +142,38 @@ export class HandoutService {
     const paperSize: HandoutPaperSize = dto.paperSize ?? 'A4';
     const shortId = randomBytes(2).toString('hex').toUpperCase();
 
+    const webBase = this.resolvePublicWebBase();
+
     let qrAnchorCode = '';
+    let qrPayload = '';
     let filenamePrefix = '';
     let badgeText = '';
     let badgeColor = '#1d4ed8';
     let subtitle = '';
-    let buildBody: (safeMode: boolean) => string;
+    let allQuestions: QuestionRenderItem[] = [];
+    let allKpItems: KpRenderItem[] = [];
+    let buildBody: (ctx: RenderModeContext) => string;
+    let buildQuestionProbe: ((q: QuestionRenderItem) => string) | null = null;
+    let buildKpProbe: ((kp: KpRenderItem) => string) | null = null;
 
     if (dto.kind === 'lesson_student_blank' || dto.kind === 'lesson_teacher_key') {
-      if (user.role !== 'teacher') {
+      if (user.role !== 'teacher' && user.role !== 'admin') {
         throw new ForbiddenException('仅教师可导出讲义');
       }
       const isTeacherKey = dto.kind === 'lesson_teacher_key';
       const { kpItems, paperTitle, paperQuestions } = await this.loadLessonData(dto);
+      const figMap = await this.preloadQuestionFigures([
+        ...kpItems.flatMap((k) => k.examples),
+        ...paperQuestions,
+      ]);
+
       const anchorKey = kpItems.length
         ? `KP-${kpItems[0].id}`
         : `PR-${dto.paperId}`;
       qrAnchorCode = `JY-${isTeacherKey ? 'H2' : 'H1'}-${anchorKey}-${shortId}`;
+      qrPayload = kpItems.length
+        ? `${webBase}/kp/${kpItems[0].id}`
+        : `${webBase}/papers/${dto.paperId}`;
       filenamePrefix = isTeacherKey ? '鲸云讲义-教师红字详案' : '鲸云讲义-学生挖空版';
       badgeText = isTeacherKey ? '教师红字批注详案' : '学生挖空笔记讲义';
       badgeColor = isTeacherKey ? '#b91c1c' : '#1d4ed8';
@@ -132,40 +181,77 @@ export class HandoutService {
         ? `试卷：${paperTitle}`
         : kpItems.map((k) => k.name).slice(0, 2).join(' / ');
 
-      buildBody = (safeMode) =>
+      allKpItems = kpItems;
+      allQuestions = this.dedupQuestions([
+        ...kpItems.flatMap((k) => k.examples),
+        ...paperQuestions,
+      ]);
+
+      buildBody = (ctx) =>
         this.renderLessonBody({
           isTeacherKey,
           kpItems,
           paperTitle,
           paperQuestions,
-          safeMode,
+          ctx,
+          figMap,
         });
+      buildQuestionProbe = (q) => this.renderQuestionBlock(q, isTeacherKey, false, figMap);
+      buildKpProbe = (kp) => this.renderSingleKpSection(kp, isTeacherKey, false);
     } else if (dto.kind === 'diagnosis_report') {
       if (dto.diagnosisSessionId == null) {
         throw new BadRequestException('diagnosisSessionId 必填');
       }
       const reportData = await this.loadDiagnosisData(user, dto.diagnosisSessionId);
       qrAnchorCode = `JY-DR-${dto.diagnosisSessionId}-${shortId}`;
+      qrPayload = `${webBase}/diagnosis/${dto.diagnosisSessionId}/report`;
       filenamePrefix = `鲸云诊断处方单-${reportData.studentName}`;
       badgeText = '自适应诊断星图与补弱处方单';
       badgeColor = '#0f766e';
       subtitle = `${reportData.studentName} · ${reportData.subject}`;
 
-      buildBody = (safeMode) => this.renderDiagnosisBody(reportData, safeMode);
+      buildBody = (ctx) => this.renderDiagnosisBody(reportData, ctx.globalSafeMode);
     } else if (dto.kind === 'student_wrong_booklet') {
       const bookletData = await this.loadWrongBookletData(user, dto.studentId, dto.subject);
+      const figMap = await this.preloadQuestionFigures(
+        bookletData.items.map((it) => it.question),
+      );
+
       qrAnchorCode = `JY-WB-${user.orgId}-${bookletData.studentId}-${shortId}`;
+      qrPayload = `${webBase}/wrong`;
       filenamePrefix = `鲸云错题周清册-${bookletData.studentName}`;
       badgeText = '专属二维码错题周清册';
       badgeColor = '#7c3aed';
       subtitle = `${bookletData.studentName}${dto.subject ? ` · ${dto.subject}` : ''}`;
 
-      buildBody = (safeMode) => this.renderWrongBookletBody(bookletData, safeMode);
+      allQuestions = this.dedupQuestions(bookletData.items.map((it) => it.question));
+
+      buildBody = (ctx) => this.renderWrongBookletBody(bookletData, ctx, figMap);
+      buildQuestionProbe = (q) => {
+        const fakeItem: WrongBookRenderItem = {
+          seq: 1,
+          questionId: q.id,
+          wrongCount: 1,
+          status: 'open',
+          errorCauseLabel: '概念不清',
+          nextReviewDate: '待安排',
+          sourceName: '练习',
+          kpNames: [],
+          question: q,
+        };
+        return (
+          this.renderWrongBookFrontCard(fakeItem, false, figMap) +
+          '\n' +
+          this.renderWrongBookAppendixCard(fakeItem, false, figMap)
+        );
+      };
     } else {
       throw new BadRequestException('不支持的讲义类型');
     }
 
-    const qrPayload = `jingyun://handout?code=${encodeURIComponent(qrAnchorCode)}&kind=${dto.kind}`;
+    // S-5: 每用户每分钟 8 次 Redis 编译限流（放在参数与越权门禁之后，避免 400/403/404 消耗配额）
+    await this.enforceCompileRateLimit(user);
+
     const qrSvg = await this.compiler.generateQrSvg(qrPayload);
     const preamble = this.compiler.buildDocumentPreamble({
       paperSize,
@@ -176,31 +262,350 @@ export class HandoutService {
       qrSvg,
     });
 
-    const primarySource = preamble + buildBody(false);
-    const fallbackSource = preamble + buildBody(true);
-    const compiled = this.compiler.compilePdf(primarySource, fallbackSource);
+    const primaryCtx: RenderModeContext = {
+      globalSafeMode: false,
+      degradedQuestionIds: new Set<number>(),
+      degradedKpIds: new Set<number>(),
+    };
 
+    let buffer: Buffer;
+    let pageCount: number;
+    let degraded = false;
+    const degradedQuestionIdSet = new Set<number>();
+    const degradedKpIdSet = new Set<number>();
+
+    try {
+      const fastCompiled = await this.compiler.compilePdfRaw(preamble + buildBody(primaryCtx));
+      buffer = fastCompiled.buffer;
+      pageCount = fastCompiled.pageCount;
+    } catch (firstErr) {
+      // D-8 / C-3: 整本首次编译异常时，逐题/逐知识块独立探针校验，仅将问题块局部切换为 safeMode=true
+      this.logger.warn(
+        `讲义整本首次编译异常，启动单题级局部探针降级: kind=${dto.kind}, err=${firstErr instanceof Error ? firstErr.message : String(firstErr)}`,
+      );
+      const probeHeader = `#set text(font: ("Noto Sans CJK SC", "PingFang SC", "Source Han Sans SC", "Songti SC", "SimHei"), size: 10pt, lang: "zh")\n`;
+
+      if (buildQuestionProbe && allQuestions.length > 0) {
+        for (const q of allQuestions) {
+          try {
+            await this.compiler.compilePdfRaw(probeHeader + buildQuestionProbe(q));
+          } catch (qErr) {
+            degradedQuestionIdSet.add(q.id);
+            this.logger.warn(
+              `单题公式编译异常，已局部降级为纯文本安全块: questionId=${q.id}, err=${qErr instanceof Error ? qErr.message : String(qErr)}`,
+            );
+          }
+        }
+      }
+
+      if (buildKpProbe && allKpItems.length > 0) {
+        for (const kp of allKpItems) {
+          try {
+            await this.compiler.compilePdfRaw(probeHeader + buildKpProbe(kp));
+          } catch (kpErr) {
+            degradedKpIdSet.add(kp.id);
+            this.logger.warn(
+              `知识点块公式编译异常，已局部降级为纯文本安全块: kpNodeId=${kp.id}, err=${kpErr instanceof Error ? kpErr.message : String(kpErr)}`,
+            );
+          }
+        }
+      }
+
+      const partialCtx: RenderModeContext = {
+        globalSafeMode: false,
+        degradedQuestionIds: degradedQuestionIdSet,
+        degradedKpIds: degradedKpIdSet,
+      };
+      const fullSafeCtx: RenderModeContext = {
+        globalSafeMode: true,
+        degradedQuestionIds: degradedQuestionIdSet,
+        degradedKpIds: degradedKpIdSet,
+      };
+
+      const recovered = await this.compiler.compilePdf(
+        preamble + buildBody(partialCtx),
+        preamble + buildBody(fullSafeCtx),
+      );
+      buffer = recovered.buffer;
+      pageCount = recovered.pageCount;
+      degraded =
+        degradedQuestionIdSet.size > 0 ||
+        degradedKpIdSet.size > 0 ||
+        recovered.degraded;
+
+      if (recovered.degraded && degradedQuestionIdSet.size === 0) {
+        for (const q of allQuestions) degradedQuestionIdSet.add(q.id);
+      }
+    }
+
+    const degradedQuestionIds = [...degradedQuestionIdSet];
+    if (degradedQuestionIds.length > 0) {
+      degraded = true;
+    }
+
+    // S-6: 教师红字详案使用独立 handout_teacher 用途前缀，拦截学生通过 /uploads/view-url 续签
     const fileId = randomBytes(12).toString('hex');
-    const ossKey = `resource/${user.orgId}/handouts/${fileId}.pdf`;
-    await this.savePdfToStorage(ossKey, compiled.buffer);
+    const purposePrefix = dto.kind === 'lesson_teacher_key' ? 'handout_teacher' : 'resource';
+    const ossKey = `${purposePrefix}/${user.orgId}/handouts/${fileId}.pdf`;
+    await this.storage.saveObject(ossKey, buffer);
+    await this.cleanupExpiredLocalHandouts(user.orgId);
 
-    const base = this.cfg.get<string>(
+    const storageBase = this.cfg.get<string>(
       'UPLOAD_PUBLIC_BASE',
       `http://127.0.0.1:${this.cfg.get('PORT', '3000')}`,
     );
     const secret = getJwtSecret(this.cfg);
-    const downloadUrl = signStorageUrl(base, secret, ossKey);
+    const downloadUrl = signStorageUrl(storageBase, secret, ossKey);
     const safeFilename = `${filenamePrefix.replace(/[\\/:*?"<>|]/g, '_')}-${qrAnchorCode}.pdf`;
 
     return {
       downloadUrl,
       ossKey,
       filename: safeFilename,
-      pageCount: compiled.pageCount,
+      pageCount,
       kind: dto.kind,
       paperSize,
       qrAnchorCode,
+      degraded,
+      degradedQuestionIds,
     };
+  }
+
+  // ==================== 限流、安全校验与存储维护 ====================
+
+  private async enforceCompileRateLimit(user: JwtUser): Promise<void> {
+    const bucket = Math.floor(Date.now() / 60_000);
+    const key = `ratelimit:handout:pdf:${user.orgId}:${user.uid}:${bucket}`;
+    let count = 0;
+    try {
+      count = await this.redis.incr(key);
+      if (count === 1) {
+        await this.redis.expire(key, 65);
+      }
+    } catch (err) {
+      this.logger.warn(
+        `讲义限流 Redis 计数异常(fail-open): ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return;
+    }
+    if (count > HANDOUT_RATE_LIMIT_PER_MIN) {
+      throw new HttpException(
+        `讲义导出过于频繁（每分钟上限 ${HANDOUT_RATE_LIMIT_PER_MIN} 次），请稍后再试`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /**
+   * S-4 师生授课关系校验：
+   * 教师（role === 'teacher'）导出学生诊断报告或错题本时，目标学生必须属于该教师未删除课程的 active 学员，否则抛 404；
+   * admin 可导出本机构任意学生。
+   */
+  private async assertTeacherTeachesStudent(user: JwtUser, studentId: bigint): Promise<void> {
+    if (user.role !== 'teacher') return;
+    const activeEnrollment = await this.prisma.client.courseStudent.findFirst({
+      where: {
+        studentId,
+        status: 'active',
+        course: {
+          teacherId: BigInt(user.uid),
+          deletedAt: null,
+        },
+      },
+      select: { id: true },
+    });
+    if (!activeEnrollment) {
+      throw new NotFoundException('学生不存在');
+    }
+  }
+
+  private resolvePublicWebBase(): string {
+    const raw =
+      this.cfg.get<string>('PUBLIC_WEB_BASE') ||
+      this.cfg.get<string>(
+        'UPLOAD_PUBLIC_BASE',
+        `http://127.0.0.1:${this.cfg.get('PORT', '3000')}`,
+      );
+    return raw.replace(/\/+$/, '');
+  }
+
+  /** 清理本地存储卷下超过 24 小时的历史临时讲义 PDF 文件 */
+  private async cleanupExpiredLocalHandouts(orgId: number): Promise<void> {
+    if (!(this.storage instanceof LocalStorageAdapter)) return;
+    const root = resolve(this.cfg.get<string>('UPLOAD_ROOT', './storage'));
+    const now = Date.now();
+    for (const prefix of ['resource', 'handout_teacher']) {
+      const dir = resolve(root, prefix, String(orgId), 'handouts');
+      if (!dir.startsWith(root + sep)) continue;
+      let files: string[];
+      try {
+        files = await readdir(dir);
+      } catch {
+        continue;
+      }
+      for (const name of files) {
+        if (!name.endsWith('.pdf')) continue;
+        const fullPath = join(dir, name);
+        try {
+          const st = await stat(fullPath);
+          if (st.isFile() && now - st.mtimeMs > HANDOUT_TEMP_TTL_MS) {
+            await unlink(fullPath);
+          }
+        } catch {
+          // 忽略并发清理文件已不存在
+        }
+      }
+    }
+  }
+
+  private dedupQuestions(list: QuestionRenderItem[]): QuestionRenderItem[] {
+    const seen = new Set<number>();
+    const out: QuestionRenderItem[] = [];
+    for (const q of list) {
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      out.push(q);
+    }
+    return out;
+  }
+
+  // ==================== 题图读取与 Typst 内联编码 ====================
+
+  private async preloadQuestionFigures(
+    questions: QuestionRenderItem[],
+  ): Promise<Map<string, LoadedFigureAsset>> {
+    const map = new Map<string, LoadedFigureAsset>();
+    const keys = new Set<string>();
+    for (const q of questions) {
+      for (const f of q.figures) {
+        if (f?.ossKey && typeof f.ossKey === 'string') {
+          keys.add(f.ossKey);
+        }
+      }
+    }
+    for (const ossKey of keys) {
+      const asset = await this.loadFigureAsset(ossKey);
+      if (asset) {
+        map.set(ossKey, asset);
+      }
+    }
+    return map;
+  }
+
+  private async loadFigureAsset(ossKey: string): Promise<LoadedFigureAsset | null> {
+    if (!ossKey || ossKey.includes('..')) return null;
+
+    let buf: Buffer | null = null;
+    const uploadRoot = resolve(this.cfg.get<string>('UPLOAD_ROOT', './storage'));
+    const localTarget = resolve(uploadRoot, ossKey);
+    if (localTarget.startsWith(uploadRoot + sep)) {
+      try {
+        buf = await readFile(localTarget);
+      } catch {
+        buf = null;
+      }
+    }
+
+    // 测试或未同步环境回退查找 data/kb53/figs/ 对应原图
+    if (!buf) {
+      const fileName = basename(ossKey);
+      if (/^[A-Za-z0-9_.-]+$/.test(fileName)) {
+        const fallbackPath = this.findKb53FallbackFigPath(fileName);
+        if (fallbackPath) {
+          try {
+            buf = await readFile(fallbackPath);
+          } catch {
+            buf = null;
+          }
+        }
+      }
+    }
+
+    if (!buf || buf.length < 4 || buf.length > MAX_FIGURE_EMBED_BYTES) {
+      return null;
+    }
+
+    const format = this.detectImageFormat(ossKey, buf);
+    if (!format) return null;
+    return { format, bytes: buf };
+  }
+
+  private findKb53FallbackFigPath(fileName: string): string | null {
+    const roots = [
+      resolve(process.cwd(), 'data/kb53/figs'),
+      resolve(process.cwd(), '../../data/kb53/figs'),
+      resolve(__dirname, '../../../../data/kb53/figs'),
+      resolve(__dirname, '../../../../../data/kb53/figs'),
+    ];
+    const subdirs = fileName.startsWith('math_')
+      ? ['math', '']
+      : fileName.startsWith('physics_')
+        ? ['physics', '']
+        : fileName.startsWith('chem_')
+          ? ['chem', '']
+          : ['math', 'physics', 'chem', ''];
+
+    for (const r of roots) {
+      if (!existsSync(r)) continue;
+      for (const sub of subdirs) {
+        const candidate = sub ? join(r, sub, fileName) : join(r, fileName);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+    return null;
+  }
+
+  private detectImageFormat(
+    ossKey: string,
+    buf: Buffer,
+  ): 'jpg' | 'png' | 'gif' | 'svg' | null {
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+    if (
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47
+    ) {
+      return 'png';
+    }
+    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) return 'gif';
+    const head = buf.subarray(0, 256).toString('utf8').trimStart();
+    if (
+      ossKey.toLowerCase().endsWith('.svg') ||
+      head.startsWith('<svg') ||
+      (head.startsWith('<?xml') && head.includes('<svg'))
+    ) {
+      return 'svg';
+    }
+    return null;
+  }
+
+  private renderFigureImageExpr(
+    ossKey: string,
+    figMap: Map<string, LoadedFigureAsset>,
+    width = '42mm',
+  ): string | null {
+    const asset = figMap.get(ossKey);
+    if (!asset) return null;
+    if (asset.format === 'svg') {
+      const svgText = escapeTypstString(asset.bytes.toString('utf8').replace(/\r?\n/g, ''));
+      return `#image(bytes("${svgText}"), format: "svg", width: ${width})`;
+    }
+    const byteTuple = Array.from(asset.bytes).join(',');
+    return `#image(bytes((${byteTuple},)), format: "${asset.format}", width: ${width})`;
+  }
+
+  private renderFigureGallery(
+    figures: QuestionFigure[],
+    figMap: Map<string, LoadedFigureAsset>,
+    width = '42mm',
+  ): string {
+    if (!figures.length) return '';
+    const exprs = figures
+      .map((f) => this.renderFigureImageExpr(f.ossKey, figMap, width))
+      .filter((v): v is string => Boolean(v));
+    if (!exprs.length) return '';
+    return `#v(4pt)\n  #stack(dir: ltr, spacing: 8pt, ${exprs.map((e) => `box[${e}]`).join(', ')})`;
   }
 
   // ==================== 数据查询与租户校验 ====================
@@ -318,6 +723,7 @@ export class HandoutService {
     if (user.role === 'student' && session.studentId !== BigInt(user.uid)) {
       throw new NotFoundException('诊断会话不存在');
     }
+    await this.assertTeacherTeachesStudent(user, session.studentId);
 
     const history = Array.isArray(session.history)
       ? (session.history as unknown as DiagnosisStepRecordDto[])
@@ -329,12 +735,19 @@ export class HandoutService {
       ? (session.recommendedPath as unknown as DiagnosisPathItemDto[])
       : [];
 
-    const nodes = await this.parseDiagnosisNodes(session.posterior, history);
+    const evidencedIds = new Set<number>([
+      ...history.map((h) => Number(h.kpNodeId)),
+      ...rootGaps.map((g) => Number(g.rootNodeId)),
+      ...recommendedPath.map((p) => Number(p.nodeId)),
+    ]);
+
+    const nodes = await this.parseDiagnosisNodes(session.posterior, history, evidencedIds);
+    const evidencedNodes = nodes.filter((n) => n.band !== 'untested');
     const answeredCount = history.length;
     const correctCount = history.filter((h) => h.isCorrect).length;
     const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
-    const overallScore = nodes.length
-      ? Math.round(nodes.reduce((acc, n) => acc + n.prob, 0) / nodes.length)
+    const overallScore = evidencedNodes.length
+      ? Math.round(evidencedNodes.reduce((acc, n) => acc + n.prob, 0) / evidencedNodes.length)
       : accuracy;
 
     return {
@@ -360,26 +773,42 @@ export class HandoutService {
   private async parseDiagnosisNodes(
     posteriorRaw: unknown,
     history: DiagnosisStepRecordDto[],
+    evidencedIds: Set<number>,
   ): Promise<DiagnosisNodeStateDto[]> {
     const testedSet = new Set(history.map((h) => Number(h.kpNodeId)));
 
     // 情况 1: { nodes: DiagnosisNodeStateDto[] } 或数组
     if (Array.isArray(posteriorRaw)) {
-      return (posteriorRaw as DiagnosisNodeStateDto[]).map((n) => ({
-        ...n,
-        prob: this.normalizeProb(n.prob),
-        band: n.band ?? this.bandOf(this.normalizeProb(n.prob)),
-      }));
+      return (posteriorRaw as DiagnosisNodeStateDto[]).map((n) => {
+        const p = this.normalizeProb(n.prob);
+        const testedDirect = Boolean(n.testedDirect || testedSet.has(Number(n.nodeId)));
+        const band =
+          n.band === 'untested'
+            ? 'untested'
+            : !testedDirect && p === 50 && !evidencedIds.has(Number(n.nodeId))
+              ? 'untested'
+              : n.band ?? this.bandOf(p);
+        return { ...n, prob: p, band, testedDirect };
+      });
     }
     if (
       posteriorRaw &&
       typeof posteriorRaw === 'object' &&
       Array.isArray((posteriorRaw as Record<string, unknown>).nodes)
     ) {
-      return ((posteriorRaw as Record<string, unknown>).nodes as DiagnosisNodeStateDto[]).map((n) => {
-        const p = this.normalizeProb(n.prob);
-        return { ...n, prob: p, band: n.band ?? this.bandOf(p) };
-      });
+      return ((posteriorRaw as Record<string, unknown>).nodes as DiagnosisNodeStateDto[]).map(
+        (n) => {
+          const p = this.normalizeProb(n.prob);
+          const testedDirect = Boolean(n.testedDirect || testedSet.has(Number(n.nodeId)));
+          const band =
+            n.band === 'untested'
+              ? 'untested'
+              : !testedDirect && p === 50 && !evidencedIds.has(Number(n.nodeId))
+                ? 'untested'
+                : n.band ?? this.bandOf(p);
+          return { ...n, prob: p, band, testedDirect };
+        },
+      );
     }
 
     // 情况 2: { [nodeId]: number | { prob, ... } }
@@ -388,14 +817,13 @@ export class HandoutService {
         ([k]) => /^\d+$/.test(k),
       );
       if (entries.length) {
-        const rawNums = entries
-          .map(([, v]) =>
-            typeof v === 'number'
-              ? v
-              : v && typeof v === 'object' && typeof (v as { prob?: number }).prob === 'number'
-                ? (v as { prob: number }).prob
-                : 0.5,
-          );
+        const rawNums = entries.map(([, v]) =>
+          typeof v === 'number'
+            ? v
+            : v && typeof v === 'object' && typeof (v as { prob?: number }).prob === 'number'
+              ? (v as { prob: number }).prob
+              : 0.5,
+        );
         const maxVal = Math.max(...rawNums);
         const isUnitScale = maxVal <= 1;
 
@@ -407,24 +835,28 @@ export class HandoutService {
         const kpMap = new Map(kpRows.map((r) => [String(r.id), r]));
 
         return entries.map(([k, v]) => {
+          const nid = Number(k);
           const obj = v && typeof v === 'object' ? (v as Partial<DiagnosisNodeStateDto>) : null;
           const rawP = typeof v === 'number' ? v : typeof obj?.prob === 'number' ? obj.prob : 0.5;
           const prob = Math.max(0, Math.min(100, Math.round(isUnitScale ? rawP * 100 : rawP)));
+          const testedDirect = obj?.testedDirect ?? testedSet.has(nid);
+          const isUntestedNeutral =
+            obj?.band === 'untested' || (!testedDirect && prob === 50 && !evidencedIds.has(nid));
           const kp = kpMap.get(k);
           return {
-            nodeId: Number(k),
+            nodeId: nid,
             code: obj?.code ?? kp?.code ?? `KP-${k}`,
             name: obj?.name ?? kp?.name ?? `知识点 #${k}`,
             chapter: obj?.chapter ?? kp?.chapter ?? '未分章节',
             prob,
-            band: obj?.band ?? this.bandOf(prob),
-            testedDirect: obj?.testedDirect ?? testedSet.has(Number(k)),
+            band: isUntestedNeutral ? 'untested' : obj?.band ?? this.bandOf(prob),
+            testedDirect,
           };
         });
       }
     }
 
-    // 兜底：若 posterior 为空，从 history 提取节点
+    // 兜底：若 posterior 为空，从 history 提取已测节点
     const byNode = new Map<number, { code: string; name: string; ok: number; total: number }>();
     for (const h of history) {
       const cur = byNode.get(h.kpNodeId) ?? { code: h.kpCode, name: h.kpName, ok: 0, total: 0 };
@@ -452,10 +884,11 @@ export class HandoutService {
     return Math.max(0, Math.min(100, Math.round(p)));
   }
 
+  /** C-5 / D-4 统一四档阈值：>=80 掌握 / >=55 熟悉 / >=30 薄弱 / <30 断点 */
   private bandOf(prob: number): MasteryBand {
     if (prob >= 80) return 'mastered';
-    if (prob >= 60) return 'partial';
-    if (prob >= 40) return 'weak';
+    if (prob >= 55) return 'partial';
+    if (prob >= 30) return 'weak';
     return 'gap';
   }
 
@@ -491,9 +924,37 @@ export class HandoutService {
     if (!student) {
       throw new NotFoundException('学生不存在');
     }
+    await this.assertTeacherTeachesStudent(user, targetStudentId);
+
+    const normalizedSubject = subjectFilter?.trim() || undefined;
+
+    // C-6: 学科过滤在 take: 30 截断前下推到 wrongBookEntry 查询条件，防止被其他学科前 30 题挤掉
+    let subjectEntryWhere: { questionId?: { in: bigint[] } } = {};
+    if (normalizedSubject) {
+      const studentQuestionLinks = await this.prisma.client.wrongBookEntry.findMany({
+        where: { studentId: targetStudentId },
+        select: { questionId: true },
+      });
+      const candidateQIds = [...new Set(studentQuestionLinks.map((r) => r.questionId))];
+      const subjectQuestions = candidateQIds.length
+        ? await this.prisma.client.question.findMany({
+            where: {
+              id: { in: candidateQIds },
+              subject: normalizedSubject,
+              deletedAt: null,
+            },
+            select: { id: true },
+          })
+        : [];
+      subjectEntryWhere = { questionId: { in: subjectQuestions.map((q) => q.id) } };
+    }
 
     let entries = await this.prisma.client.wrongBookEntry.findMany({
-      where: { studentId: targetStudentId, status: 'open' },
+      where: {
+        studentId: targetStudentId,
+        status: 'open',
+        ...subjectEntryWhere,
+      },
       orderBy: [{ wrongCount: 'desc' }, { id: 'desc' }],
       take: 30,
       include: {
@@ -509,7 +970,11 @@ export class HandoutService {
     let isClearedOnly = false;
     if (!entries.length) {
       const cleared = await this.prisma.client.wrongBookEntry.findMany({
-        where: { studentId: targetStudentId, status: 'cleared' },
+        where: {
+          studentId: targetStudentId,
+          status: 'cleared',
+          ...subjectEntryWhere,
+        },
         orderBy: [{ updatedAt: 'desc' }],
         take: 10,
         include: {
@@ -533,7 +998,8 @@ export class HandoutService {
       ? await this.prisma.client.question.findMany({
           where: {
             id: { in: qIds },
-            ...(subjectFilter ? { subject: subjectFilter } : {}),
+            deletedAt: null,
+            ...(normalizedSubject ? { subject: normalizedSubject } : {}),
           },
           include: {
             options: { orderBy: { label: 'asc' } },
@@ -585,7 +1051,7 @@ export class HandoutService {
       studentId: num(student.id),
       studentName: student.name,
       studentNo: student.studentNo ?? '-',
-      subject: subjectFilter ?? null,
+      subject: normalizedSubject ?? null,
       items,
       isClearedOnly,
     };
@@ -593,9 +1059,11 @@ export class HandoutService {
 
   private mapQuestion(
     q: {
+      id: bigint;
       type: string;
       subject: string;
       stemLatex: string;
+      figures: unknown;
       answer: unknown;
       rubric: unknown;
       analysisLatex: string | null;
@@ -606,12 +1074,19 @@ export class HandoutService {
     seq: number,
     score?: number,
   ): QuestionRenderItem {
+    const rawFigs = Array.isArray(q.figures) ? (q.figures as QuestionFigure[]) : [];
+    const figures = rawFigs
+      .filter((f) => f && typeof f === 'object' && typeof f.ossKey === 'string')
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+
     return {
+      id: num(q.id),
       seq,
       type: q.type,
       subject: q.subject,
       score,
       stemLatex: q.stemLatex,
+      figures,
       options: q.options.map((o) => ({
         label: o.label,
         contentLatex: o.contentLatex,
@@ -631,26 +1106,21 @@ export class HandoutService {
     return safeMode ? renderFallbackSafeTypst(input) : renderMixedToTypst(input);
   }
 
-  private renderLessonBody(params: {
-    isTeacherKey: boolean;
-    kpItems: KpRenderItem[];
-    paperTitle: string | null;
-    paperQuestions: QuestionRenderItem[];
-    safeMode: boolean;
-  }): string {
-    const { isTeacherKey, kpItems, paperTitle, paperQuestions, safeMode } = params;
+  private renderSingleKpSection(
+    kp: KpRenderItem,
+    isTeacherKey: boolean,
+    safeMode: boolean,
+  ): string {
     const chunks: string[] = [];
+    const starsCount = Math.max(1, Math.min(5, kp.meta.stars ?? 3));
+    const starsStr = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+    const freqStr = kp.meta.freq ? ` · ${escapeTypstText(kp.meta.freq)}` : '';
+    const metaChips = [kp.subject, kp.grade, kp.chapter]
+      .filter((v): v is string => Boolean(v))
+      .map(escapeTypstText);
+    const tags = (kp.meta.tags ?? []).slice(0, 4).map(escapeTypstText);
 
-    for (const kp of kpItems) {
-      const starsCount = Math.max(1, Math.min(5, kp.meta.stars ?? 3));
-      const starsStr = '★'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
-      const freqStr = kp.meta.freq ? ` · ${escapeTypstText(kp.meta.freq)}` : '';
-      const metaChips = [kp.subject, kp.grade, kp.chapter]
-        .filter((v): v is string => Boolean(v))
-        .map(escapeTypstText);
-      const tags = (kp.meta.tags ?? []).slice(0, 4).map(escapeTypstText);
-
-      chunks.push(`
+    chunks.push(`
 #block(width: 100%, fill: rgb("#f8fafc"), stroke: 0.8pt + rgb("#cbd5e1"), radius: 5pt, inset: 10pt)[
   #grid(
     columns: (1fr, auto),
@@ -670,22 +1140,23 @@ export class HandoutService {
 #v(6pt)
 `);
 
-      // 直观导读
-      const intuition = kp.meta.aiIntuition || kp.summary;
-      if (intuition) {
-        chunks.push(`
+    const intuition = kp.meta.aiIntuition || kp.summary;
+    if (intuition) {
+      chunks.push(`
 #block(width: 100%, fill: rgb("#eff6ff"), stroke: (left: 3pt + rgb("#2563eb")), inset: 8pt, radius: 3pt)[
   #text(weight: "bold", fill: rgb("#1e40af"))[【直观导读】]
   ${this.tex(intuition, safeMode)}
 ]
 #v(6pt)
 `);
-      }
+    }
 
-      // 核心要点（学生版挖空 vs 教师版全文）
-      const mainBody = [kp.content, kp.meta.imageSummary].filter(Boolean).join('\n\n') || kp.summary || '请结合课堂板书整理本节核心概念与公式推导。';
-      if (isTeacherKey) {
-        chunks.push(`
+    const mainBody =
+      [kp.content, kp.meta.imageSummary].filter(Boolean).join('\n\n') ||
+      kp.summary ||
+      '请结合课堂板书整理本节核心概念与公式推导。';
+    if (isTeacherKey) {
+      chunks.push(`
 #block(width: 100%, stroke: 0.6pt + rgb("#cbd5e1"), radius: 4pt, inset: 9pt)[
   #text(weight: "bold", fill: rgb("#0f172a"))[【核心知识全文（教师详案）】]
   #v(4pt)
@@ -693,8 +1164,8 @@ export class HandoutService {
 ]
 #v(6pt)
 `);
-      } else {
-        chunks.push(`
+    } else {
+      chunks.push(`
 #block(width: 100%, stroke: 0.7pt + rgb("#94a3b8"), radius: 4pt, inset: 9pt)[
   #text(weight: "bold", fill: rgb("#1d4ed8"))[【核心要点挖空笔记区】]
   #h(6pt)
@@ -708,19 +1179,18 @@ export class HandoutService {
 ]
 #v(6pt)
 `);
-      }
+    }
 
-      // 易错提醒与侧栏
-      const sides = kp.meta.sides ?? [];
-      if (sides.length || kp.meta.pedagogicalNote) {
-        const sideLines = sides.map(
-          (s) =>
-            `- *${escapeTypstText(s.title || s.kind || '提示')}*：${this.tex(s.body, safeMode)}`,
-        );
-        if (kp.meta.pedagogicalNote) {
-          sideLines.push(`- *教学点拨*：${this.tex(kp.meta.pedagogicalNote, safeMode)}`);
-        }
-        chunks.push(`
+    const sides = kp.meta.sides ?? [];
+    if (sides.length || kp.meta.pedagogicalNote) {
+      const sideLines = sides.map(
+        (s) =>
+          `- *${escapeTypstText(s.title || s.kind || '提示')}*：${this.tex(s.body, safeMode)}`,
+      );
+      if (kp.meta.pedagogicalNote) {
+        sideLines.push(`- *教学点拨*：${this.tex(kp.meta.pedagogicalNote, safeMode)}`);
+      }
+      chunks.push(`
 #block(width: 100%, fill: rgb("#fffbeb"), stroke: (left: 3pt + rgb("#d97706")), inset: 8pt, radius: 3pt)[
   #text(weight: "bold", fill: rgb("#b45309"))[【易错提醒与关键侧栏】]
   #v(3pt)
@@ -728,11 +1198,10 @@ export class HandoutService {
 ]
 #v(6pt)
 `);
-      }
+    }
 
-      // 教师版：一句话自测问答
-      if (isTeacherKey && kp.meta.quickCheck?.q) {
-        chunks.push(`
+    if (isTeacherKey && kp.meta.quickCheck?.q) {
+      chunks.push(`
 #block(width: 100%, fill: rgb("#fef2f2"), stroke: (left: 3pt + rgb("#dc2626")), inset: 8pt, radius: 3pt)[
   #text(weight: "bold", fill: rgb("#b91c1c"))[【课堂一句话自测（含标答）】]
   #v(3pt)
@@ -742,20 +1211,39 @@ export class HandoutService {
 ]
 #v(6pt)
 `);
-      }
+    }
 
-      // 关联典例
+    return chunks.join('\n');
+  }
+
+  private renderLessonBody(params: {
+    isTeacherKey: boolean;
+    kpItems: KpRenderItem[];
+    paperTitle: string | null;
+    paperQuestions: QuestionRenderItem[];
+    ctx: RenderModeContext;
+    figMap: Map<string, LoadedFigureAsset>;
+  }): string {
+    const { isTeacherKey, kpItems, paperTitle, paperQuestions, ctx, figMap } = params;
+    const chunks: string[] = [];
+
+    for (const kp of kpItems) {
+      const kpSafe = ctx.globalSafeMode || ctx.degradedKpIds.has(kp.id);
+      chunks.push(this.renderSingleKpSection(kp, isTeacherKey, kpSafe));
+
       if (kp.examples.length) {
-        chunks.push(`#text(size: 10.5pt, weight: "bold", fill: rgb("#0f172a"))[【经典例题演练】]\n#v(4pt)\n`);
+        chunks.push(
+          `#text(size: 10.5pt, weight: "bold", fill: rgb("#0f172a"))[【经典例题演练】]\n#v(4pt)\n`,
+        );
         for (const ex of kp.examples) {
-          chunks.push(this.renderQuestionBlock(ex, isTeacherKey, safeMode));
+          const qSafe = ctx.globalSafeMode || ctx.degradedQuestionIds.has(ex.id);
+          chunks.push(this.renderQuestionBlock(ex, isTeacherKey, qSafe, figMap));
         }
       }
 
       chunks.push(`#v(8pt)\n`);
     }
 
-    // 试卷题目区块（若传入 paperId）
     if (paperQuestions.length) {
       chunks.push(`
 #block(width: 100%, fill: rgb("#f1f5f9"), inset: 8pt, radius: 4pt)[
@@ -766,74 +1254,173 @@ export class HandoutService {
 #v(6pt)
 `);
       for (const q of paperQuestions) {
-        chunks.push(this.renderQuestionBlock(q, isTeacherKey, safeMode));
+        const qSafe = ctx.globalSafeMode || ctx.degradedQuestionIds.has(q.id);
+        chunks.push(this.renderQuestionBlock(q, isTeacherKey, qSafe, figMap));
       }
     }
 
     return chunks.join('\n');
   }
 
-  /** 将教材要点中关键结论/公式等号右侧转为挖空下划线 */
-  private buildBlankedContent(content: string, safeMode: boolean): string {
-    const lines = content
-      .replace(/\r\n?/g, '\n')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    const blankSlot = `#box(width: 36mm, stroke: (bottom: 0.75pt + rgb("#334155")))[#h(36mm)]`;
-
-    const rendered = lines.map((line) => {
-      // 若包含行内公式 `$ A = B $`，保留等号左侧并将右侧挖空
-      const eqFormulaMatch = line.match(/\$([^$]*?=)([^$]+)\$/);
-      if (eqFormulaMatch) {
-        const prefix = line.slice(0, eqFormulaMatch.index!);
-        const lhs = eqFormulaMatch[1];
-        const suffix = line.slice(eqFormulaMatch.index! + eqFormulaMatch[0].length);
-        return `${this.tex(prefix, safeMode)}${this.tex(`$${lhs}$`, safeMode)} ${blankSlot}${this.tex(suffix, safeMode)}`;
+  private hasBalancedGroups(tex: string): boolean {
+    let brace = 0;
+    let paren = 0;
+    for (let i = 0; i < tex.length; i++) {
+      if (tex[i] === '\\') {
+        i++;
+        continue;
       }
-      // 若包含中文冒号「：」且右侧较长，挖空关键结论
-      const colonIdx = line.indexOf('：');
-      if (colonIdx > 1 && colonIdx < line.length - 4) {
-        const left = line.slice(0, colonIdx + 1);
-        return `${this.tex(left, safeMode)} ${blankSlot}（${escapeTypstText(line.slice(colonIdx + 1, colonIdx + 5))}……）`;
-      }
-      return `${this.tex(line, safeMode)}  ${blankSlot}`;
-    });
-
-    return rendered.join('\n\n');
+      if (tex[i] === '{') brace++;
+      else if (tex[i] === '}') brace--;
+      else if (tex[i] === '(') paren++;
+      else if (tex[i] === ')') paren--;
+      if (brace < 0 || paren < 0) return false;
+    }
+    return brace === 0 && paren === 0 && !tex.includes('\\begin');
   }
 
-  /** 单题渲染（学生版仅题干+选项+淡灰网格作答区；教师版附朱砂红字答案+Rubric+解析） */
+  /** 将教材要点中关键结论/公式等号右侧转为挖空下划线（保留 HTML 表格完整渲染不被按行切碎） */
+  private buildBlankedContent(content: string, safeMode: boolean): string {
+    const cleaned = cleanBareFigureTags(content);
+    const segments: Array<{ isTable: boolean; raw: string }> = [];
+    let last = 0;
+    const tableRe = /<table\b[^>]*>[\s\S]*?<\/table>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = tableRe.exec(cleaned)) !== null) {
+      if (m.index > last) {
+        segments.push({ isTable: false, raw: cleaned.slice(last, m.index) });
+      }
+      segments.push({ isTable: true, raw: m[0] });
+      last = m.index + m[0].length;
+    }
+    if (last < cleaned.length) {
+      segments.push({ isTable: false, raw: cleaned.slice(last) });
+    }
+
+    const blankSlot = `#box(width: 36mm, stroke: (bottom: 0.75pt + rgb("#334155")))[#h(36mm)]`;
+    const outBlocks: string[] = [];
+
+    for (const seg of segments) {
+      if (seg.isTable) {
+        outBlocks.push(this.tex(seg.raw, safeMode));
+        continue;
+      }
+      const lines = seg.raw
+        .replace(/\r\n?/g, '\n')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      for (const line of lines) {
+        const eqFormulaMatch = line.match(/\$([^$]*?=)([^$]+)\$/);
+        if (
+          eqFormulaMatch &&
+          this.hasBalancedGroups(eqFormulaMatch[1]) &&
+          this.hasBalancedGroups(eqFormulaMatch[2])
+        ) {
+          const prefix = line.slice(0, eqFormulaMatch.index!);
+          const lhs = eqFormulaMatch[1];
+          const suffix = line.slice(eqFormulaMatch.index! + eqFormulaMatch[0].length);
+          outBlocks.push(
+            `${this.tex(prefix, safeMode)}${this.tex(`$${lhs}$`, safeMode)} ${blankSlot}${this.tex(suffix, safeMode)}`,
+          );
+          continue;
+        }
+        const colonIdx = line.indexOf('：');
+        if (colonIdx > 1 && colonIdx < line.length - 4) {
+          const left = line.slice(0, colonIdx + 1);
+          const preview = line
+            .slice(colonIdx + 1)
+            .replace(/\$[^$]*\$/g, '')
+            .replace(/[*$\\{}]/g, '')
+            .trim()
+            .slice(0, 4);
+          const hint = preview ? `（${escapeTypstText(preview)}……）` : '';
+          outBlocks.push(`${this.tex(left, safeMode)} ${blankSlot}${hint}`);
+          continue;
+        }
+        outBlocks.push(`${this.tex(line, safeMode)}  ${blankSlot}`);
+      }
+    }
+
+    return outBlocks.join('\n\n');
+  }
+
+  /**
+   * 渲染选项区（含选项配图：anchor.target === 'option' && anchor.ref === label）
+   */
+  private renderOptionsWithFigures(
+    q: QuestionRenderItem,
+    showCorrectMark: boolean,
+    safeMode: boolean,
+    figMap: Map<string, LoadedFigureAsset>,
+  ): string {
+    const parts: string[] = [];
+    if (q.options.length) {
+      const optRendered = q.options.map((o) => {
+        const mark =
+          showCorrectMark && o.isCorrect
+            ? '#text(fill: rgb("#b91c1c"), weight: "bold")[✓] '
+            : '';
+        const optFigs = q.figures.filter(
+          (f) => f.anchor?.target === 'option' && f.anchor?.ref === o.label,
+        );
+        const optImgExprs = optFigs
+          .map((f) => this.renderFigureImageExpr(f.ossKey, figMap, '42mm'))
+          .filter((v): v is string => Boolean(v));
+        const textLabel =
+          o.contentLatex === '[见选项图]' && optImgExprs.length > 0
+            ? ''
+            : this.tex(o.contentLatex, safeMode);
+        const imgPart = optImgExprs.length > 0 ? ` ${optImgExprs.join(' ')}` : '';
+        return `#box[${mark}*${escapeTypstText(o.label)}.* ${textLabel}${imgPart}]`;
+      });
+      parts.push(optRendered.join('  #h(10pt)  '));
+    }
+
+    // 兼容未指定有效 ref 的 option 图（仍严格过滤非 analysis）
+    const unmatchedOptFigs = q.figures.filter(
+      (f) =>
+        f.anchor?.target === 'option' &&
+        (!f.anchor?.ref || !q.options.some((o) => o.label === f.anchor?.ref)),
+    );
+    const unmatchedGallery = this.renderFigureGallery(unmatchedOptFigs, figMap, '42mm');
+    if (unmatchedGallery) {
+      parts.push(unmatchedGallery);
+    }
+
+    return parts.join('\n  ');
+  }
+
+  /** 单题渲染（学生版仅题干+题干图+选项/选项图+作答区；教师版额外附朱砂红字答案+Rubric+解析及解析附图） */
   private renderQuestionBlock(
     q: QuestionRenderItem,
     isTeacherKey: boolean,
     safeMode: boolean,
+    figMap: Map<string, LoadedFigureAsset>,
   ): string {
     const typeLabel = QUESTION_TYPE_LABELS[q.type] ?? '练习题';
     const scoreTag = q.score != null ? `（${q.score} 分）` : '';
-    const optsTypst = q.options.length
-      ? q.options
-          .map((o) => {
-            const mark = isTeacherKey && o.isCorrect ? '#text(fill: rgb("#b91c1c"), weight: "bold")[✓] ' : '';
-            return `${mark}*${escapeTypstText(o.label)}.* ${this.tex(o.contentLatex, safeMode)}`;
-          })
-          .join('  #h(10pt)  ')
-      : '';
+
+    // 题干区严格只取非 analysis 且非 option 的图片
+    const stemFigs = q.figures.filter(
+      (f) => f.anchor?.target !== 'analysis' && f.anchor?.target !== 'option',
+    );
+    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm');
+    const optsTypst = this.renderOptionsWithFigures(q, isTeacherKey, safeMode, figMap);
 
     let tail = '';
     if (isTeacherKey) {
       const answerStr = this.formatAnswerText(q.answer, safeMode);
       const rubricLines = q.rubric.length
         ? q.rubric
-            .map(
-              (r) =>
-                `步骤 ${r.step}（${r.score} 分）：${this.tex(r.desc, safeMode)}`,
-            )
+            .map((r) => `步骤 ${r.step}（${r.score} 分）：${this.tex(r.desc, safeMode)}`)
             .join('；')
         : '按标准答案要点与步骤分步给分。';
       const analysisRaw =
         q.analysisDetailLatex || q.analysisLatex || q.analysisBriefLatex || '（暂无文字解析）';
+      const analysisFigs = q.figures.filter((f) => f.anchor?.target === 'analysis');
+      const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm');
 
       tail = `
   #v(4pt)
@@ -843,6 +1430,7 @@ export class HandoutService {
     #text(fill: rgb("#b91c1c"), weight: "bold")[【评分细则 Rubric】] #text(fill: rgb("#7f1d1d"))[${rubricLines}]
     #v(3pt)
     #text(fill: rgb("#b91c1c"), weight: "bold")[【详细解析与教学点拨】] #text(fill: rgb("#991b1b"))[${this.tex(analysisRaw, safeMode)}]
+    ${analysisGallery}
   ]`;
     } else {
       const rows = q.type === 'solution' ? 6 : 3;
@@ -860,6 +1448,7 @@ export class HandoutService {
   #box(fill: rgb("#e2e8f0"), inset: (x: 4pt, y: 1.5pt), radius: 2pt)[#text(size: 7.5pt, fill: rgb("#334155"))[${typeLabel}${scoreTag}]]
   #v(3pt)
   ${this.tex(q.stemLatex, safeMode)}
+  ${stemGallery}
   ${optsTypst ? `#v(4pt)\n  ${optsTypst}` : ''}
   ${tail}
 ]
@@ -906,7 +1495,9 @@ export class HandoutService {
 `);
 
     // 1. 根源前置断点溯源表
-    chunks.push(`#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[一、根源前置断点溯源表（先修断层定位）]\n#v(4pt)\n`);
+    chunks.push(
+      `#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[一、根源前置断点溯源表（先修断层定位）]\n#v(4pt)\n`,
+    );
     if (data.rootGaps.length) {
       const gapRows = data.rootGaps.map((g) => {
         const affected = g.affectedNodes?.length
@@ -934,11 +1525,15 @@ export class HandoutService {
 `);
     }
 
-    // 2. 各章节节点四级掌握状态表
-    chunks.push(`#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[二、各章节知识点四级掌握状态总览]\n#v(4pt)\n`);
-    if (data.nodes.length) {
-      const sortedNodes = [...data.nodes].sort((a, b) =>
-        (a.chapter ?? '').localeCompare(b.chapter ?? '') || a.prob - b.prob,
+    // 2. 各章节已测/有证据知识点四级掌握状态表（D-4: 严格排除 band === 'untested' 防止 34 页未测节点大表）
+    const evidencedNodes = data.nodes.filter((n) => n.band !== 'untested');
+    chunks.push(
+      `#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[二、已测与关联知识点四级掌握状态明细]\n#v(4pt)\n`,
+    );
+    if (evidencedNodes.length) {
+      const sortedNodes = [...evidencedNodes].sort(
+        (a, b) =>
+          (a.chapter ?? '').localeCompare(b.chapter ?? '') || a.prob - b.prob,
       );
       const nodeRows = sortedNodes.map((n) => {
         const b = MASTERY_BAND_INFO[n.band] ?? MASTERY_BAND_INFO.weak;
@@ -950,20 +1545,22 @@ export class HandoutService {
   inset: 5.5pt,
   stroke: 0.5pt + rgb("#cbd5e1"),
   fill: (x, y) => if y == 0 { rgb("#f1f5f9") } else { none },
-  [*章节*], [*知识点*], [*后验概率*], [*四级掌握状态*], [*判定方式*],
+  [*章节*], [*知识点*], [*后验概率*], [*掌握档位*], [*判定方式*],
   ${nodeRows.join(',\n  ')}
 )
 #v(8pt)
 `);
     } else {
-      chunks.push(`暂无知识点后验评估明细。\n#v(8pt)\n`);
+      chunks.push(`暂无已测知识点评估明细。\n#v(8pt)\n`);
     }
 
     // 3. 按拓扑排序的优先补弱学习处方清单
-    chunks.push(`#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[三、拓扑序优先补弱学习处方清单]\n#v(4pt)\n`);
+    chunks.push(
+      `#text(size: 11pt, weight: "bold", fill: rgb("#0f172a"))[三、拓扑序优先补弱学习处方清单]\n#v(4pt)\n`,
+    );
     const pathList: DiagnosisPathItemDto[] = data.recommendedPath.length
       ? data.recommendedPath
-      : [...data.nodes]
+      : [...evidencedNodes]
           .filter((n) => n.prob < 80)
           .sort((a, b) => a.prob - b.prob)
           .map((n, idx) => ({
@@ -996,9 +1593,86 @@ export class HandoutService {
     return chunks.join('\n');
   }
 
+  /** 错题本正面单题卡片（仅渲染非 analysis 的题干图与选项图，严禁泄露解析附图） */
+  private renderWrongBookFrontCard(
+    item: WrongBookRenderItem,
+    safeMode: boolean,
+    figMap: Map<string, LoadedFigureAsset>,
+  ): string {
+    const q = item.question;
+    const stemFigs = q.figures.filter(
+      (f) => f.anchor?.target !== 'analysis' && f.anchor?.target !== 'option',
+    );
+    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm');
+    const optsTypst = this.renderOptionsWithFigures(q, false, safeMode, figMap);
+    const kpStr = item.kpNames.length ? item.kpNames.map(escapeTypstText).join('、') : '综合';
+
+    return `
+#block(width: 100%, breakable: false, stroke: 0.6pt + rgb("#cbd5e1"), radius: 4pt, inset: 9pt)[
+  #grid(
+    columns: (1fr, auto),
+    [
+      #text(weight: "bold", size: 10.5pt, fill: rgb("#4c1d95"))[错题 ${item.seq}]
+      #h(6pt)
+      #box(fill: rgb("#fee2e2"), inset: (x: 5pt, y: 1.5pt), radius: 2pt)[#text(size: 7.5pt, fill: rgb("#b91c1c"), weight: "bold")[累计错误 ${item.wrongCount} 次]]
+      #h(4pt)
+      #box(fill: rgb("#fef3c7"), inset: (x: 5pt, y: 1.5pt), radius: 2pt)[#text(size: 7.5pt, fill: rgb("#92400e"))[错因：${escapeTypstText(item.errorCauseLabel)}]]
+    ],
+    [
+      #text(size: 8pt, fill: rgb("#64748b"))[下次 FSRS 复考：${escapeTypstText(item.nextReviewDate)}]
+    ]
+  )
+  #v(2pt)
+  #text(size: 8pt, fill: rgb("#64748b"))[来源：${escapeTypstText(item.sourceName)}  ·  考点：${kpStr}]
+  #v(4pt)
+  ${this.tex(q.stemLatex, safeMode)}
+  ${stemGallery}
+  ${optsTypst ? `#v(4pt)\n  ${optsTypst}` : ''}
+  #v(6pt)
+  #text(size: 8.5pt, weight: "bold", fill: rgb("#334155"))[重做订正手写区：]
+  #v(2pt)
+  ${this.renderFaintGridBox(5)}
+  #v(5pt)
+  #block(width: 100%, fill: rgb("#f8fafc"), stroke: 0.5pt + rgb("#cbd5e1"), inset: 6pt, radius: 3pt)[
+    #text(size: 8.5pt, weight: "bold", fill: rgb("#475569"))[我的错因反思：]
+    #h(6pt)
+    #text(size: 8pt, fill: rgb("#475569"))[□ 审题失误   □ 概念不清   □ 计算粗心   □ 方法卡壳]
+    #v(6pt)
+    #box(width: 100%, stroke: (bottom: 0.5pt + rgb("#94a3b8")))[#h(10pt)]
+  ]
+]
+#v(8pt)
+`;
+  }
+
+  /** 错题本末尾独立答案附录单题卡片（允许印出 anchor.target === 'analysis' 的解析附图） */
+  private renderWrongBookAppendixCard(
+    item: WrongBookRenderItem,
+    safeMode: boolean,
+    figMap: Map<string, LoadedFigureAsset>,
+  ): string {
+    const q = item.question;
+    const ansStr = this.formatAnswerText(q.answer, safeMode);
+    const analysis =
+      q.analysisDetailLatex || q.analysisLatex || q.analysisBriefLatex || '请核对标准答案步骤。';
+    const analysisFigs = q.figures.filter((f) => f.anchor?.target === 'analysis');
+    const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm');
+
+    return `
+#block(width: 100%, stroke: 0.5pt + rgb("#e2e8f0"), inset: 7pt, radius: 3pt)[
+  *错题 ${item.seq}*（${escapeTypstText(q.subject)}）· #text(fill: rgb("#b91c1c"), weight: "bold")[答案：${ansStr}]
+  #v(2pt)
+  *精析*：${this.tex(analysis, safeMode)}
+  ${analysisGallery}
+]
+#v(5pt)
+`;
+  }
+
   private renderWrongBookletBody(
     data: Awaited<ReturnType<HandoutService['loadWrongBookletData']>>,
-    safeMode: boolean,
+    ctx: RenderModeContext,
+    figMap: Map<string, LoadedFigureAsset>,
   ): string {
     const chunks: string[] = [];
 
@@ -1027,49 +1701,8 @@ ${this.renderFaintGridBox(6)}
 `);
     } else {
       for (const item of data.items) {
-        const q = item.question;
-        const optsTypst = q.options.length
-          ? q.options
-              .map((o) => `*${escapeTypstText(o.label)}.* ${this.tex(o.contentLatex, safeMode)}`)
-              .join('  #h(10pt)  ')
-          : '';
-        const kpStr = item.kpNames.length ? item.kpNames.map(escapeTypstText).join('、') : '综合';
-
-        chunks.push(`
-#block(width: 100%, breakable: false, stroke: 0.6pt + rgb("#cbd5e1"), radius: 4pt, inset: 9pt)[
-  #grid(
-    columns: (1fr, auto),
-    [
-      #text(weight: "bold", size: 10.5pt, fill: rgb("#4c1d95"))[错题 ${item.seq}]
-      #h(6pt)
-      #box(fill: rgb("#fee2e2"), inset: (x: 5pt, y: 1.5pt), radius: 2pt)[#text(size: 7.5pt, fill: rgb("#b91c1c"), weight: "bold")[累计错误 ${item.wrongCount} 次]]
-      #h(4pt)
-      #box(fill: rgb("#fef3c7"), inset: (x: 5pt, y: 1.5pt), radius: 2pt)[#text(size: 7.5pt, fill: rgb("#92400e"))[错因：${escapeTypstText(item.errorCauseLabel)}]]
-    ],
-    [
-      #text(size: 8pt, fill: rgb("#64748b"))[下次 FSRS 复考：${escapeTypstText(item.nextReviewDate)}]
-    ]
-  )
-  #v(2pt)
-  #text(size: 8pt, fill: rgb("#64748b"))[来源：${escapeTypstText(item.sourceName)}  ·  考点：${kpStr}]
-  #v(4pt)
-  ${this.tex(q.stemLatex, safeMode)}
-  ${optsTypst ? `#v(4pt)\n  ${optsTypst}` : ''}
-  #v(6pt)
-  #text(size: 8.5pt, weight: "bold", fill: rgb("#334155"))[重做订正手写区：]
-  #v(2pt)
-  ${this.renderFaintGridBox(5)}
-  #v(5pt)
-  #block(width: 100%, fill: rgb("#f8fafc"), stroke: 0.5pt + rgb("#cbd5e1"), inset: 6pt, radius: 3pt)[
-    #text(size: 8.5pt, weight: "bold", fill: rgb("#475569"))[我的错因反思：]
-    #h(6pt)
-    #text(size: 8pt, fill: rgb("#475569"))[□ 审题失误   □ 概念不清   □ 计算粗心   □ 方法卡壳]
-    #v(6pt)
-    #box(width: 100%, stroke: (bottom: 0.5pt + rgb("#94a3b8")))[#h(10pt)]
-  ]
-]
-#v(8pt)
-`);
+        const qSafe = ctx.globalSafeMode || ctx.degradedQuestionIds.has(item.question.id);
+        chunks.push(this.renderWrongBookFrontCard(item, qSafe, figMap));
       }
     }
 
@@ -1084,20 +1717,13 @@ ${this.renderFaintGridBox(6)}
 #v(6pt)
 `);
     if (!data.items.length) {
-      chunks.push(`本周错题已全部清零，暂无待核对题目答案。建议重点复习近两周高频核心知识点与易错公式。`);
+      chunks.push(
+        `本周错题已全部清零，暂无待核对题目答案。建议重点复习近两周高频核心知识点与易错公式。`,
+      );
     } else {
       for (const item of data.items) {
-        const q = item.question;
-        const ansStr = this.formatAnswerText(q.answer, safeMode);
-        const analysis = q.analysisDetailLatex || q.analysisLatex || q.analysisBriefLatex || '请核对标准答案步骤。';
-        chunks.push(`
-#block(width: 100%, stroke: 0.5pt + rgb("#e2e8f0"), inset: 7pt, radius: 3pt)[
-  *错题 ${item.seq}*（${escapeTypstText(q.subject)}）· #text(fill: rgb("#b91c1c"), weight: "bold")[答案：${ansStr}]
-  #v(2pt)
-  *精析*：${this.tex(analysis, safeMode)}
-]
-#v(5pt)
-`);
+        const qSafe = ctx.globalSafeMode || ctx.degradedQuestionIds.has(item.question.id);
+        chunks.push(this.renderWrongBookAppendixCard(item, qSafe, figMap));
       }
     }
 
@@ -1107,7 +1733,9 @@ ${this.renderFaintGridBox(6)}
   private formatAnswerText(ans: QuestionAnswer | null, safeMode: boolean): string {
     if (!ans) return '略';
     if ('choice' in ans && ans.choice) return escapeTypstText(ans.choice);
-    if ('choices' in ans && Array.isArray(ans.choices)) return escapeTypstText(ans.choices.join('、'));
+    if ('choices' in ans && Array.isArray(ans.choices)) {
+      return escapeTypstText(ans.choices.join('、'));
+    }
     if ('texts' in ans && Array.isArray(ans.texts)) {
       return ans.texts.map((t) => this.tex(t, safeMode)).join('；');
     }
@@ -1115,16 +1743,5 @@ ${this.renderFaintGridBox(6)}
       return this.tex(ans.referenceLatex, safeMode);
     }
     return '略';
-  }
-
-  /** 将 PDF 字节写入 UPLOAD_ROOT/${ossKey}（与 LocalStorageAdapter.saveObject 口径一致） */
-  private async savePdfToStorage(ossKey: string, body: Buffer): Promise<void> {
-    const root = resolve(this.cfg.get<string>('UPLOAD_ROOT', './storage'));
-    const target = resolve(root, ossKey);
-    if (!target.startsWith(root + sep)) {
-      throw new Error(`非法 ossKey: ${ossKey}`);
-    }
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, body);
   }
 }

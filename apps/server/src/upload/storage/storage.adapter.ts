@@ -14,6 +14,8 @@ export interface PresignedPut {
 export interface StorageAdapter {
   /** 为 ossKey 签发一次性 PUT 凭证 */
   presignPut(ossKey: string, expiresSec: number): Promise<PresignedPut>;
+  /** 服务端直接写入对象字节(如讲义 PDF 落盘;兼容 local 与 oss 驱动) */
+  saveObject(ossKey: string, body: Buffer): Promise<void>;
 }
 
 export const STORAGE_ADAPTER = Symbol('STORAGE_ADAPTER');

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   AssignmentDto,
   AssignmentKind,
@@ -30,6 +30,8 @@ export interface AccountItem {
   needsReview: boolean;
   /** AI 预批错因(主观题 / 公式填空) */
   errorTags: string[];
+  /** 复核暂存的教师错因(finalize 出分时一并落错题本) */
+  teacherErrorCause?: ErrorCause | null;
 }
 
 /** redo 类作业(答对累计 correct_redo_count) */
@@ -57,23 +59,18 @@ function toFsrsCard(row: {
   stability: number;
   difficulty: number;
   scheduledDays: number;
+  learningSteps?: number | null;
   reps: number;
   lapses: number;
   state: number;
   lastReview: Date | null;
 }): Card {
-  const learningSteps =
-    row.state === State.Learning &&
-    row.lastReview != null &&
-    row.due.getTime() - row.lastReview.getTime() >= 8 * 60_000
-      ? 1
-      : 0;
   return {
     due: row.due,
     stability: row.stability,
     difficulty: row.difficulty,
     scheduled_days: row.scheduledDays,
-    learning_steps: learningSteps,
+    learning_steps: row.learningSteps ?? 0,
     reps: row.reps,
     lapses: row.lapses,
     state: row.state as State,
@@ -91,6 +88,8 @@ function toFsrsCard(row: {
  */
 @Injectable()
 export class WrongBookService {
+  private readonly logger = new Logger(WrongBookService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly assignments: AssignmentService,
@@ -237,6 +236,7 @@ export class WrongBookService {
     studentId: bigint,
     kind: AssignmentKind,
     items: AccountItem[],
+    assignmentId?: bigint,
   ): Promise<void> {
     const isRedo = REDO_KINDS.includes(kind);
     const wrongQuestionIds: bigint[] = [];
@@ -251,9 +251,22 @@ export class WrongBookService {
         : item.isCorrect === true;
 
       if (wrong) {
+        const teacherCausePatch = item.teacherErrorCause
+          ? {
+              errorCause: item.teacherErrorCause,
+              errorCauseBy: 'teacher',
+              errorCauseAt: new Date(),
+            }
+          : {};
         await this.prisma.client.wrongBookEntry.upsert({
           where: { studentId_questionId: { studentId, questionId: item.questionId } },
-          update: { wrongCount: { increment: 1 }, status: 'open', correctRedoCount: 0 },
+          update: {
+            wrongCount: { increment: 1 },
+            status: 'open',
+            correctRedoCount: 0,
+            lastRedoAssignmentId: null,
+            ...teacherCausePatch,
+          },
           create: {
             studentId,
             questionId: item.questionId,
@@ -261,6 +274,7 @@ export class WrongBookService {
             wrongCount: 1,
             errorTags: item.errorTags,
             status: 'open',
+            ...teacherCausePatch,
           } as never,
         });
         wrongQuestionIds.push(item.questionId);
@@ -269,13 +283,26 @@ export class WrongBookService {
           where: { studentId, questionId: item.questionId, status: 'open' },
         });
         if (entry) {
-          const redoCount = entry.correctRedoCount + 1;
-          await this.prisma.client.wrongBookEntry.update({
-            where: { id: entry.id },
-            data: { correctRedoCount: redoCount, status: redoCount >= 2 ? 'cleared' : 'open' },
-          });
+          const sameReviewAssignment =
+            kind === 'review' &&
+            assignmentId != null &&
+            entry.lastRedoAssignmentId != null &&
+            entry.lastRedoAssignmentId === assignmentId;
+          if (!sameReviewAssignment) {
+            const redoCount = entry.correctRedoCount + 1;
+            await this.prisma.client.wrongBookEntry.update({
+              where: { id: entry.id },
+              data: {
+                correctRedoCount: redoCount,
+                status: redoCount >= 2 ? 'cleared' : 'open',
+                ...(assignmentId != null ? { lastRedoAssignmentId: assignmentId } : {}),
+              },
+            });
+            if (kind === 'review') reviewCorrectQuestionIds.push(item.questionId);
+          }
+        } else if (kind === 'review') {
+          reviewCorrectQuestionIds.push(item.questionId);
         }
-        if (kind === 'review') reviewCorrectQuestionIds.push(item.questionId);
       }
     }
 
@@ -339,6 +366,7 @@ export class WrongBookService {
             difficulty: next.difficulty,
             elapsedDays,
             scheduledDays: next.scheduled_days,
+            learningSteps: next.learning_steps,
             reps: next.reps,
             lapses: next.lapses,
             lastReview: next.last_review ?? now,
@@ -362,17 +390,25 @@ export class WrongBookService {
               difficulty: empty.difficulty,
               elapsedDays: 0,
               scheduledDays: empty.scheduled_days,
+              learningSteps: empty.learning_steps,
               reps: empty.reps,
               lapses: empty.lapses,
               lastReview: null,
             } as never,
           })
-          .catch(() => undefined); // 并发幂等保护
+          .catch((err: unknown) => {
+            if ((err as { code?: string } | null)?.code === 'P2002') return undefined;
+            this.logger.error(
+              `syncWrongReviewCards create failed (${cardKey}, student=${studentId})`,
+              err instanceof Error ? err.stack : String(err),
+            );
+            throw err;
+          });
       }
     }
   }
 
-  /** review 复考单答对时顺带推进对应错题卡(Rating.Good) */
+  /** review 复考单答对时顺带推进对应错题卡(Rating.Good;当日刚评过尚未到期的卡不重复推进) */
   private async advanceReviewCardsOnPass(studentId: bigint, questionIds: bigint[]): Promise<void> {
     const uniqKeys = [...new Set(questionIds)].map((id) => `wq:${id}`);
     const cards = await this.prisma.client.reviewCard.findMany({
@@ -381,6 +417,7 @@ export class WrongBookService {
     if (!cards.length) return;
     const now = new Date();
     for (const cur of cards) {
+      if (cur.reps > 0 && cur.due.getTime() > now.getTime() + 60_000) continue;
       const elapsedDays = cur.lastReview
         ? Math.max(0, Math.floor((now.getTime() - cur.lastReview.getTime()) / 86400_000))
         : 0;
@@ -394,6 +431,7 @@ export class WrongBookService {
           difficulty: next.difficulty,
           elapsedDays,
           scheduledDays: next.scheduled_days,
+          learningSteps: next.learning_steps,
           reps: next.reps,
           lapses: next.lapses,
           lastReview: next.last_review ?? now,

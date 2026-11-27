@@ -14,6 +14,14 @@ export async function createApp(): Promise<INestApplication> {
   const app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api/v1', { exclude: ['healthz'] });
   await app.init();
+  // 显式绑定 IPv4 127.0.0.1 随机空闲端口,避免 macOS 上 supertest 隐式 listen(0) 绑 :::0 与本机 IPv4 进程撞端口致偶发 404
+  await app.listen(0, '127.0.0.1');
+  const origListen = app.listen.bind(app);
+  app.listen = (async (...args: Parameters<INestApplication['listen']>) => {
+    const srv = app.getHttpServer();
+    if (srv?.listening) return srv;
+    return origListen(...args);
+  }) as INestApplication['listen'];
   return app;
 }
 

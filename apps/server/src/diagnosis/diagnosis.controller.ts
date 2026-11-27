@@ -6,14 +6,17 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  UseFilters,
 } from '@nestjs/common';
 import type { JwtUser } from '../auth/auth.service';
 import { CurrentUser, Roles } from '../common/decorators';
+import { BizExceptionFilter } from '../course/business.exception';
 import { CreateDiagnosisSessionDto, SubmitDiagnosisAnswerDto } from './diagnosis.dto';
 import { DiagnosisService } from './diagnosis.service';
 
 /** 学生端自适应知识诊断接口：/student/diagnosis/* */
 @Controller('student/diagnosis')
+@UseFilters(BizExceptionFilter)
 export class StudentDiagnosisController {
   constructor(private readonly diagnosis: DiagnosisService) {}
 
@@ -56,12 +59,16 @@ export class StudentDiagnosisController {
 
 /** 教师/管理员端学生诊断记录查询接口：/diagnosis/* */
 @Controller('diagnosis')
+@UseFilters(BizExceptionFilter)
 export class DiagnosisController {
   constructor(private readonly diagnosis: DiagnosisService) {}
 
   @Get('students/:studentId/sessions')
   @Roles('teacher', 'admin')
-  listStudentSessions(@Param('studentId', ParseIntPipe) studentId: number) {
-    return this.diagnosis.listForStudentByTeacher(studentId);
+  listStudentSessions(
+    @CurrentUser() user: JwtUser,
+    @Param('studentId', ParseIntPipe) studentId: number,
+  ) {
+    return this.diagnosis.listForStudentByTeacher(user, studentId);
   }
 }

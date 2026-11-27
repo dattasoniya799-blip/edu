@@ -129,6 +129,7 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
           seg={state.seg}
           elapsedSec={state.session.elapsedSec}
           reconnectAttempt={state.conn === 'reconnecting' ? state.reconnectAttempt : 0}
+          syncSegments={state.session.mode.syncSegments}
           onStep={(seq) => cls.gotoSegment(seq)}
           onExit={exit}
         />
@@ -146,9 +147,10 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
               dualLesson={dualLesson}
               viewMode={state.viewMode}
               viewPolicy={state.viewPolicy}
+              syncSegments={state.session.mode.syncSegments}
               onViewModeChange={(m) => cls.setViewMode(m)}
-              activeSlideSeq={state.teacherSlideSeq}
-              activeBeatSeq={state.teacherBeatSeq}
+              activeSlideSeq={state.teacherSlideSeq ?? state.session.mode.slideSeq}
+              activeBeatSeq={state.teacherBeatSeq ?? state.session.mode.beatSeq}
               chat={state.chat}
               guideOnly={state.session.mode.guideOnly}
               onAskAi={(t) => cls.aiAsk(t)}

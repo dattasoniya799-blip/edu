@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { slideSkins, type UnifiedLessonScriptDto } from '@jingyun/contracts';
 import {
   DualModeLessonPlayer,
+  LIVE_LAB_REGISTRY,
+  resolveLiveLabKind,
   SLIDE_SKIN_LABELS,
   SLIDE_TEMPLATE_LABELS,
   splitCircleSnippet,
@@ -748,7 +750,210 @@ describe('DualModeLessonPlayer · Stage 3 同源双模播放器', () => {
     const playerSrc = readFileSync(path.resolve(dir, '../DualModeLessonPlayer.tsx'), 'utf8');
     const specSrc = readFileSync(path.resolve(dir, './DualModeLessonPlayer.spec.tsx'), 'utf8');
     const hexPattern = /#[0-9a-fA-F]{3,8}\b/g;
+    const rgbPattern = /\brgba?\s*\(/g;
     expect(playerSrc.match(hexPattern) ?? []).toEqual([]);
     expect(specSrc.match(hexPattern) ?? []).toEqual([]);
+    expect(playerSrc.match(rgbPattern) ?? []).toEqual([]);
+  });
+
+  it('14. P1-8 显式实验注册表：欧姆定律、一次函数、勾股定理、凸透镜、酸碱滴定精准渲染，未知 ID 降级步骤卡', () => {
+    expect(Object.keys(LIVE_LAB_REGISTRY).length).toBeGreaterThanOrEqual(6);
+    expect(resolveLiveLabKind('phys-ohm-circuit')).toBe('ohm');
+    expect(resolveLiveLabKind('phys-unknown-demo')).toBeNull();
+    expect(resolveLiveLabKind('math-unknown-demo')).toBeNull();
+
+    const makeLabScript = (templateId: string, params?: Record<string, unknown>): UnifiedLessonScriptDto => ({
+      version: 1,
+      kind: 'kp_lesson',
+      title: '多学科微实验校验',
+      subject: '物理',
+      defaultSkin: 'academic',
+      slides: [
+        {
+          seq: 1,
+          template: 'split_live_lab',
+          title: '微实验测试页',
+          boardColumnTitle: '实验推导',
+          blocks: [{ id: 'b1', revealAtBeat: 0, bodyLatex: '观察实验参数联动' }],
+          anim: { templateId, title: `${templateId} 实验台`, params, stepByBeat: ['阶段A', '阶段B'] },
+          beats: [
+            {
+              seq: 1,
+              narration: '调节滑块观察变化',
+              boardCard: { id: 'bc1', kind: 'points', label: '记录', bodyLatex: '定量分析' },
+            },
+          ],
+        },
+      ],
+    });
+
+    // 欧姆定律绝不出浮力杯，精确展示电压/电阻/电流表读数并响应滑块
+    const entry = mountPlayer(
+      <DualModeLessonPlayer script={makeLabScript('phys-ohm-circuit', { u: 6, r: 10 })} viewMode="ppt" />,
+    );
+    expect(entry.host.querySelector('[data-testid="buoyancy-readout"]')).toBeNull();
+    expect(entry.host.querySelector('[data-testid="ohm-readout"]')?.textContent).toContain(
+      'U = 6.0 V · R = 10 Ω · I = 0.60 A',
+    );
+    const rSlider = entry.host.querySelector<HTMLInputElement>('input[aria-label="接入电阻 R"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(rSlider, '12');
+      rSlider.dispatchEvent(new Event('input', { bubbles: true }));
+      rSlider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(entry.host.querySelector('[data-testid="ohm-readout"]')?.textContent).toContain('I = 0.50 A');
+
+    // 一次函数、勾股定理、凸透镜、酸碱滴定各自命中专属实验台
+    rerenderPlayer(entry, <DualModeLessonPlayer script={makeLabScript('math-linear-function')} viewMode="ppt" />);
+    expect(entry.host.querySelector('[data-testid="linear-readout"]')).toBeTruthy();
+
+    rerenderPlayer(entry, <DualModeLessonPlayer script={makeLabScript('math-pythagorean')} viewMode="ppt" />);
+    expect(entry.host.querySelector('[data-testid="pythagorean-readout"]')?.textContent).toContain('a² + b² = 9 + 16 = 25');
+
+    rerenderPlayer(entry, <DualModeLessonPlayer script={makeLabScript('phys-convex-lens', { u: 25 })} viewMode="ppt" />);
+    expect(entry.host.querySelector('[data-testid="lens-readout"]')?.textContent).toContain('倒立缩小实像');
+
+    rerenderPlayer(entry, <DualModeLessonPlayer script={makeLabScript('chem-acid-base-ph', { v: 20 })} viewMode="ppt" />);
+    expect(entry.host.querySelector('[data-testid="ph-readout"]')?.textContent).toContain('pH = 7.00');
+
+    // 未知 phys-* 模板降级为节拍步骤卡，绝不张冠李戴渲染浮力杯
+    rerenderPlayer(entry, <DualModeLessonPlayer script={makeLabScript('phys-motion-st-graph')} viewMode="ppt" />);
+    expect(entry.host.querySelector('[data-testid="buoyancy-readout"]')).toBeNull();
+    expect(entry.host.querySelector('[data-lab-kind="step-card"]')).toBeTruthy();
+    expect(entry.host.textContent).toContain('步骤 1: 阶段A');
+  });
+
+  it('15. P1-9 受控同步翻页与 lockNavigation 真锁：锁定导航按钮并响应 externalSlideSeq / externalBeatSeq', () => {
+    const script = buildSampleScript();
+    const onStepChange = vi.fn();
+    const entry = mountPlayer(
+      <DualModeLessonPlayer
+        script={script}
+        viewMode="ppt"
+        viewPolicy="follow_teacher"
+        lockNavigation
+        externalSlideSeq={1}
+        externalBeatSeq={1}
+        onStepChange={onStepChange}
+      />,
+    );
+
+    expect(entry.host.querySelector('[data-testid="lock-navigation-badge"]')?.textContent).toContain(
+      '跟随老师翻页中',
+    );
+    const nextBtn = [...entry.host.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('下一拍'),
+    )!;
+    const autoBtn = [...entry.host.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('自动连播'),
+    )!;
+    const page2Btn = [...entry.host.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('第 2 页'),
+    )!;
+    expect(nextBtn.disabled).toBe(true);
+    expect(autoBtn.disabled).toBe(true);
+    expect(page2Btn.disabled).toBe(true);
+
+    act(() => {
+      nextBtn.click();
+      page2Btn.click();
+    });
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(entry.host.querySelector('[data-testid="timeline-progress"]')?.textContent).toContain(
+      '节拍 1 / 2 · 第 1 / 9 页',
+    );
+
+    // 教师端通过 WS 更新 externalSlideSeq / externalBeatSeq 时，学生端同步跟翻
+    rerenderPlayer(
+      entry,
+      <DualModeLessonPlayer
+        script={script}
+        viewMode="ppt"
+        viewPolicy="follow_teacher"
+        lockNavigation
+        externalSlideSeq={5}
+        externalBeatSeq={3}
+        onStepChange={onStepChange}
+      />,
+    );
+    expect(entry.host.querySelector('[data-testid="timeline-progress"]')?.textContent).toContain(
+      '节拍 3 / 3 · 第 5 / 9 页',
+    );
+  });
+
+  it('16. 切白板无损保活：在动态 PPT ⇄ AI 白板 ⇄ 双模分屏间切换时保留实验滑块参数与秒测作答', () => {
+    const script = buildSampleScript();
+    const { host } = mountPlayer(
+      <DualModeLessonPlayer script={script} viewMode="ppt" activeSlideSeq={3} />,
+    );
+
+    // 在第 3 页调节参数 h = 2.5
+    const hSlider = host.querySelector<HTMLInputElement>('input[aria-label="参数 h"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(hSlider, '2.5');
+      hSlider.dispatchEvent(new Event('input', { bubbles: true }));
+      hSlider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.textContent).toContain('平移 h = 2.5');
+
+    // 切到 AI 白板再切回动态 PPT，滑块参数 h = 2.5 完整保留
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-view-btn="board"]')!.click();
+    });
+    expect(host.querySelector('[data-testid="lesson-slide-stage"]')).toBeNull();
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-view-btn="ppt"]')!.click();
+    });
+    expect(host.textContent).toContain('平移 h = 2.5');
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="参数 h"]')?.value).toBe('2.5');
+
+    // 切到第 8 页（T7 秒测）作答选 B，切到白板再切回分屏，已选答案与解析完整保留
+    const page8Btn = [...host.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('第 8 页'),
+    )!;
+    act(() => {
+      page8Btn.click();
+    });
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-checkpoint-option="B"]')!.click();
+    });
+    expect(host.querySelector('[data-testid="checkpoint-feedback"]')?.textContent).toContain('回答正确');
+
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-view-btn="board"]')!.click();
+    });
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-view-btn="split"]')!.click();
+    });
+    expect(host.querySelector('[data-testid="checkpoint-feedback"]')?.textContent).toContain('回答正确');
+  });
+
+  it('17. P1-10 局部错误边界：单页剧本数据异常时展示友好降级卡片且不让整堂课白屏', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const brokenScript = buildSampleScript();
+      // 模拟第 2 页剧本块数据损坏为 null
+      (brokenScript.slides[1] as unknown as { blocks: null }).blocks = null;
+
+      const { host } = mountPlayer(<DualModeLessonPlayer script={brokenScript} activeSlideSeq={2} />);
+      expect(host.querySelector('[data-testid="lesson-slide-error-fallback"]')?.textContent).toContain(
+        '当前页剧本数据异常，已安全降级',
+      );
+      // 顶栏导航仍存活，点击切到第 1 页立即恢复正常渲染
+      const page1Btn = [...host.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('第 1 页'),
+      )!;
+      act(() => {
+        page1Btn.click();
+      });
+      expect(host.querySelector('[data-testid="lesson-slide-error-fallback"]')).toBeNull();
+      expect(host.textContent).toContain('T1 现象引入');
+    } finally {
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+    }
   });
 });

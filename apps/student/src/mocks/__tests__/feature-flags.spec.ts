@@ -29,26 +29,31 @@ beforeEach(() => F.resetFeatures());
 const myFeatures = async () => (await api.get('/features/my')).data.features;
 
 describe('拍照预批门禁(photo_pregrade)', () => {
-  it('默认 off → 学生拿到空目录(作业流里不出现任何预批展示)', async () => {
-    expect(await myFeatures()).toEqual([]);
+  it('默认 off → 学生拿不到 photo_pregrade(仅下发默认 ga 的闪卡与自适应诊断)', async () => {
+    const list = await myFeatures();
+    expect(list.some((f) => f.key === 'photo_pregrade')).toBe(false);
+    expect(list.map((f) => f.key)).toEqual(['flashcard_fsrs', 'graph_diagnosis']);
   });
 
-  it('切 beta 但不在白名单 → 仍不下发', async () => {
+  it('切 beta 但不在白名单 → photo_pregrade 仍不下发', async () => {
     F.featureStages.photo_pregrade = 'beta';
-    expect(await myFeatures()).toEqual([]);
+    expect((await myFeatures()).some((f) => f.key === 'photo_pregrade')).toBe(false);
   });
 
-  it('切 beta 且在白名单 → 下发,stage=beta', async () => {
+  it('切 beta 且在白名单 → 下发 photo_pregrade,stage=beta', async () => {
     F.featureStages.photo_pregrade = 'beta';
     F.featureWhitelist.photo_pregrade = [D.ME_STUDENT.id];
     const list = await myFeatures();
-    expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ key: 'photo_pregrade', name: '拍照预批', stage: 'beta' });
+    const pre = list.find((f) => f.key === 'photo_pregrade')!;
+    expect(pre).toMatchObject({ key: 'photo_pregrade', name: '拍照预批', stage: 'beta' });
   });
 
-  it('教师向的 ai_courseware 不会漏给学生', async () => {
+  it('教师向的 ai_courseware / dual_classroom / handout_typst 不会漏给学生', async () => {
     F.featureStages.ai_courseware = 'ga';
-    expect((await myFeatures()).some((f) => f.key === 'ai_courseware')).toBe(false);
+    const keys = (await myFeatures()).map((f) => f.key);
+    expect(keys).not.toContain('ai_courseware');
+    expect(keys).not.toContain('dual_classroom');
+    expect(keys).not.toContain('handout_typst');
   });
 });
 

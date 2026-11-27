@@ -24,7 +24,7 @@ import { getJwtSecret } from '../common/env-assert';
 import { LocalStorageAdapter } from './storage/local-storage.adapter';
 import { signStorageUrl, verifyStorageSig } from './storage/storage-sign.util';
 import { STORAGE_ADAPTER, StorageAdapter } from './storage/storage.adapter';
-import { StsRequestDto, UPLOAD_PURPOSES } from './upload.dto';
+import { StsRequestDto, VIEWABLE_PURPOSES } from './upload.dto';
 import { UploadService } from './upload.service';
 
 /** 单文件上限(本地模拟 OSS;答题照片/题图/课件足够) */
@@ -52,7 +52,7 @@ export class UploadController {
    */
   @Get('view-url')
   viewUrl(
-    @CurrentUser() user: { orgId: number },
+    @CurrentUser() user: { orgId: number; role?: string },
     @Query('ossKey') ossKey?: string,
   ): { url: string } {
     if (!ossKey || ossKey.includes('..'))
@@ -60,8 +60,11 @@ export class UploadController {
     // 归属校验:ossKey 形如 `${purpose}/${orgId}/${ym}/${rand}${ext}`(见 UploadService.createSts)。
     // 仅放行属于调用者机构前缀的 key,杜绝凭任意 ossKey 换取签名 URL 的越权(跨租户读取他人原稿/题图)。
     const [purpose, orgSeg] = ossKey.split('/');
-    if (!UPLOAD_PURPOSES.includes(purpose as never) || orgSeg !== String(user.orgId))
+    if (!VIEWABLE_PURPOSES.includes(purpose as never) || orgSeg !== String(user.orgId))
       throw new ForbiddenException('无权访问该资源');
+    // S-6:教师红字详案严禁学生换取续签 URL
+    if (purpose === 'handout_teacher' && user.role === 'student')
+      throw new ForbiddenException('学生无权访问教师详案资源');
     const base = this.cfg.get<string>(
       'UPLOAD_PUBLIC_BASE',
       `http://127.0.0.1:${this.cfg.get('PORT', '3000')}`,

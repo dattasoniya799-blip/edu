@@ -96,6 +96,8 @@ export function KnowledgePage() {
   const [activeGraphId, setActiveGraphId] = useState<number | null>(null);
   const [nodes, setNodes] = useState<KpNodeDto[]>([]);
   const [edges, setEdges] = useState<KpEdgeDto[]>([]);
+  const [edgesError, setEdgesError] = useState(false);
+  const [edgesReload, setEdgesReload] = useState(0);
   const [treeError, setTreeError] = useState(false);
   const [treeReload, setTreeReload] = useState(0);
   const [packed, setPacked] = useState<Set<number>>(new Set()); // 已维护内容包的 kpNodeId
@@ -153,25 +155,32 @@ export function KnowledgePage() {
     return () => { alive = false; };
   }, []);
 
+  const switchGraph = (nextGraphId: number | null) => {
+    setEdges([]);
+    setEdgesError(false);
+    setActiveGraphId(nextGraphId);
+  };
+
   const onSubjectChange = (nextSubj: string) => {
     setSubject(nextSubj);
     const nextGraph = pickKnowledgeGraph(graphs, nextSubj, track);
-    setActiveGraphId(nextGraph?.id ?? null);
+    switchGraph(nextGraph?.id ?? null);
   };
 
   const onTrackChange = (nextTrack: KpTrack) => {
     setTrack(nextTrack);
     const nextGraph = pickKnowledgeGraph(graphs, subject, nextTrack);
-    setActiveGraphId(nextGraph?.id ?? null);
+    switchGraph(nextGraph?.id ?? null);
   };
 
-  // 激活图谱 → 节点树(主数据)+ 已建包标记 & 关系边(次要,单独 catch,失败不拖垮树)
+  // 激活图谱 → 节点树(主数据)+ 已建包标记
   useEffect(() => {
-    if (activeGraphId == null) { setNodes([]); setEdges([]); return; }
+    if (activeGraphId == null) { setNodes([]); setEdges([]); setEdgesError(false); return; }
     let alive = true;
     setLoading(true);
     setTreeError(false);
     setEdges([]);
+    setEdgesError(false);
     api.get('/kp/nodes', { query: { graphId: activeGraphId } })
       .then((n) => {
         if (!alive) return;
@@ -184,11 +193,30 @@ export function KnowledgePage() {
     api.get('/knowledge/content-packs', { query: { graphId: activeGraphId } })
       .then((r) => { if (alive) setPacked(new Set(r.data.map((x) => x.kpNodeId))); })
       .catch(() => undefined);
-    api.get('/kp/edges', { query: { graphId: activeGraphId, includeCrossSubject: true } })
-      .then((r) => { if (alive) setEdges(r.data); })
-      .catch(() => undefined);
     return () => { alive = false; };
   }, [activeGraphId, treeReload]);
+
+  // 先修与关联边独立拉取:切换图谱立即清空旧边,加载失败显示可重试提示而非静默吞错
+  useEffect(() => {
+    setEdges([]);
+    setEdgesError(false);
+    if (activeGraphId == null) return;
+    let alive = true;
+    api.get('/kp/edges', { query: { graphId: activeGraphId, includeCrossSubject: true } })
+      .then((r) => {
+        if (alive) {
+          setEdges(r.data);
+          setEdgesError(false);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setEdges([]);
+          setEdgesError(true);
+        }
+      });
+    return () => { alive = false; };
+  }, [activeGraphId, treeReload, edgesReload]);
 
   // 选中知识点 → 重置自测展开态 & 拉内容包
   useEffect(() => {
@@ -289,7 +317,7 @@ export function KnowledgePage() {
                 图谱
                 <select
                   value={activeGraphId ?? ''}
-                  onChange={(e) => setActiveGraphId(Number(e.target.value))}
+                  onChange={(e) => switchGraph(Number(e.target.value))}
                   aria-label="知识图谱版本"
                   className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-[7px] text-[13px] font-medium text-ink outline-none focus:border-primary"
                 >
@@ -479,8 +507,21 @@ export function KnowledgePage() {
               </Card>
             )}
 
-            {/* 先修与关联关系(来自 GET /kp/edges) */}
-            {(nodeEdges.prerequisites.length > 0 || nodeEdges.dependents.length > 0 || nodeEdges.related.length > 0) && (
+            {/* 先修与关联关系(来自 GET /kp/edges;加载失败时提供重试而非静默吞错) */}
+            {edgesError ? (
+              <Card title="🔗 知识脉络与先修关系">
+                <div
+                  role="alert"
+                  data-testid="kp-edges-error"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-orange bg-orange-soft px-3.5 py-2.5 text-[13px] text-ink"
+                >
+                  <span>知识脉络与先修关系加载失败，请重试连接。</span>
+                  <Button variant="secondary" onClick={() => setEdgesReload((n) => n + 1)}>
+                    重试加载脉络
+                  </Button>
+                </div>
+              </Card>
+            ) : (nodeEdges.prerequisites.length > 0 || nodeEdges.dependents.length > 0 || nodeEdges.related.length > 0) ? (
               <Card title="🔗 知识脉络与先修关系">
                 <div className="flex flex-col gap-2.5">
                   <EdgePillRow label="前置先修" items={nodeEdges.prerequisites} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
@@ -488,7 +529,7 @@ export function KnowledgePage() {
                   <EdgePillRow label="关联方法/题型" items={nodeEdges.related} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
                 </div>
               </Card>
-            )}
+            ) : null}
 
             {/* 同源双模课工坊 + 学生视角预览 */}
             {(selectedNode.level == null || selectedNode.level >= 3) && (

@@ -1,17 +1,17 @@
 /**
- * Stage 4 · C-5 Typst + MiTeX 出版级纸质讲义与二维码错题本 PDF 引擎验收套件：
- * 1. 教师导出 lesson_student_blank（A4）与 lesson_teacher_key（B5，含嵌套 \frac、\sqrt、\ce 化学式）
- *    → 校验 downloadUrl / ossKey / pageCount >= 1 / qrAnchorCode，并真实 GET /storage/* 下载流校验 %PDF- 与 MIME
- * 2. 学生导出本人的 diagnosis_report 与 student_wrong_booklet
- *    → 均成功返回可下载的真实 %PDF- 文件（错题本含订正页+答案页 pageCount >= 2）
- * 3. 角色与越权门禁：
- *    - 未登录 → 401
- *    - 学生导出 lesson_student_blank / lesson_teacher_key → 403
- *    - 学生 B 导出学生 A 的 diagnosisSessionId 或 studentId 错题本 → 404
- *    - 跨租户机构 2 教师导出机构 1 的 kpNodeIds / paperId / diagnosisSessionId / studentId → 全部 404
- *    - 跨租户机构 2 学生导出机构 1 的 diagnosisSessionId / studentId → 404
- *    - 参数校验边界 → 400
- * 4. 无未消错题学生导出 student_wrong_booklet 优雅降级输出清零纪念页（pageCount >= 2）
+ * Stage 4 · C-5 Typst 出版级纸质讲义与二维码错题本 PDF 引擎验收套件：
+ * 1. 教师导出 lesson_student_blank（A4）与 lesson_teacher_key（B5，含嵌套 \frac、\sqrt、\ce、<table>、\xlongequal{点燃}、AB//CD、m$^2$、\mathrm{kg/m^3} 与题图）
+ *    → 校验 degraded: false / downloadUrl / ossKey / pageCount >= 1 / qrAnchorCode，并真实 GET /storage/* 下载流校验 %PDF- 与 MIME
+ * 2. S-6 教师红字详案 ossKey (handout_teacher/...) 防学生续签：
+ *    → 教师换签 /uploads/view-url 返回 200；同机构学生换签返回 403
+ * 3. 学生导出本人的 diagnosis_report 与 student_wrong_booklet
+ *    → 均成功返回 degraded: false 的可下载真实 %PDF- 文件（错题本含订正页+答案页 pageCount >= 2）
+ * 4. S-4 师生授课关系与角色越权门禁：
+ *    - 未登录 → 401；学生导出讲义 → 403；参数缺失 → 400
+ *    - 非本班同机构教师导出学生 diagnosis_report / student_wrong_booklet → 404
+ *    - 本机构 admin 导出任意学生报告/错题本 → 200
+ *    - 跨生 / 跨租户访问 → 全部 404
+ * 5. D-8 单题级局部降级：极端非法 LaTeX 题目仅单题局部切换为安全文本块，返回 degraded: true 与 degradedQuestionIds
  */
 import { INestApplication } from '@nestjs/common';
 import { mkdtempSync, rmSync } from 'fs';
@@ -36,16 +36,20 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
   let org1Id: bigint;
   let org2Id: bigint;
 
+  let admin1Token: string;
   let teacher1Token: string;
+  let teacher1OtherToken: string;
   let teacher2Token: string;
   let s1Token: string;
   let s2Token: string;
   let sOrg2Token: string;
 
+  let t1Id: bigint;
   let s1Id: bigint;
   let s2Id: bigint;
   let kpNode1Id: number;
   let kpNode2Id: number;
+  let q1Id: number;
   let paper1Id: number;
   let diagnosisSession1Id: number;
 
@@ -72,6 +76,8 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
   }
 
   async function cleanupHandoutOrg(oid: bigint): Promise<void> {
+    await raw.featureAccess.deleteMany({ where: { orgId: oid } });
+    await raw.featureFlag.deleteMany({ where: { orgId: oid } });
     await raw.diagnosisSession.deleteMany({ where: { orgId: oid } });
     await raw.reviewCard.deleteMany({ where: { orgId: oid } });
     await raw.wrongBookEntry.deleteMany({ where: { orgId: oid } });
@@ -131,13 +137,31 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     });
     org2Id = org2.id;
 
-    const [t1, s1, s2, t2, sOrg2] = await Promise.all([
+    const [admin1, t1, t1Other, s1, s2, t2, sOrg2] = await Promise.all([
+      raw.user.create({
+        data: {
+          orgId: org1Id,
+          role: 'admin',
+          name: 'S4机构1管理员',
+          phone: '13985000000',
+          passwordHash: hash,
+        },
+      }),
       raw.user.create({
         data: {
           orgId: org1Id,
           role: 'teacher',
           name: 'S4张老师',
           phone: '13985000001',
+          passwordHash: hash,
+        },
+      }),
+      raw.user.create({
+        data: {
+          orgId: org1Id,
+          role: 'teacher',
+          name: 'S4非本班李老师',
+          phone: '13985000002',
           passwordHash: hash,
         },
       }),
@@ -178,10 +202,11 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         },
       }),
     ]);
+    t1Id = t1.id;
     s1Id = s1.id;
     s2Id = s2.id;
 
-    // 图谱与知识点（含嵌套分数、根号、化学式与《53》侧栏）
+    // 图谱与知识点（含嵌套分数、根号、HTML <table>、\xlongequal{点燃}、AB//CD、m$^2$、\mathrm{kg/m^3}）
     const mathGraph = await raw.kpGraph.create({
       data: {
         orgId: org1Id,
@@ -196,14 +221,19 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         orgId: org1Id,
         graphId: mathGraph.id,
         code: 'S4-MATH-01',
-        name: '一元二次方程求根公式',
+        name: '一元二次方程与几何平行综合',
         level: 3,
         category: '知识点',
         grade: '九上',
         chapter: '一元二次方程',
-        summary: '求根公式：$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$',
+        summary: '求根公式：$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$，平行判定：$AB//CD$',
         content:
-          '判别式定义：$\\Delta = b^2 - 4ac$\n当 $\\Delta \\ge 0$ 时，方程解为 $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$。\n易错提示：必须先化为标准形式 $ax^2 + bx + c = 0$（$a \\neq 0$）。',
+          '判别式定义：$\\Delta = b^2 - 4ac$，面积单位 20 m$^2$，水密度 $\\rho = 1.0 \\times 10^3\\ \\mathrm{kg/m^3}$。\n' +
+          '几何平行记法：已知直线 $AB//CD$ 且 $l_1//l_2$，圆弧记作 $\\overset{\\frown}{AB}$。\n' +
+          '[图:math_p182_g1]\n' +
+          '<table><tr><th colspan="2">根的判别式对比</th><th>实数根情况</th></tr>' +
+          '<tr><td rowspan="2">有实根</td><td>$\\Delta > 0$</td><td>两个不相等实根 $-a\\sqrt{a}$</td></tr>' +
+          '<tr><td>$\\Delta = 0$</td><td>两个相等实根 $x_1 = x_2 = -\\frac{b}{2a}$</td></tr></table>',
         meta: {
           stars: 5,
           freq: '高频',
@@ -213,8 +243,8 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
             {
               no: 1,
               kind: '易错',
-              title: '忽视二次项系数非零',
-              body: '应用求根公式前务必确认 $a \\neq 0$ 且判别式 $\\Delta \\ge 0$。',
+              title: '忽视二次项系数非零与空根号符号',
+              body: '应用求根公式前务必确认 $a \\neq 0$，二次根号写作 $\\sqrt{\\ }$。',
             },
           ],
           quickCheck: {
@@ -246,7 +276,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     });
     kpNode2Id = Number(node2.id);
 
-    // 题目：含嵌套分数、根号、\ce 化学式及 [1]/#/* 干扰字符
+    // 题目 1：含嵌套分数、根号、平行符号 AB//CD、混合上下标 cm$^2$ 及 kb53 真实题图回退
     const q1 = await raw.question.create({
       data: {
         orgId: org1Id,
@@ -255,7 +285,19 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         stage: '初中',
         subject: '数学',
         stemLatex:
-          '[1] 已知方程 $x^2 - 4x + 1 = 0$，则嵌套分式 $\\frac{\\frac{1}{x_1} + \\frac{1}{x_2}}{\\sqrt{x_1^2 + x_2^2}}$ 与根号 $\\sqrt[3]{8}$ 的对应求解正确的是（  ）',
+          '[1] 如图，$AB//CD$，面积为 12 cm$^2$，已知方程 $x^2 - 4x + 1 = 0$，则嵌套分式 $\\frac{\\frac{1}{x_1} + \\frac{1}{x_2}}{\\sqrt{x_1^2 + x_2^2}}$ 与根号 $\\sqrt[3]{8}$ 的对应求解正确的是（  ）',
+        figures: [
+          {
+            ossKey: `question_figure/${Number(org1Id)}/kb53/math_p182_g1.jpg`,
+            position: 0,
+            anchor: { target: 'stem' },
+          },
+          {
+            ossKey: `question_figure/${Number(org1Id)}/kb53/chem_p011_g1.jpg`,
+            position: 1,
+            anchor: { target: 'analysis' },
+          },
+        ],
         answer: { choice: 'A' },
         rubric: [{ step: 1, desc: '先求 $x_1+x_2=4, x_1 x_2=1$ 再代入化简', score: 5 }],
         analysisLatex: '由韦达定理得 $x_1 + x_2 = 4$，$x_1 x_2 = 1$，故 $x_1^2 + x_2^2 = 14$。',
@@ -265,6 +307,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         status: 'published',
       },
     });
+    q1Id = Number(q1.id);
     await raw.questionOption.createMany({
       data: [
         { orgId: org1Id, questionId: q1.id, label: 'A', contentLatex: '$\\frac{4}{\\sqrt{14}}$', isCorrect: true },
@@ -277,6 +320,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       data: { orgId: org1Id, questionId: q1.id, nodeId: node1.id },
     });
 
+    // 题目 2：含 \xlongequal{点燃}、\xrightarrow{\triangle}、\mathrm{A_mB_n}、\mathrm{kg/m^3}、\ce 化学式
     const q2 = await raw.question.create({
       data: {
         orgId: org1Id,
@@ -285,7 +329,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         stage: '初中',
         subject: '化学',
         stemLatex:
-          '实验室用大理石与稀盐酸制取气体，写出化学方程式 $\\ce{CaCO3 + 2HCl -> ?}$，并说明离子检验 $\\ce{SO4^2- + Ba^2+ -> BaSO4 v}$。（含 #特殊符号 *测试*）',
+          '已知镁燃烧 $2\\mathrm{Mg} + \\mathrm{O_2} \\xlongequal{点燃} 2\\mathrm{MgO}$，高锰酸钾受热 $2\\mathrm{KMnO_4} \\xrightarrow{\\triangle} \\mathrm{K_2MnO_4} + \\mathrm{MnO_2} + \\mathrm{O_2}\\uparrow$，化合物通式 $\\mathrm{A_mB_n}$，气体密度 $1.43\\ \\mathrm{kg/m^3}$。写出大理石与稀盐酸制取气体的方程式 $\\ce{CaCO3 + 2HCl -> ?}$。（含 #特殊符号 *测试*）',
         answer: { referenceLatex: '$\\ce{CaCO3 + 2HCl = CaCl2 + H2O + CO2 ^}$' },
         rubric: [
           { step: 1, desc: '正确书写反应物与生成物化学式', score: 3 },
@@ -300,7 +344,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       data: { orgId: org1Id, questionId: q2.id, nodeId: node2.id },
     });
 
-    // 试卷、课程、作业与学生错题记录
+    // 试卷、课程（仅 s1 属于 t1 执教的活跃班级，s2 未入班，t1Other 未执教 s1）
     const paper = await raw.paper.create({
       data: {
         orgId: org1Id,
@@ -414,7 +458,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       },
     });
 
-    // 自适应诊断会话（含 rootGaps、posterior、recommendedPath）
+    // 自适应诊断会话（含已测节点 + 未测中立先验节点 0.50，验证未测节点过滤）
     const diagSession = await raw.diagnosisSession.create({
       data: {
         orgId: org1Id,
@@ -429,7 +473,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
             questionId: Number(q1.id),
             kpNodeId: kpNode1Id,
             kpCode: 'S4-MATH-01',
-            kpName: '一元二次方程求根公式',
+            kpName: '一元二次方程与几何平行综合',
             isCorrect: false,
             timeSpentSec: 45,
           },
@@ -437,12 +481,14 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         posterior: {
           [String(kpNode1Id)]: 0.32,
           [String(kpNode2Id)]: 0.58,
+          '999901': 0.5,
+          '999902': 0.5,
         },
         rootGaps: [
           {
             rootNodeId: kpNode1Id,
             rootCode: 'S4-MATH-01',
-            rootName: '一元二次方程求根公式',
+            rootName: '一元二次方程与几何平行综合',
             prob: 32,
             affectedNodes: [
               { nodeId: kpNode2Id, code: 'S4-MATH-02', name: '根与系数的关系（韦达定理）' },
@@ -455,7 +501,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
             seq: 1,
             nodeId: kpNode1Id,
             code: 'S4-MATH-01',
-            name: '一元二次方程求根公式',
+            name: '一元二次方程与几何平行综合',
             prob: 32,
             hasDualLesson: true,
           },
@@ -473,7 +519,9 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     });
     diagnosisSession1Id = Number(diagSession.id);
 
+    admin1Token = await login(admin1.phone!, TEST_PASS);
     teacher1Token = await login(t1.phone!, TEST_PASS);
+    teacher1OtherToken = await login(t1Other.phone!, TEST_PASS);
     teacher2Token = await login(t2.phone!, TEST_PASS);
     s1Token = await loginStudentById(http, s1.id);
     s2Token = await loginStudentById(http, s2.id);
@@ -488,9 +536,9 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     rmSync(UPLOAD_ROOT, { recursive: true, force: true });
   });
 
-  // ================= 1. 教师导出讲义（学生挖空版 A4 + 教师红字详案 B5） =================
+  // ================= 1. 教师导出讲义（含 <table> / \xlongequal / AB//CD / m$^2$ / \mathrm{kg/m^3} / 题图）与 S-6 详案续签防护 =================
 
-  it('教师导出 lesson_student_blank（A4）与 lesson_teacher_key（B5，含 \\frac / \\sqrt / \\ce）并真实下载校验 %PDF-', async () => {
+  it('教师导出 lesson_student_blank（A4）与 lesson_teacher_key（B5）编译 0 降级，且学生对详案 ossKey 调 /uploads/view-url 返回 403', async () => {
     const blankRes = await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(teacher1Token))
@@ -503,21 +551,27 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     const blank = blankRes.body.data as HandoutPdfResultDto;
     expect(blank.kind).toBe('lesson_student_blank');
     expect(blank.paperSize).toBe('A4');
+    expect(blank.degraded).toBe(false);
+    expect(blank.degradedQuestionIds).toEqual([]);
     expect(blank.pageCount).toBeGreaterThanOrEqual(1);
-    expect(blank.ossKey).toMatch(new RegExp(`^resource/${Number(org1Id)}/handouts/[a-f0-9]+\\.pdf$`));
+    expect(blank.ossKey).toMatch(
+      new RegExp(`^resource/${Number(org1Id)}/handouts/[a-f0-9]+\\.pdf$`),
+    );
     expect(blank.qrAnchorCode).toMatch(/^JY-H1-KP-/);
     expect(blank.filename).toContain('.pdf');
-    await downloadAndAssertPdf(blank.downloadUrl);
+    const blankBuf = await downloadAndAssertPdf(blank.downloadUrl);
+    // 确认题干题图已被真实内联印入 PDF（含 /Subtype /Image XObject）
+    expect(blankBuf.toString('latin1')).toContain('/Image');
 
-    // 验证 ossKey 可通过 GET /uploads/view-url 合法换取签名直链
-    const viewRes = await request(http)
+    // 学生挖空版 resource/* ossKey：教师与同机构学生均可正常换签
+    const blankViewRes = await request(http)
       .get('/api/v1/uploads/view-url')
       .query({ ossKey: blank.ossKey })
-      .set(auth(teacher1Token))
+      .set(auth(s1Token))
       .expect(200);
-    await downloadAndAssertPdf(viewRes.body.data.url);
+    await downloadAndAssertPdf(blankViewRes.body.data.url);
 
-    // 教师红字详案 B5（同时传 kpNodeIds 与 paperId，含复杂嵌套分数/根号/化学方程式）
+    // 教师红字详案 B5（同时传 kpNodeIds 与 paperId，覆盖 <table>、\xlongequal{点燃}、AB//CD、m$^2$、\mathrm{kg/m^3} 与解析图）
     const keyRes = await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(teacher1Token))
@@ -531,14 +585,34 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     const key = keyRes.body.data as HandoutPdfResultDto;
     expect(key.kind).toBe('lesson_teacher_key');
     expect(key.paperSize).toBe('B5');
+    expect(key.degraded).toBe(false);
+    expect(key.degradedQuestionIds).toEqual([]);
     expect(key.pageCount).toBeGreaterThanOrEqual(1);
+    expect(key.ossKey).toMatch(
+      new RegExp(`^handout_teacher/${Number(org1Id)}/handouts/[a-f0-9]+\\.pdf$`),
+    );
     expect(key.qrAnchorCode).toMatch(/^JY-H2-/);
     await downloadAndAssertPdf(key.downloadUrl);
+
+    // S-6：教师与管理员对 handout_teacher/* 调 /uploads/view-url 返回 200
+    const teacherKeyView = await request(http)
+      .get('/api/v1/uploads/view-url')
+      .query({ ossKey: key.ossKey })
+      .set(auth(teacher1Token))
+      .expect(200);
+    await downloadAndAssertPdf(teacherKeyView.body.data.url);
+
+    // S-6：同机构学生对 lesson_teacher_key 的 ossKey 调 /uploads/view-url 严禁换签 → 403
+    await request(http)
+      .get('/api/v1/uploads/view-url')
+      .query({ ossKey: key.ossKey })
+      .set(auth(s1Token))
+      .expect(403);
   });
 
-  // ================= 2. 学生导出诊断报告与专属二维码错题本 =================
+  // ================= 2. 学生/本班教师/管理员导出诊断报告与专属二维码错题本 =================
 
-  it('学生导出本人的 diagnosis_report 与 student_wrong_booklet → 真实可下载 %PDF-（错题本含答案附录 >= 2 页）', async () => {
+  it('学生、本班教师与本机构管理员导出 diagnosis_report / student_wrong_booklet → degraded: false 且真实可下载 %PDF-', async () => {
     const diagRes = await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(s1Token))
@@ -550,7 +624,9 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       .expect(200);
     const diag = diagRes.body.data as HandoutPdfResultDto;
     expect(diag.kind).toBe('diagnosis_report');
+    expect(diag.degraded).toBe(false);
     expect(diag.pageCount).toBeGreaterThanOrEqual(1);
+    expect(diag.pageCount).toBeLessThanOrEqual(3);
     expect(diag.qrAnchorCode).toMatch(new RegExp(`^JY-DR-${diagnosisSession1Id}-`));
     await downloadAndAssertPdf(diag.downloadUrl);
 
@@ -564,34 +640,103 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       .expect(200);
     const wb = wbRes.body.data as HandoutPdfResultDto;
     expect(wb.kind).toBe('student_wrong_booklet');
+    expect(wb.degraded).toBe(false);
     expect(wb.pageCount).toBeGreaterThanOrEqual(2);
     expect(wb.qrAnchorCode).toMatch(new RegExp(`^JY-WB-${Number(org1Id)}-${Number(s1Id)}-`));
     await downloadAndAssertPdf(wb.downloadUrl);
 
-    // 教师导出本机构学生 s1 的诊断报告与错题本同样成功
+    // 本班教师导出本班学生 s1 的化学错题本（验证 C-6 学科下推过滤与 S-4 授课关系放行）
     const tWbRes = await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(teacher1Token))
       .send({
         kind: 'student_wrong_booklet',
         studentId: Number(s1Id),
-        subject: '数学',
+        subject: '化学',
       })
       .expect(200);
+    expect((tWbRes.body.data as HandoutPdfResultDto).degraded).toBe(false);
     expect((tWbRes.body.data as HandoutPdfResultDto).pageCount).toBeGreaterThanOrEqual(2);
     await downloadAndAssertPdf(tWbRes.body.data.downloadUrl);
 
-    // 无错题学生 s2 导出错题本不报错，生成清零纪念页 + 附录页 (>= 2 页)
+    // 本机构管理员可导出未入班学生 s2 的错题本
+    const adminWbRes = await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(admin1Token))
+      .send({
+        kind: 'student_wrong_booklet',
+        studentId: Number(s2Id),
+      })
+      .expect(200);
+    expect((adminWbRes.body.data as HandoutPdfResultDto).degraded).toBe(false);
+    expect((adminWbRes.body.data as HandoutPdfResultDto).pageCount).toBeGreaterThanOrEqual(2);
+
+    // 无错题学生 s2 本人导出错题本生成清零纪念页 + 附录页 (>= 2 页)
     const emptyWbRes = await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(s2Token))
       .send({ kind: 'student_wrong_booklet' })
       .expect(200);
+    expect((emptyWbRes.body.data as HandoutPdfResultDto).degraded).toBe(false);
     expect((emptyWbRes.body.data as HandoutPdfResultDto).pageCount).toBeGreaterThanOrEqual(2);
     await downloadAndAssertPdf(emptyWbRes.body.data.downloadUrl);
   });
 
-  // ================= 3. 角色与跨生/跨租户门禁 =================
+  // ================= 3. D-8 单题级局部降级验证 =================
+
+  it('单题级局部降级：极端未闭合非法公式仅降级故障单题并返回 degraded: true 与 degradedQuestionIds', async () => {
+    const brokenQ = await raw.question.create({
+      data: {
+        orgId: org1Id,
+        ownerId: t1Id,
+        type: 'single',
+        stage: '初中',
+        subject: '数学',
+        // 故意构造根号函数内未闭合括号极端非法公式触发 Typst 语法报错
+        stemLatex: '极端损坏测试题：$\\sqrt{(}$',
+        answer: { choice: 'A' },
+        options: {
+          create: [
+            { orgId: org1Id, label: 'A', contentLatex: '$1$', isCorrect: true },
+            { orgId: org1Id, label: 'B', contentLatex: '$2$', isCorrect: false },
+          ],
+        },
+        status: 'published',
+      },
+    });
+    const mixedPaper = await raw.paper.create({
+      data: {
+        orgId: org1Id,
+        creatorId: t1Id,
+        name: 'Stage4 · 单题局部降级验证卷',
+        type: 'practice',
+        totalScore: 10,
+        status: 'published',
+      },
+    });
+    await raw.paperQuestion.createMany({
+      data: [
+        { orgId: org1Id, paperId: mixedPaper.id, questionId: BigInt(q1Id), seq: 1, score: 5 },
+        { orgId: org1Id, paperId: mixedPaper.id, questionId: brokenQ.id, seq: 2, score: 5 },
+      ],
+    });
+
+    const res = await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(teacher1Token))
+      .send({
+        kind: 'lesson_student_blank',
+        paperId: Number(mixedPaper.id),
+      })
+      .expect(200);
+
+    const data = res.body.data as HandoutPdfResultDto;
+    expect(data.degraded).toBe(true);
+    expect(data.degradedQuestionIds).toEqual([Number(brokenQ.id)]);
+    await downloadAndAssertPdf(data.downloadUrl);
+  });
+
+  // ================= 4. 角色、S-4 非本班教师、跨生与跨租户门禁 =================
 
   it('角色越权门禁：未登录 → 401；学生导出教师/学生讲义 → 403；参数缺失 → 400', async () => {
     await request(http)
@@ -631,7 +776,27 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       .expect(400);
   });
 
-  it('跨生与跨租户隔离：学生 B 查学生 A 报告/错题本 → 404；机构 2 教师/学生查机构 1 全部资源 → 404', async () => {
+  it('S-4 非本班教师与跨生/跨租户隔离：非本班教师查同机构学生报告/错题本 → 404；跨生与跨租户 → 404', async () => {
+    // S-4: 同机构非本班教师 t1Other 试图导出 s1 的诊断报告与错题本 → 404
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(teacher1OtherToken))
+      .send({ kind: 'diagnosis_report', diagnosisSessionId: diagnosisSession1Id })
+      .expect(404);
+
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(teacher1OtherToken))
+      .send({ kind: 'student_wrong_booklet', studentId: Number(s1Id) })
+      .expect(404);
+
+    // S-4: t1 试图导出未选修本人课程的同机构学生 s2 错题本 → 404
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(teacher1Token))
+      .send({ kind: 'student_wrong_booklet', studentId: Number(s2Id) })
+      .expect(404);
+
     // 同机构学生 s2 试图导出 s1 的诊断报告与错题本 → 404
     await request(http)
       .post('/api/v1/handouts/pdf')

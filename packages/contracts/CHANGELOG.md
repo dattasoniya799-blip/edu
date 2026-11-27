@@ -292,3 +292,10 @@
 - [schema,迁移0009] `0009_diagnosis_sessions` 新建 `diagnosis_sessions` 多租户表(承载检测范围、作答轨迹、BKT+DAG 后验掌握分布、根源前置断点链与推荐学习路径);C-5 纸质讲义 PDF 走本地签名存储卷,无新表。
 - [契约 C-4] 新增 `DiagnosisStatus`、`MasteryBand`、`DiagnosisNextStateDto`、`DiagnosisReportDto`、`DiagnosisSessionSummaryDto` 及 6 个端点:`GET/POST /student/diagnosis/sessions`、`GET /student/diagnosis/sessions/{id}/state`、`POST /student/diagnosis/sessions/{id}/answer`、`GET /student/diagnosis/sessions/{id}/report`、`GET /diagnosis/students/{studentId}/sessions`(跨生/跨租户严格 404)。
 - [契约 C-5] 新增 `HandoutKind`(`lesson_student_blank | lesson_teacher_key | diagnosis_report | student_wrong_booklet`)、`HandoutPaperSize`(`A4 | B5`)、`GenerateHandoutReq`、`HandoutPdfResultDto` 及 `POST /handouts/pdf`(支持四角光学定位锚点与页面专属二维码,学生仅限导出本人诊断报告与错题本)。
+
+## [2026-11-27,经用户批准,task/fix-audit-all] 独立代码审查整改:防作弊收口、错因暂存、Graph-CAT 未测态与讲义单题降级契约
+- 批准依据:用户确认审查报告整改方案(1. 自学页排除在途作业且单题自测后揭晓解析; 2. 教师查看诊断/错题册收紧至授课班级学生; 3. 四项新功能登记 `feature-catalog` 默认 `ga`)。
+- [schema,迁移0010] `grading_records` 新增 `error_cause`(未出分暂存教师错因,finalize 再入错题本);`wrong_book_entries` 新增 `last_redo_assignment_id`(防同张复考单重复计次消错);`review_cards` 新增 `learning_steps` 持久化 `ts-fsrs` 学习步;对齐 0006/0008/0009 时间列为 `TIMESTAMP(3)`。
+- [契约·防作弊与自学] `GET /student/kp/{nodeId}/hub` 学生角色排除在途作业题并置空 `correctAnswer/analysis*`;新增 `POST /student/kp/{nodeId}/examples/{questionId}/check` 支持典例提交自测后返回判分与解析;`GET /student/kp/catalog` 支持 `grade/chapter/limit` 与 `chapters/total` 汇总。
+- [契约·批改与闪卡] `PUT /grading/answers/{id}/review` 允许 `errorCause: null` 显式清除教师错因,`GradingItemDto` 新增只读 `studentErrorCause`;`ReviewCardDto` 增可选 `questionType/options/figures` 供错题闪卡正面完整审题;提升 `AiQaRequestDto` 入契约包。
+- [契约·双模与诊断讲义] `UnifiedLessonScriptDto` 增 `source?: 'llm' | 'template'`,新增 `PUT /lecture/kp-lessons/{id}` 保存草稿微调;`MasteryBand` 增 `'untested'` 未测态,`POST /student/diagnosis/sessions/{id}/answer` 支持 `skipped: true`("我不会"),`lastFeedback` 作答中不再下发答案;`HandoutPdfResultDto` 增 `degraded` 与 `degradedQuestionIds`。

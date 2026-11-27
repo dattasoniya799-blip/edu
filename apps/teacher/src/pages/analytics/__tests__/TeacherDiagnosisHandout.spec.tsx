@@ -226,6 +226,83 @@ describe('Stage 4 · 教师端出版级双版讲义 PDF 导出与学生 Graph-CA
     });
     expect(dialog.textContent).toContain('GraphCAT诊断报告-数学-吴佳怡-会话9001-A4.pdf');
     expect(dialog.textContent).toContain('JY-DR-9001-A4');
+    expect(dialog.textContent).toContain('有效期 10 分钟');
     expect(dialog.querySelector('a[download]')?.textContent).toContain('打开 / 下载 PDF');
+  });
+
+  it('C-6：适配 MasteryBand=untested 未测节点不计入薄弱，以及 HandoutPdfResultDto.degraded 温和提示', async () => {
+    server.use(
+      http.get('*/api/v1/student/diagnosis/sessions/:id/report', () =>
+        HttpResponse.json({
+          code: 0,
+          message: 'ok',
+          data: {
+            sessionId: 9001,
+            studentId: 6,
+            studentName: '吴佳怡',
+            subject: '数学',
+            status: 'completed',
+            scope: { subject: '数学', maxQuestions: 8, candidateNodeCount: 2 },
+            answeredCount: 1,
+            correctCount: 1,
+            totalDurationSec: 60,
+            overallScore: 85,
+            startedAt: '2026-06-10T09:10:00.000Z',
+            completedAt: '2026-06-10T09:11:00.000Z',
+            nodes: [
+              {
+                nodeId: 401,
+                code: 'MATH-KB-11-01-K01',
+                name: '平面直角坐标系与点的坐标',
+                chapter: '第十一章',
+                prob: 85,
+                band: 'mastered',
+                testedDirect: true,
+              },
+              {
+                nodeId: 499,
+                code: 'MATH-KB-12-99-K01',
+                name: '拓展未抽测节点',
+                chapter: '第十二章',
+                prob: 50,
+                band: 'untested',
+                testedDirect: false,
+              },
+            ],
+            rootGaps: [],
+            recommendedPath: [],
+            history: [],
+          },
+        }),
+      ),
+      http.post('*/api/v1/handouts/pdf', async ({ request }) => {
+        const body = (await request.json()) as GenerateHandoutReq;
+        return HttpResponse.json({
+          code: 0,
+          message: 'ok',
+          data: {
+            ...buildHandoutPdfMock(body),
+            degraded: true,
+            degradedQuestionIds: [12, 18],
+          },
+        });
+      }),
+    );
+
+    const host = await mountElement(<AnalyticsPage />);
+    await click(buttonByText(host, '吴佳怡'));
+    await click(buttonByText(host, '查看断点报告'));
+
+    const dialog = host.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('1 个已评估节点');
+    expect(dialog.textContent).toContain('另有 1 个节点未抽测（不计入薄弱）');
+    expect(dialog.textContent).toContain('本轮未覆盖抽测');
+
+    await click(buttonByText(dialog, '导出诊断报告 PDF'));
+    expect(dialog.querySelector('[data-testid="handout-degraded-notice"]')?.textContent).toContain(
+      '温和提示',
+    );
+    expect(dialog.textContent).toContain('#12、#18');
+    expect(dialog.textContent).toContain('有效期 10 分钟');
   });
 });

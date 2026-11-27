@@ -1,12 +1,12 @@
 /**
  * Stage 3 C-3 验收套件（后端同源双模课、讲题剧本、自学中心防作弊门禁与课堂 WS 控场）：
- * 1. 教师生成知识点双模课 → 校验 8 母版字段、guideStyle、白板同源卡、ai_calls(feature='lecture') 记账
- *    → 教师 preview=true 可预览草稿，学生此时读 lesson=null → 教师发布 → 学生 catalog & hub 可读完整剧本、前置边与母题
- * 2. 教师生成并发布讲题剧本（首张必为 problem_3color）→ 学生交卷前调 explainer 返 403 防作弊 → 交卷后返 200
+ * 1. 教师生成知识点双模课 → 校验 8 母版字段、真实实验模板 ID、真题秒测、草稿微调保存与创建者归属门禁
+ * 2. 教师发布双模课（已发布修改派生新版本）→ 学生 catalog(total/chapters) & hub（排除在途作业题 + 置空答案/解析图）
+ *    → 单题自测 /check：非在途典例返 200 判分与解析，在途未结作业题返 403 防作弊
  * 3. 学生 /ai/qa 携带 kpNodeId/slideSeq/beatSeq 举手追问 → SSE 流式返回 + ai_calls 记账
- * 4. 实时课堂 WS：lecture 环节挂已发布双模课 kpNodeId → class:join 快照下发 dualLessons
- *    → 教师发 view_mode 控制 → 学生收到广播且断线重连快照保留 viewMode/viewPolicy/slideSeq/beatSeq
- * 5. 跨租户 404 全覆盖（org2 教师/学生访问 org1 的 nodeId/lessonId/questionId/explainerId 全返 404）
+ * 4. 教师生成并发布讲题剧本（首张必为 problem_3color）→ 学生交卷前调 explainer 返 403 → 交卷出分后返 200
+ * 5. 实时课堂 WS：class:join 快照下发 dualLessons → 教师 view_mode 广播与重连保留 → 教师断线超时自动释放 student_free
+ * 6. 跨租户 404 全覆盖
  */
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
@@ -14,12 +14,14 @@ import type { AddressInfo } from 'net';
 import { io as ioc, Socket } from 'socket.io-client';
 import request from 'supertest';
 import type {
+  CheckKpExampleResultDto,
   ClassSnapshot,
   KpLessonDto,
   QuestionExplainerDto,
   SlideGuideStyle,
   SlideTemplateCode,
   StudentKpCatalogItemDto,
+  StudentKpChapterSummaryDto,
   StudentKpHubDto,
 } from '@jingyun/contracts';
 import { hashPassword } from '../src/auth/password.util';
@@ -42,6 +44,9 @@ const VALID_TEMPLATES = new Set<SlideTemplateCode>([
 const VALID_GUIDES = new Set<SlideGuideStyle>(['circle', 'laser', 'accent_bar']);
 
 async function cascadeDeleteOrg(orgId: bigint): Promise<void> {
+  await raw.featureAccess.deleteMany({ where: { orgId } });
+  await raw.featureFlag.deleteMany({ where: { orgId } });
+  await raw.diagnosisSession.deleteMany({ where: { orgId } });
   await raw.kpLesson.deleteMany({ where: { orgId } });
   await raw.questionExplainer.deleteMany({ where: { orgId } });
   await raw.reviewCard.deleteMany({ where: { orgId } });
@@ -84,6 +89,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
   let org1Id: bigint;
   let org2Id: bigint;
   let teacher1Token: string;
+  let teacher1OtherToken: string;
   let teacher2Token: string;
   let student1Token: string;
   let student2Token: string;
@@ -92,6 +98,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
   let phyNodeId: number;
   let phyNextNodeId: number;
   let lessonId: number;
+  let freeExampleQuestionId: number;
   let questionId: number;
   let explainerId: number;
   let homeworkAssignmentId: number;
@@ -99,6 +106,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
 
   const sockets: Socket[] = [];
   const CLS_PREFIX = process.env.CLS_REDIS_PREFIX ?? 'a6:';
+  const prevGraceEnv = process.env.CLS_TEACHER_DISCONNECT_GRACE_MS;
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
@@ -155,6 +163,8 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     });
 
   beforeAll(async () => {
+    process.env.CLS_TEACHER_DISCONNECT_GRACE_MS = '350';
+
     const stale = await raw.org.findMany({
       where: { name: { in: [ORG1_NAME, ORG2_NAME] } },
       select: { id: true },
@@ -192,13 +202,22 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     });
     org2Id = org2.id;
 
-    const [t1, s1, t2, s2] = await Promise.all([
+    const [t1, t1Other, s1, t2, s2] = await Promise.all([
       raw.user.create({
         data: {
           orgId: org1Id,
           role: 'teacher',
           name: 'S3教师1',
           phone: '13983000001',
+          passwordHash: hash,
+        },
+      }),
+      raw.user.create({
+        data: {
+          orgId: org1Id,
+          role: 'teacher',
+          name: 'S3同机构教师B',
+          phone: '13983000002',
           passwordHash: hash,
         },
       }),
@@ -274,8 +293,10 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
         grade: '初二',
         chapter: '第十章 浮力',
         section: '10.2',
-        summary: '浸在液体中的物体所受浮力大小等于它排开液体的重力，公式为 $F_{\\text{浮}}=\\rho_{\\text{液}}gV_{\\text{排}}$。',
-        content: '1. 阿基米德原理：$F_{\\text{浮}}=G_{\\text{排}}=\\rho_{\\text{液}}gV_{\\text{排}}$。\n2. $V_{\\text{排}}$ 是排开液体的体积，不一定等于物体总体积。\n3. 同样适用于气体中的浮力计算。',
+        summary:
+          '浸在液体中的物体所受浮力大小等于它排开液体的重力，公式为 $F_{\\text{浮}}=\\rho_{\\text{液}}gV_{\\text{排}}$。',
+        content:
+          '1. 阿基米德原理：$F_{\\text{浮}}=G_{\\text{排}}=\\rho_{\\text{液}}gV_{\\text{排}}$。\n2. $V_{\\text{排}}$ 是排开液体的体积，不一定等于物体总体积。\n3. 同样适用于气体中的浮力计算。',
         meta: {
           stars: 5,
           freq: '高频必考',
@@ -349,7 +370,48 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
       ],
     });
 
-    // 创建关联题目 + 试卷 + 作业
+    // 1) 非在途《53》基础典例题（带题干图与解析图，不在任何未结作业中）
+    const qFree = await raw.question.create({
+      data: {
+        orgId: org1Id,
+        ownerId: t1.id,
+        type: 'single',
+        stage: '初中',
+        subject: '物理',
+        chapter: '浮力',
+        stemLatex: '同一铁球先后浸没在清水和浓盐水中，在哪种液体中所受浮力更大？（ ）',
+        figures: [
+          {
+            ossKey: `question_figure/${Number(org1Id)}/kb53/phy_stem_demo.jpg`,
+            position: 0,
+            anchor: { target: 'stem' },
+          },
+          {
+            ossKey: `question_figure/${Number(org1Id)}/kb53/phy_ana_demo.jpg`,
+            position: 1,
+            anchor: { target: 'analysis' },
+          },
+        ],
+        answer: { choice: 'C' },
+        analysisLatex: '浸没时 $V_{\\text{排}}$ 相同，浓盐水密度更大，故在浓盐水中浮力更大。',
+        difficulty: 1,
+        status: 'published',
+      },
+    });
+    freeExampleQuestionId = Number(qFree.id);
+    await raw.questionOption.createMany({
+      data: [
+        { orgId: org1Id, questionId: qFree.id, label: 'A', contentLatex: '清水中更大', isCorrect: false },
+        { orgId: org1Id, questionId: qFree.id, label: 'B', contentLatex: '一样大', isCorrect: false },
+        { orgId: org1Id, questionId: qFree.id, label: 'C', contentLatex: '浓盐水中更大', isCorrect: true },
+        { orgId: org1Id, questionId: qFree.id, label: 'D', contentLatex: '无法比较', isCorrect: false },
+      ],
+    });
+    await raw.questionTag.create({
+      data: { orgId: org1Id, questionId: qFree.id, nodeId: phyNode.id },
+    });
+
+    // 2) 在途课后作业题 + 试卷 + 作业
     const q = await raw.question.create({
       data: {
         orgId: org1Id,
@@ -358,9 +420,11 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
         stage: '初中',
         subject: '物理',
         chapter: '浮力',
-        stemLatex: '将体积为 $200\\text{cm}^3$ 的实心铁块浸没在水中，下列说法正确的是（$g=10\\text{N/kg}$）（ ）',
+        stemLatex:
+          '将体积为 $200\\text{cm}^3$ 的实心铁块浸没在水中，下列说法正确的是（$g=10\\text{N/kg}$）（ ）',
         answer: { choice: 'B' },
-        analysisLatex: '铁块浸没在水中，$V_{\\text{排}}=V_{\\text{物}}=2\\times 10^{-4}\\text{m}^3$，故 $F_{\\text{浮}}=\\rho_{\\text{水}}gV_{\\text{排}}=2\\text{N}$。',
+        analysisLatex:
+          '铁块浸没在水中，$V_{\\text{排}}=V_{\\text{物}}=2\\times 10^{-4}\\text{m}^3$，故 $F_{\\text{浮}}=\\rho_{\\text{水}}gV_{\\text{排}}=2\\text{N}$。',
         rubric: [
           { step: 1, desc: '确定浸没时 V排 = V物 并换算为立方米', score: 2 },
           { step: 2, desc: '代入阿基米德公式 F浮 = ρ液 g V排 算出 2N', score: 3 },
@@ -475,12 +539,16 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     sessionId = Number(session.id);
 
     teacher1Token = await loginTeacher(t1.phone!);
+    teacher1OtherToken = await loginTeacher(t1Other.phone!);
     teacher2Token = await loginTeacher(t2.phone!);
     student1Token = await loginStudentById(http, s1.id);
     student2Token = await loginStudentById(http, s2.id);
   }, 60000);
 
   afterAll(async () => {
+    if (prevGraceEnv === undefined) delete process.env.CLS_TEACHER_DISCONNECT_GRACE_MS;
+    else process.env.CLS_TEACHER_DISCONNECT_GRACE_MS = prevGraceEnv;
+
     for (const s of sockets) if (s.connected) s.disconnect();
     await app.close();
     const keys = await redis.keys(`${CLS_PREFIX}cls:${sessionId}*`);
@@ -491,7 +559,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     await raw.$disconnect();
   }, 60000);
 
-  it('1. 教师生成知识点双模课（8母版/guideStyle/同源白板卡/ai_calls记账）+ 学生未发布不可见', async () => {
+  it('1. 教师生成双模课（8母版/真题秒测/真实实验ID/草稿微调保存与创建者归属403）+ 学生未发布不可见', async () => {
     const genRes = await request(http)
       .post(`/api/v1/lecture/kp-nodes/${phyNodeId}/generate`)
       .set(auth(teacher1Token))
@@ -508,6 +576,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     const { script } = lesson;
     expect(script.version).toBe(1);
     expect(script.kind).toBe('kp_lesson');
+    expect(script.source).toBe('template');
     expect(script.subject).toBe('物理');
     expect(script.slides.length).toBeGreaterThanOrEqual(5);
 
@@ -515,7 +584,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(templates[0]).toBe('hook_prereq');
     expect(templates).toContain('split_live_lab');
     expect(templates).toContain('misconception_duel');
-    expect(templates).toContain('active_checkpoint'); // meta.quickCheck 触发 T7 秒测
+    expect(templates).toContain('active_checkpoint'); // 挂载真实已发布客观例题触发秒测
     expect(templates[templates.length - 1]).toBe('four_quadrant_summary');
 
     const labSlide = script.slides.find((s) => s.template === 'split_live_lab')!;
@@ -523,10 +592,17 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(labSlide.anim?.stepByBeat).toEqual([0, 4, 10]);
 
     const hookSlide = script.slides[0];
-    expect(hookSlide.prereqChips?.some((c) => c.nodeId === mathPrereqNodeId && c.crossSubject)).toBe(true);
+    expect(
+      hookSlide.prereqChips?.some((c) => c.nodeId === mathPrereqNodeId && c.crossSubject),
+    ).toBe(true);
 
+    // 秒测页使用真实客观题选项，不含伪造干扰项
     const cpSlide = script.slides.find((s) => s.template === 'active_checkpoint')!;
     expect(cpSlide.checkpoint?.options).toHaveLength(4);
+    expect(cpSlide.checkpoint?.correctLabel).toBe('C');
+    expect(
+      cpSlide.checkpoint?.options.some((o) => o.contentLatex.includes('结论相反的常见误判')),
+    ).toBe(false);
 
     for (const s of script.slides) {
       expect(VALID_TEMPLATES.has(s.template)).toBe(true);
@@ -538,6 +614,27 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
         expect(bt.boardCard.bodyLatex.length).toBeGreaterThan(0);
       }
     }
+
+    // 草稿微调保存 PUT /lecture/kp-lessons/:id：创建者 200，同机构非创建者教师 403
+    const saveDraftRes = await request(http)
+      .put(`/api/v1/lecture/kp-lessons/${lessonId}`)
+      .set(auth(teacher1Token))
+      .send({ title: '阿基米德原理 · 草稿微调版', defaultSkin: 'paper' })
+      .expect(200);
+    expect((saveDraftRes.body.data as KpLessonDto).status).toBe('draft');
+    expect((saveDraftRes.body.data as KpLessonDto).title).toBe('阿基米德原理 · 草稿微调版');
+
+    await request(http)
+      .put(`/api/v1/lecture/kp-lessons/${lessonId}`)
+      .set(auth(teacher1OtherToken))
+      .send({ title: '越权修改' })
+      .expect(403);
+
+    await request(http)
+      .put(`/api/v1/lecture/kp-lessons/${lessonId}/publish`)
+      .set(auth(teacher1OtherToken))
+      .send({})
+      .expect(403);
 
     // ai_calls 已记账 feature='lecture'
     const lectureCalls = await raw.aiCall.count({
@@ -566,7 +663,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect((sHubDraft.body.data as StudentKpHubDto).lesson).toBeNull();
   });
 
-  it('2. 教师发布知识点双模课 → 学生 catalog & hub 完整可读（含前置跨学科边与母题）', async () => {
+  it('2. 教师发布双模课 → 学生 catalog & hub 排除在途作业题并置空答案，/check 单题自测 200 且在途题 403', async () => {
     const pubRes = await request(http)
       .put(`/api/v1/lecture/kp-lessons/${lessonId}/publish`)
       .set(auth(teacher1Token))
@@ -575,15 +672,32 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
 
     const pub = pubRes.body.data as KpLessonDto;
     expect(pub.status).toBe('published');
+    expect(pub.version).toBe(1);
     expect(pub.publishedAt).toBeTruthy();
     expect(pub.defaultSkin).toBe('chalk');
     expect(pub.title).toBe('阿基米德原理 · 精品双模课');
 
+    // 对已发布双模课再次发布修改 → 新建 version=2，不原地篡改历史 v1
+    const pubV2Res = await request(http)
+      .put(`/api/v1/lecture/kp-lessons/${lessonId}/publish`)
+      .set(auth(teacher1Token))
+      .send({ defaultSkin: 'chalk', title: '阿基米德原理 · 精品双模课 v2' })
+      .expect(200);
+    const pubV2 = pubV2Res.body.data as KpLessonDto;
+    expect(pubV2.version).toBe(2);
+    expect(pubV2.id).not.toBe(lessonId);
+    lessonId = pubV2.id;
+
+    // 学生目录支持 grade/chapter/chapters/total
     const catRes = await request(http)
-      .get('/api/v1/student/kp/catalog?subject=物理&keyword=阿基米德')
+      .get('/api/v1/student/kp/catalog?subject=物理&grade=初二&keyword=阿基米德')
       .set(auth(student1Token))
       .expect(200);
     expect(catRes.body.data.subjects).toContain('物理');
+    expect(catRes.body.data.total).toBeGreaterThanOrEqual(1);
+    const chapters = catRes.body.data.chapters as StudentKpChapterSummaryDto[];
+    expect(chapters.some((c) => c.chapter === '第十章 浮力' && c.count >= 2)).toBe(true);
+
     const items = catRes.body.data.items as StudentKpCatalogItemDto[];
     const item = items.find((i) => i.nodeId === phyNodeId);
     expect(item).toBeDefined();
@@ -591,6 +705,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(item!.stars).toBe(5);
     expect(item!.mastery).toBe(78);
 
+    // 学生 hub：排除在途作业题 questionId，仅返回非在途典例 freeExampleQuestionId，且答案/解析/解析图置空
     const hubRes = await request(http)
       .get(`/api/v1/student/kp/${phyNodeId}/hub`)
       .set(auth(student1Token))
@@ -607,9 +722,34 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     });
     expect(hub.nextNodes).toHaveLength(1);
     expect(hub.nextNodes[0].nodeId).toBe(phyNextNodeId);
+
+    expect(hub.examples.some((ex) => ex.questionId === questionId)).toBe(false);
     expect(hub.examples).toHaveLength(1);
-    expect(hub.examples[0].questionId).toBe(questionId);
-    expect(hub.examples[0].correctAnswer).toEqual({ choice: 'B' });
+    expect(hub.examples[0].questionId).toBe(freeExampleQuestionId);
+    expect(hub.examples[0].correctAnswer).toBeNull();
+    expect(hub.examples[0].analysisLatex).toBeNull();
+    expect(hub.examples[0].figures.every((f) => f.anchor?.target !== 'analysis')).toBe(true);
+
+    // 非在途典例调用 /check 自测 → 200 返回判分、标准答案、解析与解析图
+    const checkOkRes = await request(http)
+      .post(`/api/v1/student/kp/${phyNodeId}/examples/${freeExampleQuestionId}/check`)
+      .set(auth(student1Token))
+      .send({ response: { choice: 'C' } })
+      .expect(200);
+    const checkOk = checkOkRes.body.data as CheckKpExampleResultDto;
+    expect(checkOk.questionId).toBe(freeExampleQuestionId);
+    expect(checkOk.judged).toBe(true);
+    expect(checkOk.isCorrect).toBe(true);
+    expect(checkOk.correctAnswer).toEqual({ choice: 'C' });
+    expect(checkOk.analysisLatex).toContain('浓盐水');
+    expect(checkOk.analysisFigures).toHaveLength(1);
+
+    // 在途未完结作业题调用 /check → 403 防作弊拦截
+    await request(http)
+      .post(`/api/v1/student/kp/${phyNodeId}/examples/${questionId}/check`)
+      .set(auth(student1Token))
+      .send({ response: { choice: 'B' } })
+      .expect(403);
   });
 
   it('3. 学生 /ai/qa 携带双模课上下文（kpNodeId/slideSeq/beatSeq）举手追问 SSE 正常返回', async () => {
@@ -629,7 +769,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(res.text).toContain('event: done');
   });
 
-  it('4. 讲题剧本生成/发布（首张 problem_3color）+ 学生交卷前 403 防作弊 → 交卷后 200', async () => {
+  it('4. 讲题剧本生成/发布（首张 problem_3color）+ 学生交卷前 403 防作弊 → 交卷出分后 200', async () => {
     const genRes = await request(http)
       .post(`/api/v1/lecture/questions/${questionId}/generate`)
       .set(auth(teacher1Token))
@@ -639,6 +779,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     explainerId = draftExp.id;
     expect(draftExp.status).toBe('draft');
     expect(draftExp.script.kind).toBe('question_explainer');
+    expect(draftExp.script.source).toBe('template');
     expect(draftExp.script.slides[0].template).toBe('problem_3color');
     expect(draftExp.script.slides[0].blocks[0].marks?.length).toBeGreaterThan(0);
 
@@ -662,7 +803,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
       .set(auth(student1Token))
       .expect(403);
 
-    // 学生开答并交卷
+    // 学生开答并交卷（客观题自动 finalize 出分为 graded）
     const startRes = await request(http)
       .post('/api/v1/student/attempts')
       .set(auth(student1Token))
@@ -682,7 +823,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
       .send({})
       .expect(200);
 
-    // 交卷后再次拉取 → 200 返回完整讲题剧本
+    // 交卷出分后再次拉取 → 200 返回完整讲题剧本
     const sView = await request(http)
       .get(`/api/v1/student/questions/${questionId}/explainer`)
       .set(auth(student1Token))
@@ -691,7 +832,7 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(sView.body.data.explainer?.script.slides[0].template).toBe('problem_3color');
   });
 
-  it('5. 实时课堂 WS：class:join 快照携带 dualLessons + 教师 view_mode 广播与断线重连保留', async () => {
+  it('5. 实时课堂 WS：class:join 快照携带 dualLessons + 教师 view_mode 同步 + 教师断线超时自动释放跟随锁', async () => {
     const stuSock = await connectWs(student1Token);
     const snap1 = await emitAck<ClassSnapshot>(stuSock, 'class:join', { sessionId });
 
@@ -737,6 +878,28 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(snap2.session.mode.viewPolicy).toBe('follow_teacher');
     expect(snap2.session.mode.slideSeq).toBe(2);
     expect(snap2.session.mode.beatSeq).toBe(1);
+
+    // 教师掉线且宽限期内未重连 → 自动降级为 student_free 并广播
+    const autoUnlockP = waitEvent<{
+      action: string;
+      viewMode?: string;
+      viewPolicy?: string;
+      slideSeq?: number;
+      beatSeq?: number;
+    }>(stuSock2, 'class:control', {
+      timeout: 3000,
+      filter: (c) => c.action === 'view_mode' && c.viewPolicy === 'student_free',
+    });
+    teacherSock.disconnect();
+
+    const unlockedEvt = await autoUnlockP;
+    expect(unlockedEvt).toEqual({
+      action: 'view_mode',
+      viewMode: 'board',
+      viewPolicy: 'student_free',
+      slideSeq: 2,
+      beatSeq: 1,
+    });
   });
 
   it('6. 跨租户 404 全覆盖：org2 访问 org1 的 nodeId/lessonId/questionId/explainerId 全返 404', async () => {
@@ -747,6 +910,12 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
 
     await request(http)
       .post(`/api/v1/lecture/kp-nodes/${phyNodeId}/generate`)
+      .set(auth(teacher2Token))
+      .send({})
+      .expect(404);
+
+    await request(http)
+      .put(`/api/v1/lecture/kp-lessons/${lessonId}`)
       .set(auth(teacher2Token))
       .send({})
       .expect(404);
@@ -777,6 +946,12 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     await request(http)
       .get(`/api/v1/student/kp/${phyNodeId}/hub`)
       .set(auth(student2Token))
+      .expect(404);
+
+    await request(http)
+      .post(`/api/v1/student/kp/${phyNodeId}/examples/${freeExampleQuestionId}/check`)
+      .set(auth(student2Token))
+      .send({})
       .expect(404);
 
     await request(http)

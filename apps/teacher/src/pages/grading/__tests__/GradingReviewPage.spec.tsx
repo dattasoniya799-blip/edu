@@ -108,4 +108,60 @@ describe('GradingReviewPage · 教师定错因(errorCause)', () => {
     expect(D.gradingAnswers[0].finalScore).toBe(7);
     expect(D.gradingAnswers[0].errorCause).toBe('calculation');
   });
+
+  it('C-5 / P1-12：只读展示学生自评绝不误交为教师错因，且支持再次点击或清除错因传 null 清空', async () => {
+    D.gradingAnswers[0].errorCause = null;
+    D.gradingAnswers[0].studentErrorCause = 'reading';
+    const host = await mountPage();
+
+    // 只读展示「学生自评：审题失误」，但教师错因胶囊均未选中
+    expect(host.querySelector('[data-testid="student-error-cause-badge"]')?.textContent).toContain(
+      '学生自评：审题失误',
+    );
+    const group = host.querySelector('[role="group"][aria-label="错因定性"]')!;
+    const pills = [...group.querySelectorAll('button')];
+    expect(pills.every((p) => p.getAttribute('aria-pressed') === 'false')).toBe(true);
+
+    // 不选教师错因直接确认打分 → 提交 errorCause: null，绝不把学生自评升级为教师定因
+    const scoreInput = host.querySelector<HTMLInputElement>('input[aria-label="最终得分"]')!;
+    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      nativeSetter.call(scoreInput, '7');
+      scoreInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const submitBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('确认,下一份'),
+    )!;
+    await act(async () => {
+      submitBtn.click();
+    });
+    await settle();
+    expect(D.gradingAnswers[0].errorCause).toBeNull();
+
+    // 预置已标过 errorCause='method'，切回 41 号点击「清除错因」并再次提交 → 显式清空为 null
+    D.gradingAnswers[0].errorCause = 'method';
+    const stu41Tab = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('许诺'),
+    )!;
+    await act(async () => {
+      stu41Tab.click();
+    });
+    await settle();
+
+    const clearBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('清除错因'),
+    )!;
+    expect(clearBtn).toBeTruthy();
+    await act(async () => {
+      clearBtn.click();
+    });
+    const confirmSelfBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('确认'),
+    )!;
+    await act(async () => {
+      confirmSelfBtn.click();
+    });
+    await settle();
+    expect(D.gradingAnswers[0].errorCause).toBeNull();
+  });
 });

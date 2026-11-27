@@ -1,18 +1,26 @@
 /**
  * 环节② 课件讲解(原型 s-class-lecture):分页查看 + 打点小测软提示
  * 课件分页来自 join 快照的 courseware:
- * - 结构化页(title/body/narration,可带小测)按文字渲染;
- * - [2026-09-02 批准·走查 B-2] 教师挂的普通课件以 `resource{type,name,url}`(签名直链)下发,按类型渲染:
- *   image → img;pdf → 内嵌 iframe;video → video;interactive(单文件 HTML)→ 沙箱 iframe(allow-scripts,不许同源);
- *   ppt → 平板无法内嵌,给下载 / 新窗口打开。此前这些资源根本不下发,讲解环节永远「课件暂不可用」。
- * - 都没有 → 降级占位
+ * - 同源双模课剧本优先渲染 DualModeLessonPlayer；当 viewPolicy === 'follow_teacher' 时透传
+ *   externalSlideSeq / externalBeatSeq / lockNavigation={true} 锁定翻页并同步老师画面，
+ *   且在 syncSegments 或 follow_teacher 下隐藏「完成讲解，进入随堂练」防止学生脱离老师进度
+ * - 结构化页(title/body/narration,可带小测)按文字渲染
+ * - 教师挂的普通课件以 `resource{type,name,url}`(签名直链)下发,按类型渲染
  */
-import { useState } from 'react';
+import { useState, type ComponentProps, type ComponentType } from 'react';
 import type { ClassroomViewPolicy, DualViewMode, UnifiedLessonScriptDto } from '@jingyun/contracts';
 import { Button, DualModeLessonPlayer, EmptyState, Tag, TexText, useToast } from '@jingyun/ui';
 import type { ChatMsg } from './machine';
 import { TutorPanel } from './TutorPanel';
 import type { CoursewarePageView } from './types';
+
+type SyncedDualPlayerProps = ComponentProps<typeof DualModeLessonPlayer> & {
+  externalSlideSeq?: number;
+  externalBeatSeq?: number;
+  lockNavigation?: boolean;
+};
+
+const SyncedDualModeLessonPlayer = DualModeLessonPlayer as ComponentType<SyncedDualPlayerProps>;
 
 /** 按资源类型渲染课件正文(签名直链有效期约 10 分钟;过期由页面刷新拿新快照重签) */
 function ResourceView({ res }: { res: NonNullable<CoursewarePageView['resource']> }) {
@@ -51,6 +59,8 @@ export interface LectureSegmentProps {
   dualLesson?: { segmentSeq: number; kpNodeId: number; script: UnifiedLessonScriptDto } | null;
   viewMode?: DualViewMode;
   viewPolicy?: ClassroomViewPolicy;
+  /** 教师开启课堂环节同步 */
+  syncSegments?: boolean;
   onViewModeChange?: (mode: DualViewMode) => void;
   activeSlideSeq?: number;
   activeBeatSeq?: number;
@@ -67,6 +77,7 @@ export function LectureSegment({
   dualLesson,
   viewMode = 'ppt',
   viewPolicy = 'student_free',
+  syncSegments = false,
   onViewModeChange,
   activeSlideSeq,
   activeBeatSeq,
@@ -83,14 +94,21 @@ export function LectureSegment({
   const [showTutor, setShowTutor] = useState(true);
   const [prefill, setPrefill] = useState<{ key: number; text: string } | null>(null);
 
+  const locked = viewPolicy === 'follow_teacher';
+  const lockSegmentAdvance = locked || syncSegments;
+
   if (dualLesson) {
-    const locked = viewPolicy === 'follow_teacher';
+    const syncStepHint =
+      locked && activeSlideSeq != null
+        ? `（第 ${activeSlideSeq} 页${activeBeatSeq != null ? ` · 第 ${activeBeatSeq} 拍` : ''}）`
+        : '';
+
     return (
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-4 py-2.5 shadow-card">
           <div className="flex flex-wrap items-center gap-2">
             <Tag tone={locked ? 'violet' : 'primary'}>
-              {locked ? '🔒 老师控场中 · 画面已同步' : '🧭 自由探索模式'}
+              {locked ? `🔒 老师控场中 · 画面已同步${syncStepHint}` : '🧭 自由探索模式'}
             </Tag>
             <span className="text-[13px] font-bold text-ink">{dualLesson.script.title}</span>
           </div>
@@ -102,25 +120,32 @@ export function LectureSegment({
             >
               {showTutor ? '收起小启助教' : '✦ 展开小启助教'}
             </Button>
-            <Button
-              variant="primary"
-              className="min-h-touch !border-green !bg-green hover:!bg-green"
-              onClick={onDone}
-            >
-              完成讲解,进入随堂练 →
-            </Button>
+            {lockSegmentAdvance ? (
+              <Tag tone="gray">跟随老师进度切环节</Tag>
+            ) : (
+              <Button
+                variant="primary"
+                className="min-h-touch !border-green !bg-green hover:!bg-green"
+                onClick={onDone}
+              >
+                完成讲解,进入随堂练 →
+              </Button>
+            )}
           </div>
         </div>
 
         <div className={`grid items-start gap-4 ${showTutor ? 'grid-cols-1 lg:grid-cols-[1fr_300px]' : 'grid-cols-1'}`}>
-          <DualModeLessonPlayer
+          <SyncedDualModeLessonPlayer
             script={dualLesson.script}
             viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
+            onViewModeChange={locked ? undefined : onViewModeChange}
             viewPolicy={viewPolicy}
             initialSkin={dualLesson.script.defaultSkin}
             activeSlideSeq={locked ? activeSlideSeq : undefined}
             activeBeatSeq={locked ? activeBeatSeq : undefined}
+            externalSlideSeq={locked ? activeSlideSeq : undefined}
+            externalBeatSeq={locked ? activeBeatSeq : undefined}
+            lockNavigation={locked}
             onStepChange={() => onTouch()}
             onAskAi={(ctx) => {
               setShowTutor(true);
@@ -150,10 +175,16 @@ export function LectureSegment({
   if (pages.length === 0) {
     return (
       <div className="mx-auto max-w-[860px] rounded-lg border border-line bg-card p-10 shadow-card">
-        <EmptyState icon="▦" text="课件暂不可用" hint="老师还没有上传本节课件,可以先进入随堂练" />
-        <div className="mt-4 flex justify-center">
-          <Button variant="primary" className="min-h-touch" onClick={onDone}>进入随堂练 →</Button>
-        </div>
+        <EmptyState
+          icon="▦"
+          text="课件暂不可用"
+          hint={lockSegmentAdvance ? '老师正在准备本节课件，请稍候跟随老师进度继续' : '老师还没有上传本节课件,可以先进入随堂练'}
+        />
+        {!lockSegmentAdvance && (
+          <div className="mt-4 flex justify-center">
+            <Button variant="primary" className="min-h-touch" onClick={onDone}>进入随堂练 →</Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -182,6 +213,7 @@ export function LectureSegment({
   };
 
   const finish = () => {
+    if (lockSegmentAdvance) return;
     if (quiz && quizState !== 'right') toast('小测还没答对哦——进入随堂练后可以随时问小启'); // 软提示
     onDone();
   };
@@ -205,9 +237,13 @@ export function LectureSegment({
           <Button className="min-h-touch" disabled={idx === 0} onClick={() => go(-1)}>← 上一页</Button>
           <span className="text-[12.5px] tabular-nums text-ink-2">第 {idx + 1} / {pages.length} 页(本环节节选)</span>
           <Button className="min-h-touch" disabled={idx === pages.length - 1} onClick={() => go(1)}>下一页 →</Button>
-          <Button variant="primary" className="min-h-touch ml-auto !border-green !bg-green hover:!bg-green" onClick={finish}>
-            完成讲解,进入随堂练 →
-          </Button>
+          {lockSegmentAdvance ? (
+            <span className="ml-auto text-xs font-semibold text-ink-3">跟随老师进度切环节</span>
+          ) : (
+            <Button variant="primary" className="min-h-touch ml-auto !border-green !bg-green hover:!bg-green" onClick={finish}>
+              完成讲解,进入随堂练 →
+            </Button>
+          )}
         </div>
       </div>
 

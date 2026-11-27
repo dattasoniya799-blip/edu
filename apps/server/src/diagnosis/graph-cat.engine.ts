@@ -3,6 +3,7 @@ import type {
   DiagnosisPathItemDto,
   DiagnosisRootGapDto,
   MasteryBand,
+  QuestionType,
 } from '@jingyun/contracts';
 
 export interface GraphCatNodeInput {
@@ -12,6 +13,10 @@ export interface GraphCatNodeInput {
   chapter: string | null;
   questionIds: number[];
   priorMastery?: number | null;
+  /** 本章/目标范围种子节点为 true，纯上游回溯辅助前置节点为 false（未传默认 true） */
+  isSeedTarget?: boolean;
+  /** 距离种子节点的上游先修跳数：0=种子，1=直接前置，2=二级前置 */
+  hopDist?: number;
 }
 
 export interface GraphCatEdgeInput {
@@ -21,12 +26,28 @@ export interface GraphCatEdgeInput {
 
 export type PosteriorMap = Record<string, number>;
 
-export const BKT_SLIP = 0.1;
+export const BKT_SLIP = 0.06;
 export const BKT_GUESS = 0.2;
+export const BKT_TRANSIT = 0.1;
 export const PROB_MIN = 0.03;
 export const PROB_MAX = 0.98;
 export const UNCERTAIN_LOW = 0.25;
 export const UNCERTAIN_HIGH = 0.78;
+export const UNTESTED_DELTA_THRESHOLD = 0.05;
+
+export function guessRateForQuestionType(type: QuestionType | string, skipped?: boolean): number {
+  if (skipped) return 0;
+  switch (type) {
+    case 'single':
+      return 0.25;
+    case 'multi':
+      return 0.1;
+    case 'blank':
+      return 0.05;
+    default:
+      return BKT_GUESS;
+  }
+}
 
 export function clampProb(p: number): number {
   if (!Number.isFinite(p)) return 0.5;
@@ -47,6 +68,62 @@ export function toMasteryBand(prob: number): MasteryBand {
 export function binaryEntropy(p: number): number {
   if (p <= 0 || p >= 1) return 0;
   return -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
+}
+
+/**
+ * 有向先修子图裁剪算子（D-3）：
+ * 从匹配的 seedNodeIds 出发，仅沿 prerequisite 反向边（toNodeId -> fromNodeId）向上游回溯最多 maxUpstreamHops 跳，
+ * 严禁向下游扩散或做无向连通分量扩展。
+ */
+export function prunePrerequisiteSubgraph(params: {
+  allNodeIds: number[];
+  seedNodeIds: number[];
+  edges: GraphCatEdgeInput[];
+  maxUpstreamHops?: number;
+}): {
+  candidateNodeIds: number[];
+  candidateEdges: GraphCatEdgeInput[];
+  hopDistMap: Map<number, number>;
+} {
+  const { allNodeIds, seedNodeIds, edges } = params;
+  const maxHops = params.maxUpstreamHops ?? 2;
+  const validSet = new Set(allNodeIds);
+
+  const reversePrereqAdj = new Map<number, number[]>();
+  for (const e of edges) {
+    if (!validSet.has(e.fromNodeId) || !validSet.has(e.toNodeId)) continue;
+    if (e.fromNodeId === e.toNodeId) continue;
+    const list = reversePrereqAdj.get(e.toNodeId) ?? [];
+    list.push(e.fromNodeId);
+    reversePrereqAdj.set(e.toNodeId, list);
+  }
+
+  const hopDistMap = new Map<number, number>();
+  const queue: Array<{ id: number; dist: number }> = [];
+  for (const sid of seedNodeIds) {
+    if (!validSet.has(sid) || hopDistMap.has(sid)) continue;
+    hopDistMap.set(sid, 0);
+    queue.push({ id: sid, dist: 0 });
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    if (cur.dist >= maxHops) continue;
+    for (const prevId of reversePrereqAdj.get(cur.id) ?? []) {
+      if (hopDistMap.has(prevId)) continue;
+      hopDistMap.set(prevId, cur.dist + 1);
+      queue.push({ id: prevId, dist: cur.dist + 1 });
+    }
+  }
+
+  const candidateNodeIds = allNodeIds.filter((id) => hopDistMap.has(id));
+  const candidateSet = new Set(candidateNodeIds);
+  const candidateEdges = edges.filter(
+    (e) => candidateSet.has(e.fromNodeId) && candidateSet.has(e.toNodeId),
+  );
+
+  return { candidateNodeIds, candidateEdges, hopDistMap };
 }
 
 export interface GraphTopology {
@@ -115,7 +192,6 @@ export function buildGraphTopology(nodeIds: number[], edges: GraphCatEdgeInput[]
     }
   }
 
-  // 若历史脏数据存在环路，兜底赋予剩余节点层号避免无限循环
   for (const id of nodeIds) {
     if (!topoLayer.has(id)) {
       topoLayer.set(id, maxLayer + 1);
@@ -174,9 +250,10 @@ function isUncertainProb(p: number): boolean {
 }
 
 /**
- * 图谱二分自适应选题算子：
- * 优先从未直接测过的节点中选择 `H(p[u]) * leverage(u)` 最大的中枢节点及其未测代表母题；
- * 同分时优先选不确定祖先与不确定后代更均衡（拓扑二分中枢）的节点。
+ * 图谱二分自适应选题算子（D-3）：
+ * - 未产生错题信号前，优先在 isSeedTarget === true 的目标范围内挑选高熵拓扑中枢节点（权重 × 1.8）；
+ * - 一旦某节点 u 答错（或跳过），立即对 u 的未测直接前置节点施加 × 3.0 回溯追测加权；
+ * - 分差 < 5% 的候选节点以及节点内多道 unasked 题目支持可控随机抽样（rng 默认 Math.random）。
  */
 export function selectNextProbe(params: {
   nodes: GraphCatNodeInput[];
@@ -184,9 +261,13 @@ export function selectNextProbe(params: {
   posterior: PosteriorMap;
   askedQuestionIds: Set<number>;
   testedNodeIds: Set<number>;
+  failedNodeIds?: Set<number>;
   topology?: GraphTopology;
+  rng?: () => number;
 }): { nodeId: number; questionId: number } | null {
   const { nodes, edges, posterior, askedQuestionIds, testedNodeIds } = params;
+  const failedNodeIds = params.failedNodeIds ?? new Set<number>();
+  const rand = params.rng ?? Math.random;
   const topology =
     params.topology ??
     buildGraphTopology(
@@ -206,13 +287,13 @@ export function selectNextProbe(params: {
   const untried = candidatesWithUnasked.filter((item) => !testedNodeIds.has(item.node.nodeId));
   const pool = untried.length > 0 ? untried : candidatesWithUnasked;
 
-  let best: {
+  const scored: Array<{
     nodeId: number;
-    questionId: number;
+    unasked: number[];
     score: number;
     minSide: number;
     diffSide: number;
-  } | null = null;
+  }> = [];
 
   for (const { node, unasked } of pool) {
     const p = clampProb(posterior[String(node.nodeId)] ?? 0.5);
@@ -225,34 +306,58 @@ export function selectNextProbe(params: {
       .descendantsWithDist(node.nodeId)
       .filter((d) => isUncertainProb(clampProb(posterior[String(d.nodeId)] ?? 0.5))).length;
 
-    const leverage = 1 + 0.4 * uncertainAnc + 0.4 * uncertainDesc;
-    const score = h * leverage;
     const minSide = Math.min(uncertainAnc, uncertainDesc);
     const diffSide = Math.abs(uncertainAnc - uncertainDesc);
+    const leverage = 1 + 0.4 * (uncertainAnc + uncertainDesc) + 0.5 * minSide;
 
-    if (!best) {
-      best = { nodeId: node.nodeId, questionId: unasked[0], score, minSide, diffSide };
-      continue;
-    }
+    const isSeed = node.isSeedTarget !== false;
+    const hopDist = node.hopDist ?? (isSeed ? 0 : 1);
+    const baseScopeWeight = isSeed ? 1.8 : hopDist <= 1 ? 1.0 : 0.7;
 
-    const eps = 1e-9;
-    if (
-      score > best.score + eps ||
-      (Math.abs(score - best.score) <= eps &&
-        (minSide > best.minSide ||
-          (minSide === best.minSide &&
-            (diffSide < best.diffSide ||
-              (diffSide === best.diffSide && node.nodeId < best.nodeId)))))
-    ) {
-      best = { nodeId: node.nodeId, questionId: unasked[0], score, minSide, diffSide };
-    }
+    const isDirectUntestedPrereqOfFailed =
+      !testedNodeIds.has(node.nodeId) &&
+      (topology.nextMap.get(node.nodeId) ?? []).some((childId) => failedNodeIds.has(childId));
+
+    const priorityWeight = isDirectUntestedPrereqOfFailed
+      ? Math.max(1.8, baseScopeWeight) * 3.0
+      : baseScopeWeight;
+
+    scored.push({
+      nodeId: node.nodeId,
+      unasked,
+      score: h * leverage * priorityWeight,
+      minSide,
+      diffSide,
+    });
   }
 
-  return best ? { nodeId: best.nodeId, questionId: best.questionId } : null;
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.minSide - a.minSide ||
+      a.diffSide - b.diffSide ||
+      a.nodeId - b.nodeId,
+  );
+
+  const maxScore = scored[0].score;
+  const topBand = scored.filter((item) =>
+    maxScore <= 1e-9 ? true : (maxScore - item.score) / maxScore < 0.05,
+  );
+
+  const chosenIdx = Math.min(topBand.length - 1, Math.max(0, Math.floor(rand() * topBand.length)));
+  const chosen = topBand[chosenIdx];
+  const qIdx = Math.min(
+    chosen.unasked.length - 1,
+    Math.max(0, Math.floor(rand() * chosen.unasked.length)),
+  );
+
+  return { nodeId: chosen.nodeId, questionId: chosen.unasked[qIdx] };
 }
 
 /**
- * 在线 BKT 贝叶斯更新 + 沿 prerequisite 边双向拓扑传播更新后验概率。
+ * 在线 BKT 贝叶斯更新 + 沿 prerequisite 边双向拓扑传播更新后验概率（D-4）：
+ * - 支持按题型传入 guessRate（单选 0.25 / 多选 0.10 / 填空 0.05 / skipped 0）；
+ * - 答错时除向下游压低掌握概率外，对未测直接前置轻微下调先验（如 0.50 → 0.44），配合回溯探针形成真实联动。
  */
 export function updatePosterior(params: {
   nodeId: number;
@@ -260,9 +365,16 @@ export function updatePosterior(params: {
   posterior: PosteriorMap;
   nodeIds: number[];
   edges: GraphCatEdgeInput[];
+  guessRate?: number;
+  testedNodeIds?: Set<number>;
   topology?: GraphTopology;
 }): PosteriorMap {
   const { nodeId, isCorrect, posterior, nodeIds, edges } = params;
+  const guess =
+    params.guessRate != null && Number.isFinite(params.guessRate)
+      ? Math.min(0.5, Math.max(0, params.guessRate))
+      : BKT_GUESS;
+  const testedNodeIds = params.testedNodeIds;
   const topology = params.topology ?? buildGraphTopology(nodeIds, edges);
   const next: PosteriorMap = { ...posterior };
 
@@ -270,30 +382,37 @@ export function updatePosterior(params: {
 
   if (isCorrect) {
     const numVal = pOld * (1 - BKT_SLIP);
-    const denVal = numVal + (1 - pOld) * BKT_GUESS;
-    const pNew = clampProb(denVal > 0 ? numVal / denVal : pOld);
+    const denVal = numVal + (1 - pOld) * guess;
+    const pBayes = denVal > 0 ? numVal / denVal : pOld;
+    const pNew = clampProb(pBayes + (1 - pBayes) * BKT_TRANSIT);
     next[String(nodeId)] = pNew;
 
     const gain = Math.max(0, pNew - pOld);
     if (gain > 0) {
       for (const anc of topology.ancestorsWithDist(nodeId)) {
-        const decay = Math.pow(0.5, anc.dist - 1);
+        const decay = Math.pow(0.25, anc.dist - 1);
         const pAnc = clampProb(next[String(anc.nodeId)] ?? 0.5);
-        next[String(anc.nodeId)] = clampProb(pAnc + 0.32 * decay * (1 - pAnc) * gain);
+        next[String(anc.nodeId)] = clampProb(pAnc + 0.4 * decay * (1 - pAnc) * gain);
       }
     }
   } else {
     const numVal = pOld * BKT_SLIP;
-    const denVal = numVal + (1 - pOld) * (1 - BKT_GUESS);
+    const denVal = numVal + (1 - pOld) * (1 - guess);
     const pNew = clampProb(denVal > 0 ? numVal / denVal : pOld);
     next[String(nodeId)] = pNew;
 
     const drop = Math.max(0, pOld - pNew);
     if (drop > 0) {
       for (const desc of topology.descendantsWithDist(nodeId)) {
-        const decay = Math.pow(0.5, desc.dist - 1);
+        const decay = Math.pow(0.6, desc.dist - 1);
         const pDesc = clampProb(next[String(desc.nodeId)] ?? 0.5);
-        next[String(desc.nodeId)] = clampProb(pDesc * (1 - 0.38 * decay * drop));
+        next[String(desc.nodeId)] = clampProb(pDesc * (1 - 0.65 * decay * drop));
+      }
+      // 对未直接测过的直接前置轻微下调先验（如 0.50 -> 0.44），引导与回溯探针协同
+      for (const prereqId of topology.prereqsMap.get(nodeId) ?? []) {
+        if (testedNodeIds?.has(prereqId)) continue;
+        const pPrereq = clampProb(next[String(prereqId)] ?? 0.5);
+        next[String(prereqId)] = clampProb(pPrereq - 0.14 * drop);
       }
     }
   }
@@ -305,7 +424,8 @@ export function updatePosterior(params: {
  * 自适应停机准则：
  * 1) 达到 maxQuestions
  * 2) 候选池已无未做题目
- * 3) 已作答 >= Math.min(6, maxQuestions) 且所有带题候选节点均已收敛 (p <= 0.25 || p >= 0.80)
+ * 3) 已作答 >= Math.min(6, maxQuestions) 且目标范围内带题节点均已收敛 (p <= 0.25 || p >= 0.80)，
+ *    且不存在待回溯追测的错题直接未测前置
  */
 export function shouldStopDiagnosis(params: {
   answeredCount: number;
@@ -313,6 +433,9 @@ export function shouldStopDiagnosis(params: {
   nodes: GraphCatNodeInput[];
   posterior: PosteriorMap;
   askedQuestionIds: Set<number>;
+  testedNodeIds?: Set<number>;
+  failedNodeIds?: Set<number>;
+  topology?: GraphTopology;
 }): boolean {
   const { answeredCount, maxQuestions, nodes, posterior, askedQuestionIds } = params;
   if (answeredCount >= maxQuestions) return true;
@@ -321,8 +444,31 @@ export function shouldStopDiagnosis(params: {
   if (!hasUnasked) return true;
 
   if (answeredCount >= Math.min(6, maxQuestions)) {
-    const questionBearingNodes = nodes.filter((n) => n.questionIds.length > 0);
-    const allConverged = questionBearingNodes.every((n) => {
+    if (params.failedNodeIds && params.failedNodeIds.size > 0 && params.topology) {
+      const tested = params.testedNodeIds ?? new Set<number>();
+      const nodeMap = new Map(nodes.map((n) => [n.nodeId, n]));
+      for (const fid of params.failedNodeIds) {
+        for (const pid of params.topology.prereqsMap.get(fid) ?? []) {
+          const pNode = nodeMap.get(pid);
+          if (
+            pNode &&
+            !tested.has(pid) &&
+            pNode.questionIds.some((qid) => !askedQuestionIds.has(qid))
+          ) {
+            return false;
+          }
+        }
+      }
+    }
+
+    const targetQuestionNodes = nodes.filter(
+      (n) => n.questionIds.length > 0 && n.isSeedTarget !== false,
+    );
+    const checkPool =
+      targetQuestionNodes.length > 0
+        ? targetQuestionNodes
+        : nodes.filter((n) => n.questionIds.length > 0);
+    const allConverged = checkPool.every((n) => {
       const p = clampProb(posterior[String(n.nodeId)] ?? 0.5);
       return p <= 0.25 || p >= 0.8;
     });
@@ -332,14 +478,19 @@ export function shouldStopDiagnosis(params: {
   return false;
 }
 
+/**
+ * 构建节点掌握状态列表（D-4）：
+ * 凡 !testedDirect 且后验相对初始先验变化 < 5%（且无历史 priorMastery）的节点，band 一律标为 'untested'。
+ */
 export function buildNodeStates(params: {
   nodes: GraphCatNodeInput[];
   edges: GraphCatEdgeInput[];
   posterior: PosteriorMap;
   testedNodeIds: Set<number>;
+  initialPosterior?: PosteriorMap;
   topology?: GraphTopology;
 }): DiagnosisNodeStateDto[] {
-  const { nodes, edges, posterior, testedNodeIds } = params;
+  const { nodes, edges, posterior, testedNodeIds, initialPosterior } = params;
   const topology =
     params.topology ??
     buildGraphTopology(
@@ -354,33 +505,58 @@ export function buildNodeStates(params: {
       return la - lb || a.nodeId - b.nodeId;
     })
     .map((n) => {
-      const prob = toPercentProb(posterior[String(n.nodeId)] ?? 0.5);
+      const hasPriorMastery = n.priorMastery != null && Number.isFinite(n.priorMastery);
+      const defaultInit = hasPriorMastery
+        ? Math.min(0.85, Math.max(0.15, 0.3 * (n.priorMastery! / 100) + 0.7 * 0.5))
+        : 0.5;
+      const initP = clampProb(initialPosterior?.[String(n.nodeId)] ?? defaultInit);
+      const curP = clampProb(posterior[String(n.nodeId)] ?? initP);
+      const prob = toPercentProb(curP);
+      const testedDirect = testedNodeIds.has(n.nodeId);
+
+      const isUntested =
+        !testedDirect &&
+        !hasPriorMastery &&
+        Math.abs(curP - initP) < UNTESTED_DELTA_THRESHOLD;
+
       return {
         nodeId: n.nodeId,
         code: n.code,
         name: n.name,
         chapter: n.chapter,
         prob,
-        band: toMasteryBand(prob),
-        testedDirect: testedNodeIds.has(n.nodeId),
+        band: isUntested ? 'untested' : toMasteryBand(prob),
+        testedDirect,
       };
     });
 }
 
+/**
+ * 计算预估掌握度总分（D-4）：
+ * 仅对 band !== 'untested' 的有证据节点求加权平均（0 题时默认 50）。
+ */
 export function computeEstimatedMasteryAvg(nodeStates: DiagnosisNodeStateDto[]): number {
-  if (nodeStates.length === 0) return 0;
-  return Math.round(nodeStates.reduce((sum, n) => sum + n.prob, 0) / nodeStates.length);
+  const evidenced = nodeStates.filter((n) => n.band !== 'untested');
+  if (evidenced.length === 0) return 50;
+
+  const hasDirect = evidenced.some((n) => n.testedDirect);
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const n of evidenced) {
+    const w = !hasDirect || n.testedDirect ? 1.0 : 0.08;
+    weightedSum += n.prob * w;
+    totalWeight += w;
+  }
+  return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 50;
 }
 
-function isEvidencedWeak(node: DiagnosisNodeStateDto): boolean {
-  // 排除“从未测过且仍停留在初始中立先验 50%”的无证据节点，避免误判为已确认薄弱根源
-  return node.prob < 55 && (node.testedDirect || node.prob < 50);
+function isConfirmedWeak(node: DiagnosisNodeStateDto): boolean {
+  return node.band === 'gap' || node.band === 'weak';
 }
 
 /**
  * 根源前置断点链 rootGaps（最多前 5 条）：
- * 找出薄弱节点（prob < 55 且非无证据初始先验）中，同范围直接前置均已达标（prob >= 55 或无负面证据）
- * 的最上游“源头薄弱节点”，并列出受其牵连的未掌握下游节点。
+ * 仅在有真实薄弱证据（band === 'gap' || band === 'weak'）的节点中查找最上游源头薄弱点。
  */
 export function buildRootGaps(params: {
   nodeStates: DiagnosisNodeStateDto[];
@@ -399,20 +575,29 @@ export function buildRootGaps(params: {
   const rootGaps: DiagnosisRootGapDto[] = [];
 
   for (const node of nodeStates) {
-    if (!isEvidencedWeak(node)) continue;
+    if (!isConfirmedWeak(node)) continue;
+    // 未直接测试且仅受单次轻微先验下调（prob > 40）的节点不单独冒充根因，除非其本身已被测错或被多路显著压低
+    if (!node.testedDirect && node.prob > 40) continue;
 
     const prereqIds = topology.prereqsMap.get(node.nodeId) ?? [];
     const hasWeakPrereq = prereqIds.some((pid) => {
       const pNode = stateMap.get(pid);
-      return pNode != null && isEvidencedWeak(pNode);
+      if (!pNode || !isConfirmedWeak(pNode)) return false;
+      return pNode.testedDirect || pNode.prob <= 40;
     });
     if (hasWeakPrereq) continue;
 
     const descendants = topology.descendantsWithDist(node.nodeId);
     const affected = descendants
       .map((d) => ({ dist: d.dist, state: stateMap.get(d.nodeId) }))
-      .filter((x): x is { dist: number; state: DiagnosisNodeStateDto } => x.state != null && x.state.prob < 80)
-      .sort((a, b) => a.dist - b.dist || a.state.prob - b.state.prob || a.state.nodeId - b.state.nodeId)
+      .filter(
+        (x): x is { dist: number; state: DiagnosisNodeStateDto } =>
+          x.state != null && x.state.prob < 80,
+      )
+      .sort(
+        (a, b) =>
+          a.dist - b.dist || a.state.prob - b.state.prob || a.state.nodeId - b.state.nodeId,
+      )
       .map((x) => ({
         nodeId: x.state.nodeId,
         code: x.state.code,
@@ -447,8 +632,8 @@ export function buildRootGaps(params: {
 }
 
 /**
- * 推荐补弱路径 recommendedPath：
- * 对所有 prob < 65 的节点按 prerequisite 拓扑序（前置优先、同层按 prob 升序）取前 8 个。
+ * 推荐补弱路径 recommendedPath（D-4）：
+ * 只纳入 band === 'gap' || band === 'weak' 的节点（untested 与已达标节点绝不进入补弱处方）。
  */
 export function buildRecommendedPath(params: {
   nodeStates: DiagnosisNodeStateDto[];
@@ -465,7 +650,7 @@ export function buildRecommendedPath(params: {
     );
 
   return nodeStates
-    .filter((n) => n.prob < 65)
+    .filter((n) => n.band === 'gap' || n.band === 'weak')
     .sort((a, b) => {
       const la = topology.topoLayer.get(a.nodeId) ?? 0;
       const lb = topology.topoLayer.get(b.nodeId) ?? 0;

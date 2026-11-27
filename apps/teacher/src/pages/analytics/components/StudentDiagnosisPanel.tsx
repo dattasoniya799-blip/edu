@@ -47,6 +47,12 @@ const BAND_META: Record<
     cardCls: 'border-red bg-red-soft',
     textCls: 'text-red',
   },
+  untested: {
+    label: '未抽测',
+    tone: 'gray',
+    cardCls: 'border-line bg-bg',
+    textCls: 'text-ink-3',
+  },
 };
 
 const BAND_ORDER: MasteryBand[] = ['mastered', 'partial', 'weak', 'gap'];
@@ -72,12 +78,29 @@ export function HandoutResultBanner({
           共 {result.pageCount} 页 · {result.paperSize}
         </span>
       </div>
+      {result.degraded && (
+        <div
+          role="status"
+          data-testid="handout-degraded-notice"
+          className="rounded-md border border-orange bg-orange-soft px-3 py-2 text-[12px] leading-relaxed text-ink"
+        >
+          <span className="font-semibold text-orange">温和提示：</span>
+          个别复杂公式已自动采用安全降级排版，不影响整体讲义打印与作答
+          {result.degradedQuestionIds && result.degradedQuestionIds.length > 0
+            ? `（涉及题号：#${result.degradedQuestionIds.join('、#')}）`
+            : ''}
+          。
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-card px-3 py-2">
-        <div className="text-[12px] text-ink-2">
-          四角定位二维码锚点号：
-          <code className="ml-1 rounded bg-bg px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink">
-            {result.qrAnchorCode}
-          </code>
+        <div className="flex flex-col gap-0.5 text-[12px] text-ink-2">
+          <div>
+            四角定位二维码锚点号：
+            <code className="ml-1 rounded bg-bg px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink">
+              {result.qrAnchorCode}
+            </code>
+          </div>
+          <span className="text-[11px] text-ink-3">下载链接有效期 10 分钟，过期后可重新点击生成</span>
         </div>
         <a
           href={result.downloadUrl}
@@ -154,10 +177,21 @@ export function StudentDiagnosisPanel({
   }, [activeSessionId, reportReload]);
 
   const bandCounts = useMemo(() => {
-    const counts: Record<MasteryBand, number> = { mastered: 0, partial: 0, weak: 0, gap: 0 };
+    const counts: Record<MasteryBand, number> = {
+      mastered: 0,
+      partial: 0,
+      weak: 0,
+      gap: 0,
+      untested: 0,
+    };
     if (!report) return counts;
     for (const n of report.nodes) counts[n.band] += 1;
     return counts;
+  }, [report]);
+
+  const evaluatedNodeCount = useMemo(() => {
+    if (!report) return 0;
+    return report.nodes.filter((n) => n.band !== 'untested').length;
   }, [report]);
 
   const handleExportDiagnosisPdf = async () => {
@@ -364,17 +398,22 @@ export function StudentDiagnosisPanel({
               )}
             </div>
 
-            {/* 2. 四级掌握分布 */}
+            {/* 2. 四级掌握分布(未测节点不计入薄弱统计) */}
             <div className="rounded-md border border-line bg-card p-4">
-              <b className="mb-2.5 block text-[14px] text-ink">
-                📊 四级掌握分布 ({report.nodes.length} 个关联节点)
-              </b>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <b className="text-[14px] text-ink">
+                  📊 四级掌握分布 ({evaluatedNodeCount} 个已评估节点)
+                </b>
+                {bandCounts.untested > 0 && (
+                  <Tag tone="gray">另有 {bandCounts.untested} 个节点未抽测（不计入薄弱）</Tag>
+                )}
+              </div>
               <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {BAND_ORDER.map((band) => {
                   const meta = BAND_META[band];
                   const cnt = bandCounts[band];
-                  const pct = report.nodes.length > 0
-                    ? Math.round((cnt / report.nodes.length) * 100)
+                  const pct = evaluatedNodeCount > 0
+                    ? Math.round((cnt / evaluatedNodeCount) * 100)
                     : 0;
                   return (
                     <div key={band} className={`rounded-md border px-3 py-2.5 ${meta.cardCls}`}>
@@ -400,14 +439,20 @@ export function StudentDiagnosisPanel({
                           <TexText src={node.name} />
                         </div>
                         <div className="text-[11.5px] text-ink-3">
-                          {node.testedDirect ? '直接抽测' : '图谱拓扑推断'}
+                          {node.band === 'untested'
+                            ? '本轮未覆盖抽测'
+                            : node.testedDirect
+                              ? '直接抽测'
+                              : '图谱拓扑推断'}
                           {node.chapter ? ` · ${node.chapter}` : ''}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <span className={`text-[12.5px] font-bold tabular-nums ${meta.textCls}`}>
-                          {node.prob}%
-                        </span>
+                        {node.band !== 'untested' && (
+                          <span className={`text-[12.5px] font-bold tabular-nums ${meta.textCls}`}>
+                            {node.prob}%
+                          </span>
+                        )}
                         <Tag tone={meta.tone}>{meta.label}</Tag>
                       </div>
                     </div>

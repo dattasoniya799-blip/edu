@@ -3,7 +3,7 @@
 - 目标机构 org_id: 1
 - 数据目录: /Users/apple1/Desktop/edu/jingyun/data/kb53
 - 存储目录: /Users/apple1/Desktop/edu/jingyun/apps/server/storage
-- 导入时间: 2026-11-26T15:29:39.481Z
+- 导入时间: 2026-11-27T12:44:15.264Z
 
 ## 1. 知识图谱与节点
 - 节点解析总数: 1919 (新增 0 / 更新 1919)

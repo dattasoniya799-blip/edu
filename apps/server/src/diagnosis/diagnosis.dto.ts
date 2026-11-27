@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  IsDefined,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsObject,
@@ -43,9 +43,13 @@ export class SubmitDiagnosisAnswerDto {
   @Min(1)
   questionId: number;
 
-  @IsDefined({ message: 'response 不能为空' })
+  @IsOptional()
   @IsObject({ message: 'response 必须为对象' })
-  response: Record<string, unknown>;
+  response?: Record<string, unknown> | null;
+
+  @IsOptional()
+  @IsBoolean({ message: 'skipped 必须为布尔值' })
+  skipped?: boolean;
 
   @IsOptional()
   @Type(() => Number)

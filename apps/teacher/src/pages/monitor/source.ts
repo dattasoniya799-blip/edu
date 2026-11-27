@@ -90,8 +90,10 @@ export function createMockMonitorSource(intervalMs = 5000): MonitorSource {
             stuckAlertMin: 3,
             lockdown: false,
             syncSegments: false,
-            viewMode: 'split',
+            viewMode: 'ppt',
             viewPolicy: 'student_free',
+            slideSeq: 1,
+            beatSeq: 1,
           },
         },
         me: {

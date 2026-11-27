@@ -49,4 +49,25 @@ export class FeatureGateService {
       throw new BizException(ERR_FEATURE_NOT_ENABLED, '该功能未对当前账号开放', { key }, HttpStatus.FORBIDDEN);
     }
   }
+
+  /**
+   * 多角色共享端点门禁(如 @Roles('student','teacher') 的讲义导出 / 自学中心 / 诊断报告):
+   * 角色准入已由 RolesGuard 把关,此处管控功能生命周期阶段:
+   * - ga:放行
+   * - beta:admin 或白名单成员放行,其余 403 FEATURE_NOT_ENABLED
+   * - off / 未知 key:一律 403 FEATURE_NOT_ENABLED
+   */
+  async assertStageAllowed(user: JwtUser, key: string): Promise<void> {
+    const stage = await this.stageOf(key);
+    if (stage === 'ga') return;
+    if (stage === 'beta') {
+      if (user.role === 'admin') return;
+      const hit = await this.prisma.client.featureAccess.findFirst({
+        where: { featureKey: key, userId: BigInt(user.uid) },
+        select: { id: true },
+      });
+      if (hit != null) return;
+    }
+    throw new BizException(ERR_FEATURE_NOT_ENABLED, '该功能未对当前账号开放', { key }, HttpStatus.FORBIDDEN);
+  }
 }
