@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkHtmlStatic, fallbackSvg, HTML_MAX_BYTES, HTML_MAX_BYTES_TEMPLATE } from '../src/assets/animation-html'
+import { checkHtmlStatic, fallbackSvg, HTML_MAX_BYTES } from '../src/assets/animation-html'
 
 const GOOD = `<!doctype html><html><body style="margin:0"><canvas id="c" style="width:100%;height:100%;display:block"></canvas>
 <script>
@@ -82,55 +82,6 @@ parent.postMessage({ type: 'lecture:ready' }, '*');
   })
   it('README 现有的 GOOD 样例(有 ResizeObserver + DPR 重算)通过这条检查', () => {
     expect(checkHtmlStatic(GOOD).some((i) => i.includes('resize'))).toBe(false)
-  })
-})
-
-const TPL = `<!DOCTYPE html>
-<!-- PRD:BEGIN -->
-old-prd
-<!-- PRD:END -->
-<html><head>
-<!-- META:BEGIN -->
-<meta name="topic" content="t">
-<!-- META:END -->
-</head><body>
-<canvas style="width:100%;height:100%;display:block"></canvas>
-<!-- PARAMS:BEGIN -->
-<script id="params">window.__params = {"k":1};</script>
-<!-- PARAMS:END -->
-<!-- SCENE:BEGIN -->
-<script>
-window.__scene={}
-</script>
-<!-- SCENE:END -->
-<script>
-function resize(){ const dpr = window.devicePixelRatio || 1; }
-new ResizeObserver(resize).observe(document.body);
-const api = { do() {}, unlock() {}, reset() {} };
-window.lecture = api;
-parent.postMessage({ type: 'lecture:ready' }, '*');
-</script>
-<!-- BRIDGE:BEGIN -->
-<script>/*bridge*/</script>
-<!-- BRIDGE:END -->
-</body></html>`
-
-describe('checkHtmlStatic · 模板起点壳 diff / 48 KB', () => {
-  it('只改四区通过', () => {
-    const inst = TPL.replace('old-prd', 'new-prd').replace('{"k":1}', '{"k":2}')
-    expect(checkHtmlStatic(inst, { templateHtml: TPL })).toEqual([])
-  })
-  it('改了壳不过', () => {
-    const inst = TPL.replace('/*bridge*/', '/*hack*/')
-    expect(checkHtmlStatic(inst, { templateHtml: TPL }).some((e) => e.includes('壳被改动'))).toBe(true)
-  })
-  it('模板起点体积上限是 48 KB 不是 30 KB', () => {
-    const pad = 'x'.repeat(HTML_MAX_BYTES + 100)
-    const inst = TPL.replace('old-prd', pad)
-    expect(checkHtmlStatic(inst).some((e) => e.includes('KB'))).toBe(true)
-    expect(checkHtmlStatic(inst, { templateHtml: TPL }).some((e) => e.includes('KB'))).toBe(false)
-    const fat = TPL.replace('old-prd', 'x'.repeat(HTML_MAX_BYTES_TEMPLATE))
-    expect(checkHtmlStatic(fat, { templateHtml: TPL }).some((e) => e.includes('KB'))).toBe(true)
   })
 })
 

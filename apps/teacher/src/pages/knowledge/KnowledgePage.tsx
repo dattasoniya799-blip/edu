@@ -8,12 +8,17 @@
  * 资源选择可按 kpNode 过滤(ResourceDto.kpNodeId)。
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { KpContentPackDto, KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@jingyun/contracts';
+import type { KpContentPackDto, KpEdgeDto, KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
+import { HandoutExportModal } from '../../components/HandoutExportModal';
 import { PageHead } from '../Shell';
 import { paperQuestions } from '../paper/lib/paperLibrary';
-import { curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword, pickKnowledgeGraph, type KpTrack } from './lib/knowledge';
+import { KpDualLessonPanel } from './components/KpDualLessonPanel';
+import {
+  curriculumGraphsForSubject, curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword,
+  graphOptionLabel, isKb53Graph, partitionNodeEdges, pickKnowledgeGraph, type KpTrack, type NodeEdgeLink,
+} from './lib/knowledge';
 
 const LINK_CLS = 'text-[13px] font-semibold text-primary hover:underline';
 
@@ -27,6 +32,59 @@ function configFromTpl(t: SummaryTpl): Record<string, unknown> {
   return { personal_consolidation: { min: t.min, max: t.max } };
 }
 
+function EdgePillRow({
+  label, items, nodeIdSet, onJump,
+}: {
+  label: string;
+  items: NodeEdgeLink[];
+  nodeIdSet: ReadonlySet<number>;
+  onJump: (nodeId: number) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <span className="mt-1 w-24 shrink-0 text-[12px] font-semibold text-ink-2">{label}</span>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        {items.map((item) => {
+          const canJump = !item.crossSubject && nodeIdSet.has(item.peerId);
+          const content = (
+            <>
+              {item.crossSubject && (
+                <span className="rounded-pill bg-violet-soft px-1.5 py-px text-[10.5px] font-bold text-violet">
+                  跨科·{item.peerSubject}
+                </span>
+              )}
+              <span className="truncate">{item.peerName}</span>
+            </>
+          );
+          if (canJump) {
+            return (
+              <button
+                key={item.edgeId}
+                type="button"
+                onClick={() => onJump(item.peerId)}
+                title={item.rationale ?? '点击跳转到该知识点'}
+                className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-bg px-2.5 py-1 text-[12px] font-medium text-ink transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+              >
+                {content}
+              </button>
+            );
+          }
+          return (
+            <span
+              key={item.edgeId}
+              title={item.rationale ?? undefined}
+              className="inline-flex items-center gap-1.5 rounded-pill border border-violet bg-card px-2.5 py-1 text-[12px] font-medium text-ink-2"
+            >
+              {content}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function KnowledgePage() {
   const { toast } = useToast();
   const [graphs, setGraphs] = useState<KpGraphDto[]>([]);
@@ -34,8 +92,12 @@ export function KnowledgePage() {
   const [subject, setSubject] = useState<string>('');
   /** 轨道切换(2026-09-19 双轨):教材同步(v2)/ 中考冲刺(zk53) */
   const [track, setTrack] = useState<KpTrack>('textbook');
+  /** 当前激活的图谱 id(默认优先选中《53》统一主干图谱,允许切换到旧版图谱) */
+  const [activeGraphId, setActiveGraphId] = useState<number | null>(null);
   const [nodes, setNodes] = useState<KpNodeDto[]>([]);
+  const [edges, setEdges] = useState<KpEdgeDto[]>([]);
   const [treeError, setTreeError] = useState(false);
+  const [treeReload, setTreeReload] = useState(0);
   const [packed, setPacked] = useState<Set<number>>(new Set()); // 已维护内容包的 kpNodeId
   const [resources, setResources] = useState<ResourceDto[]>([]);
   const [papers, setPapers] = useState<PaperDto[]>([]);
@@ -43,6 +105,7 @@ export function KnowledgePage() {
   const [keyword, setKeyword] = useState('');
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [showQuickAnswer, setShowQuickAnswer] = useState(false);
   const [pack, setPack] = useState<KpContentPackDto | null>(null);
   const [tpl, setTpl] = useState<SummaryTpl>({ min: 2, max: 4 });
   const [packLoading, setPackLoading] = useState(false);
@@ -53,12 +116,20 @@ export function KnowledgePage() {
   const [busy, setBusy] = useState(false);
   /** 挂载弹窗:讲解课件 / 随堂练卷 */
   const [mount, setMount] = useState<'lecture' | 'practice' | null>(null);
+  const [handoutOpen, setHandoutOpen] = useState(false);
 
   const resourceById = useMemo(() => new Map(resources.map((r) => [r.id, r])), [resources]);
   const paperById = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
+  const nodeIdSet = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
   const selectedNode = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
+  const activeGraph = useMemo(() => graphs.find((g) => g.id === activeGraphId) ?? null, [graphs, activeGraphId]);
+  const subjectGraphs = useMemo(() => curriculumGraphsForSubject(graphs, subject), [graphs, subject]);
+  const nodeEdges = useMemo(
+    () => (selectedNode ? partitionNodeEdges(edges, selectedNode.id) : { prerequisites: [], dependents: [], related: [] }),
+    [edges, selectedNode],
+  );
 
-  // 初始:图谱 + 教师课程(定默认学科);次要数据(资源 / 卷)各自容错
+  // 初始:图谱 + 教师课程(定默认学科与默认《53》图谱);次要数据(资源 / 卷)各自容错
   useEffect(() => {
     let alive = true;
     setLoading(true);
@@ -66,8 +137,11 @@ export function KnowledgePage() {
       .then(([g, c]) => {
         if (!alive) return;
         setGraphs(g.data);
-        setSubject(defaultKnowledgeSubject(g.data, c.data));
-        if (!g.data.length) setLoading(false); // 一张图谱都没有:直接进空态,不留骨架
+        const initSubj = defaultKnowledgeSubject(g.data, c.data);
+        setSubject(initSubj);
+        const initGraph = pickKnowledgeGraph(g.data, initSubj, 'textbook');
+        setActiveGraphId(initGraph?.id ?? null);
+        if (!g.data.length || !initGraph) setLoading(false); // 一张图谱都没有:直接进空态,不留骨架
       })
       .catch(() => { if (alive) { setTreeError(true); setLoading(false); } });
     api.get('/resources', { query: { page: 1, size: 50 } })
@@ -79,15 +153,26 @@ export function KnowledgePage() {
     return () => { alive = false; };
   }, []);
 
-  // 学科 + 轨道 → 该学科该轨道的教材图谱 → 节点树(主数据)+ 已建包标记(次要,单独 catch,失败不拖垮树)
+  const onSubjectChange = (nextSubj: string) => {
+    setSubject(nextSubj);
+    const nextGraph = pickKnowledgeGraph(graphs, nextSubj, track);
+    setActiveGraphId(nextGraph?.id ?? null);
+  };
+
+  const onTrackChange = (nextTrack: KpTrack) => {
+    setTrack(nextTrack);
+    const nextGraph = pickKnowledgeGraph(graphs, subject, nextTrack);
+    setActiveGraphId(nextGraph?.id ?? null);
+  };
+
+  // 激活图谱 → 节点树(主数据)+ 已建包标记 & 关系边(次要,单独 catch,失败不拖垮树)
   useEffect(() => {
-    if (!graphs.length) return;
-    const graph = pickKnowledgeGraph(graphs, subject, track);
-    if (!graph) { setNodes([]); setLoading(false); return; }
+    if (activeGraphId == null) { setNodes([]); setEdges([]); return; }
     let alive = true;
     setLoading(true);
     setTreeError(false);
-    api.get('/kp/nodes', { query: { graphId: graph.id } })
+    setEdges([]);
+    api.get('/kp/nodes', { query: { graphId: activeGraphId } })
       .then((n) => {
         if (!alive) return;
         setNodes(n.data);
@@ -96,14 +181,18 @@ export function KnowledgePage() {
         setLoading(false);
       })
       .catch(() => { if (alive) { setTreeError(true); setLoading(false); } });
-    api.get('/knowledge/content-packs', { query: { graphId: graph.id } })
+    api.get('/knowledge/content-packs', { query: { graphId: activeGraphId } })
       .then((r) => { if (alive) setPacked(new Set(r.data.map((x) => x.kpNodeId))); })
       .catch(() => undefined);
+    api.get('/kp/edges', { query: { graphId: activeGraphId, includeCrossSubject: true } })
+      .then((r) => { if (alive) setEdges(r.data); })
+      .catch(() => undefined);
     return () => { alive = false; };
-  }, [graphs, subject, track]);
+  }, [activeGraphId, treeReload]);
 
-  // 选中知识点 → 拉内容包
+  // 选中知识点 → 重置自测展开态 & 拉内容包
   useEffect(() => {
+    setShowQuickAnswer(false);
     if (selectedId == null) { setPack(null); return; }
     let alive = true;
     setPackLoading(true);
@@ -181,12 +270,12 @@ export function KnowledgePage() {
         title="知识点内容库"
         sub="按教材知识点沉淀可复用内容:讲解课件 / 随堂练卷 / 小结模板。编排课堂选该知识点时自动预填(可覆盖)"
         actions={(
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div role="tablist" aria-label="知识点轨道" className="flex rounded-[10px] border-[1.5px] border-line bg-card p-[2px]">
               {(['textbook', 'exam'] as const).map((t) => (
                 <button
                   key={t} type="button" role="tab" aria-selected={track === t}
-                  onClick={() => setTrack(t)}
+                  onClick={() => onTrackChange(t)}
                   className={`rounded-[8px] px-3 py-[5px] text-[12.5px] font-semibold transition-colors ${
                     track === t ? 'bg-primary text-card' : 'text-ink-2 hover:text-ink'
                   }`}
@@ -195,12 +284,27 @@ export function KnowledgePage() {
                 </button>
               ))}
             </div>
+            {subjectGraphs.length > 0 && (
+              <label className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
+                图谱
+                <select
+                  value={activeGraphId ?? ''}
+                  onChange={(e) => setActiveGraphId(Number(e.target.value))}
+                  aria-label="知识图谱版本"
+                  className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-[7px] text-[13px] font-medium text-ink outline-none focus:border-primary"
+                >
+                  {subjectGraphs.map((g) => (
+                    <option key={g.id} value={g.id}>{graphOptionLabel(g)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {subjects.length > 1 && (
               <label className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
                 学科
                 <select
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
+                  onChange={(e) => onSubjectChange(e.target.value)}
                   aria-label="学科(切换教材知识图谱)"
                   className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-[7px] text-[13px] font-medium text-ink outline-none focus:border-primary"
                 >
@@ -225,7 +329,7 @@ export function KnowledgePage() {
             />
           </div>
           {treeError ? (
-            <EmptyState icon="⚠" text="知识点加载失败" hint="可能是网络波动,请重试" action={<Button variant="primary" onClick={() => setSubject((v) => v)}>重新加载</Button>} />
+            <EmptyState icon="⚠" text="知识点加载失败" hint="可能是网络波动,请重试" action={<Button variant="primary" onClick={() => setTreeReload((n) => n + 1)}>重新加载</Button>} />
           ) : nodes.length === 0 ? (
             <EmptyState icon="▦" text={subject ? `「${subject}」暂无${track === 'exam' ? '中考' : '教材'}知识图谱` : '暂无知识点'} hint="请联系管理员导入该学科的知识图谱" />
           ) : filtered.length === 0 ? (
@@ -244,6 +348,11 @@ export function KnowledgePage() {
                   >
                     <div className="flex items-center gap-2">
                       <span className={`text-[13.5px] font-semibold ${active ? 'text-primary' : 'text-ink'}`}>{n.name}</span>
+                      {n.meta?.stars != null && n.meta.stars > 0 && (
+                        <span className="shrink-0 text-[11px] font-bold text-orange" aria-label={`重要度 ${n.meta.stars} 星`}>
+                          {'★'.repeat(n.meta.stars)}
+                        </span>
+                      )}
                       {n.category && n.category !== '知识点' && <Tag tone="orange">{n.category}</Tag>}
                       {packed.has(n.id) && <Tag tone="green">已建包</Tag>}
                     </div>
@@ -255,29 +364,136 @@ export function KnowledgePage() {
           )}
         </div>
 
-        {/* 右:内容包维护 */}
+        {/* 右:详情 + 内容包维护 */}
         {selectedNode == null ? (
           <div className="rounded-lg border border-line bg-card shadow-card">
             <EmptyState icon="📘" text="从左侧选择一个知识点" hint="维护它的讲解 / 随堂练 / 小结内容包" />
           </div>
         ) : (
           <div className="flex flex-col gap-3.5">
-            {/* 教材正文 */}
+            {/* 教材正文 + 考情徽章 */}
             <Card
               title={(
-                <span className="inline-flex items-center gap-2">
-                  📘 {selectedNode.name}
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  📘 <TexText src={selectedNode.name} />
+                  {activeGraph && isKb53Graph(activeGraph) && <Tag tone="primary">《53知识清单》统一主干</Tag>}
+                  {selectedNode.meta?.stars != null && selectedNode.meta.stars > 0 && (
+                    <Tag tone="orange">
+                      {'★'.repeat(selectedNode.meta.stars)}
+                      {'☆'.repeat(Math.max(0, 5 - selectedNode.meta.stars))}
+                    </Tag>
+                  )}
+                  {selectedNode.meta?.freq && <Tag tone="violet">{selectedNode.meta.freq}</Tag>}
+                  {selectedNode.meta?.pedagogicalKind && <Tag tone="gray">{selectedNode.meta.pedagogicalKind}</Tag>}
                   {dirty && <Tag tone="orange">未保存</Tag>}
                 </span>
               )}
-              extra={<Button variant="primary" onClick={save} disabled={busy || !dirty || packLoading}>保存内容包</Button>}
+              extra={(
+                <div className="flex flex-wrap items-center gap-2">
+                  {(selectedNode.level == null || selectedNode.level >= 3) && (
+                    <Button variant="secondary" onClick={() => setHandoutOpen(true)}>
+                      🖨 导出纸质讲义 PDF
+                    </Button>
+                  )}
+                  <Button variant="primary" onClick={save} disabled={busy || !dirty || packLoading}>保存内容包</Button>
+                </div>
+              )}
             >
+              {(selectedNode.meta?.tags?.length || selectedNode.meta?.bookPages?.length || selectedNode.meta?.pedagogicalNote) && (
+                <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
+                  {selectedNode.meta.tags?.map((t) => <Tag key={t} tone="gray">{t}</Tag>)}
+                  {selectedNode.meta.bookPages?.length ? (
+                    <span className="text-ink-3">原书页码:P{selectedNode.meta.bookPages.join(', P')}</span>
+                  ) : null}
+                  {selectedNode.meta.pedagogicalNote && (
+                    <span className="text-ink-2">· <TexText src={selectedNode.meta.pedagogicalNote} /></span>
+                  )}
+                </div>
+              )}
               <div className="text-[13.5px] leading-[1.9] text-ink-2">
                 {selectedNode.content
                   ? <TexText src={selectedNode.content} />
                   : <span className="text-ink-3">该知识点暂无教材正文(content)</span>}
               </div>
             </Card>
+
+            {/* 《53》分层精讲元信息 cards */}
+            {selectedNode.meta?.aiIntuition && (
+              <Card title="💡 直观导读">
+                <div className="rounded-md bg-primary-soft px-3.5 py-2.5 text-[13.5px] leading-[1.85] text-ink">
+                  <TexText src={selectedNode.meta.aiIntuition} />
+                </div>
+              </Card>
+            )}
+
+            {selectedNode.meta?.imageSummary && (
+              <Card title="🖼 图示精要">
+                <div className="rounded-md border border-line bg-bg px-3.5 py-2.5 text-[13.5px] leading-[1.85] text-ink-2">
+                  <TexText src={selectedNode.meta.imageSummary} />
+                </div>
+              </Card>
+            )}
+
+            {selectedNode.meta?.quickCheck && (
+              <Card
+                title="⚡ 一句话自测"
+                extra={(
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAnswer((v) => !v)}
+                    className={LINK_CLS}
+                  >
+                    {showQuickAnswer ? '收起答案' : '查看答案'}
+                  </button>
+                )}
+              >
+                <div className="text-[13.5px] leading-[1.85] text-ink">
+                  <TexText src={selectedNode.meta.quickCheck.q} />
+                </div>
+                {showQuickAnswer && (
+                  <div className="mt-3 rounded-md border border-green bg-green-soft px-3.5 py-2.5 text-[13px] leading-[1.8] text-ink">
+                    <span className="mr-1.5 font-bold text-green">参考答案:</span>
+                    <TexText src={selectedNode.meta.quickCheck.a} />
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {selectedNode.meta?.sides && selectedNode.meta.sides.length > 0 && (
+              <Card title="📌 易错与拓展侧栏">
+                <div className="flex flex-col gap-2.5">
+                  {selectedNode.meta.sides.map((side, idx) => (
+                    <div key={`${side.kind}-${side.no ?? idx}`} className="rounded-md border border-line bg-bg px-3.5 py-2.5">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <Tag tone={side.kind.includes('易错') || side.kind.includes('误区') ? 'orange' : 'violet'}>
+                          {side.kind}
+                        </Tag>
+                        {side.title && <b className="text-[13px] text-ink">{side.title}</b>}
+                      </div>
+                      <div className="text-[13px] leading-[1.8] text-ink-2">
+                        <TexText src={side.body} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* 先修与关联关系(来自 GET /kp/edges) */}
+            {(nodeEdges.prerequisites.length > 0 || nodeEdges.dependents.length > 0 || nodeEdges.related.length > 0) && (
+              <Card title="🔗 知识脉络与先修关系">
+                <div className="flex flex-col gap-2.5">
+                  <EdgePillRow label="前置先修" items={nodeEdges.prerequisites} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
+                  <EdgePillRow label="后续支撑" items={nodeEdges.dependents} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
+                  <EdgePillRow label="关联方法/题型" items={nodeEdges.related} nodeIdSet={nodeIdSet} onJump={setSelectedId} />
+                </div>
+              </Card>
+            )}
+
+            {/* 同源双模课工坊 + 学生视角预览 */}
+            {(selectedNode.level == null || selectedNode.level >= 3) && (
+              <KpDualLessonPanel node={selectedNode} />
+            )}
 
             {packLoading ? (
               <Skeleton lines={3} className="h-40 w-full" />
@@ -399,6 +615,16 @@ export function KnowledgePage() {
           </div>
         )}
       </Modal>
+      {/* 出版级讲义 PDF 导出弹窗 */}
+      <HandoutExportModal
+        open={handoutOpen && selectedNode != null}
+        target={selectedNode ? {
+          title: selectedNode.name,
+          kpNodeIds: [selectedNode.id],
+          subject: activeGraph?.subject ?? (subject || undefined),
+        } : null}
+        onClose={() => setHandoutOpen(false)}
+      />
     </div>
   );
 }

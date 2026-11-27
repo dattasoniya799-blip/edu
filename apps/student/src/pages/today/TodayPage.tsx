@@ -8,6 +8,7 @@ import { Button, Card, EmptyState, Skeleton, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCorrectRate } from '../../lib/format';
+import { FlashcardDeckCard } from './FlashcardDeckCard';
 import { TaskRow } from './TaskRow';
 
 type TodayData = GetData<'/student/today'>;
@@ -93,21 +94,39 @@ export function TodayPage() {
       )}
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-4">
-        <Card title="学习任务">
-          {!data ? (
-            <Skeleton className="h-16" lines={2} />
-          ) : data.tasks.length === 0 ? (
-            <EmptyState icon="✓" text="没有待办任务" hint="老师发布作业后会出现在这里" />
-          ) : (
-            <div className="flex flex-col gap-3">
-              {data.tasks.map((t) => (
-                <TaskRow key={t.assignmentId} task={t}
-                  onOpen={(id) => navigate(`/homework/${id}`)}
-                  onReview={() => navigate('/wrong-book')} />
-              ))}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4 shadow-card">
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
+              <p className="mt-1 text-xs leading-5 text-ink-2">
+                沿《53》前置知识图谱二分探测，快速锁定根源薄弱断点并生成专属提分双模课处方
+              </p>
             </div>
-          )}
-        </Card>
+            <Button
+              variant="primary"
+              className="min-h-touch shrink-0 !border-violet !bg-violet"
+              onClick={() => navigate('/diagnosis')}
+            >
+              开始摸底
+            </Button>
+          </div>
+          <FlashcardDeckCard onReviewCreated={(a) => navigate(`/homework/${a.id}`)} />
+          <Card title="学习任务">
+            {!data ? (
+              <Skeleton className="h-16" lines={2} />
+            ) : data.tasks.length === 0 ? (
+              <EmptyState icon="✓" text="没有待办任务" hint="老师发布作业后会出现在这里" />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {data.tasks.map((t) => (
+                  <TaskRow key={t.assignmentId} task={t}
+                    onOpen={(id) => navigate(`/homework/${id}`)}
+                    onReview={() => navigate('/wrong-book')} />
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
 
         <Card title="本周学习">
           {weekError ? (

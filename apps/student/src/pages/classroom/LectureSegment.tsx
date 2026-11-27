@@ -8,7 +8,10 @@
  * - 都没有 → 降级占位
  */
 import { useState } from 'react';
-import { Button, EmptyState, TexText, useToast } from '@jingyun/ui';
+import type { ClassroomViewPolicy, DualViewMode, UnifiedLessonScriptDto } from '@jingyun/contracts';
+import { Button, DualModeLessonPlayer, EmptyState, Tag, TexText, useToast } from '@jingyun/ui';
+import type { ChatMsg } from './machine';
+import { TutorPanel } from './TutorPanel';
 import type { CoursewarePageView } from './types';
 
 /** 按资源类型渲染课件正文(签名直链有效期约 10 分钟;过期由页面刷新拿新快照重签) */
@@ -44,16 +47,105 @@ function ResourceView({ res }: { res: NonNullable<CoursewarePageView['resource']
 
 export interface LectureSegmentProps {
   pages: CoursewarePageView[];
+  /** Stage 3:当前讲解环节挂载的同源双模课剧本;有则优先渲染 DualModeLessonPlayer */
+  dualLesson?: { segmentSeq: number; kpNodeId: number; script: UnifiedLessonScriptDto } | null;
+  viewMode?: DualViewMode;
+  viewPolicy?: ClassroomViewPolicy;
+  onViewModeChange?: (mode: DualViewMode) => void;
+  activeSlideSeq?: number;
+  activeBeatSeq?: number;
+  chat?: ChatMsg[];
+  guideOnly?: boolean;
+  onAskAi?: (text: string) => void;
   /** 活跃信号(心跳 idle 复位) */
   onTouch(): void;
   onDone(): void;
 }
 
-export function LectureSegment({ pages, onTouch, onDone }: LectureSegmentProps) {
+export function LectureSegment({
+  pages,
+  dualLesson,
+  viewMode = 'ppt',
+  viewPolicy = 'student_free',
+  onViewModeChange,
+  activeSlideSeq,
+  activeBeatSeq,
+  chat = [],
+  guideOnly = true,
+  onAskAi,
+  onTouch,
+  onDone,
+}: LectureSegmentProps) {
   const { toast } = useToast();
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [quizState, setQuizState] = useState<'idle' | 'right' | 'wrong'>('idle');
+  const [showTutor, setShowTutor] = useState(true);
+  const [prefill, setPrefill] = useState<{ key: number; text: string } | null>(null);
+
+  if (dualLesson) {
+    const locked = viewPolicy === 'follow_teacher';
+    return (
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-4 py-2.5 shadow-card">
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag tone={locked ? 'violet' : 'primary'}>
+              {locked ? '🔒 老师控场中 · 画面已同步' : '🧭 自由探索模式'}
+            </Tag>
+            <span className="text-[13px] font-bold text-ink">{dualLesson.script.title}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              className="min-h-touch"
+              aria-expanded={showTutor}
+              onClick={() => setShowTutor((v) => !v)}
+            >
+              {showTutor ? '收起小启助教' : '✦ 展开小启助教'}
+            </Button>
+            <Button
+              variant="primary"
+              className="min-h-touch !border-green !bg-green hover:!bg-green"
+              onClick={onDone}
+            >
+              完成讲解,进入随堂练 →
+            </Button>
+          </div>
+        </div>
+
+        <div className={`grid items-start gap-4 ${showTutor ? 'grid-cols-1 lg:grid-cols-[1fr_300px]' : 'grid-cols-1'}`}>
+          <DualModeLessonPlayer
+            script={dualLesson.script}
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
+            viewPolicy={viewPolicy}
+            initialSkin={dualLesson.script.defaultSkin}
+            activeSlideSeq={locked ? activeSlideSeq : undefined}
+            activeBeatSeq={locked ? activeBeatSeq : undefined}
+            onStepChange={() => onTouch()}
+            onAskAi={(ctx) => {
+              setShowTutor(true);
+              setPrefill({
+                key: Date.now(),
+                text: `老师讲到第 ${ctx.slideSeq} 页「${ctx.slideTitle}」第 ${ctx.beatSeq} 拍没太听懂：`,
+              });
+              onTouch();
+            }}
+          />
+          {showTutor && (
+            <TutorPanel
+              chat={chat}
+              guideOnly={guideOnly}
+              prefill={prefill}
+              onAsk={(text) => {
+                onAskAi?.(text);
+                onTouch();
+              }}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (pages.length === 0) {
     return (

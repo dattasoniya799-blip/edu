@@ -1,0 +1,76 @@
+/* 鲸云教学动画 · 公共样式（舞台外观 + 播放器外框）。模板文件不要自带样式。 */
+:root{
+  --bg:#ECEFEE; --panel:#FFFFFF; --text:#1B2A33; --muted:#5B6972; --line:#D3DAD8; --accent:#1F5FBF; --chip:#F3F5F4; --bad:#B3261E;
+  --font-ui:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-cap:"Kaiti SC","STKaiti","KaiTi","楷体","Noto Serif SC",serif;
+  --font-fig:"STIX Two Text","Times New Roman","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-code:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ color-scheme:dark;
+    --bg:#141B1F; --panel:#1D262B; --text:#E6ECEA; --muted:#9AA8AE; --line:#34424A; --accent:#8FC2F5; --chip:#253038; --bad:#F2B8B5; }
+}
+:root[data-theme="dark"]{ color-scheme:dark;
+  --bg:#141B1F; --panel:#1D262B; --text:#E6ECEA; --muted:#9AA8AE; --line:#34424A; --accent:#8FC2F5; --chip:#253038; --bad:#F2B8B5; }
+
+/* 舞台的两套外观，与页面明暗无关 */
+.skin-paper{
+  --s-bg:#FBFCFA; --s-grid:#DCE7E3; --s-ink:#1B2A33; --s-main:#1F5FBF; --s-key:#D8402B; --s-aux:#75838C; --s-ok:#1E7F5C; --s-alt:#7A4FB5;
+  --s-mainS:#DCE8F8; --s-keyS:#FBE3DE; --s-okS:#DDF0E7; --s-altS:#EBE3F6;
+  --s-liquid:#BFE0F2; --s-soft:#EDF2F0; --s-obj:#F1DFBA; --s-shade:#C3CDCA;
+  --s-aH:#FFFFFF; --s-aO:#D8402B; --s-aC:#2B3740; --s-aN:#1F5FBF; --s-aCl:#1E7F5C; --s-tH:#1B2A33; --s-tX:#FFFFFF;
+}
+.skin-board{
+  --s-bg:#21403A; --s-grid:#2D5049; --s-ink:#F1F0E6; --s-main:#93CBF2; --s-key:#F6D860; --s-aux:#A7BBB4; --s-ok:#A9E0B4; --s-alt:#D8C2F7;
+  --s-mainS:#2C5568; --s-keyS:#5C5A31; --s-okS:#2F6049; --s-altS:#4A4563;
+  --s-liquid:#35697B; --s-soft:#2A4C45; --s-obj:#CDB88B; --s-shade:#142B27;
+  --s-aH:#F1F0E6; --s-aO:#F29C91; --s-aC:#B4BFBB; --s-aN:#93CBF2; --s-aCl:#A9E0B4; --s-tH:#1A332E; --s-tX:#1A332E;
+}
+
+.jy, .jy *{box-sizing:border-box}
+.jy{color:var(--text);font-family:var(--font-ui);font-size:15px;line-height:1.6}
+.jy-work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.jy.bare .jy-work{grid-template-columns:minmax(0,1fr)}
+.jy.bare .jy-right{display:none}
+.jy-left{display:flex;flex-direction:column;gap:10px;min-width:0}
+.jy-stage{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--s-bg)}
+.jy-stage svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.jy-cap{font-family:var(--font-cap);font-size:21px;line-height:1.55;margin:0;padding:10px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:86px}
+.jy-cap i{font-family:var(--font-fig);font-style:italic}
+.jy-cap b{font-weight:600;color:var(--accent)}
+.jy-cap.err{color:var(--bad)}
+.jy-cap .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.78em;line-height:1.15;margin:0 .12em;font-family:var(--font-fig)}
+.jy-cap .frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
+.jy-cap .frac>span:last-child{padding:0 .25em}
+.jy-cap .sqrt{white-space:nowrap;font-family:var(--font-fig)}
+.jy-cap .sqrt>span{border-top:1.5px solid currentColor;padding:0 .12em 0 .08em;margin-left:-.06em}
+.jy-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.jy-steps{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;margin:0;padding:0;list-style:none}
+.jy-steps button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:4px 10px;border-radius:999px;cursor:pointer}
+.jy-steps button .n{display:inline-block;min-width:1.2em;font-variant-numeric:tabular-nums;font-weight:700;margin-right:4px}
+.jy-steps button[aria-current="step"]{background:var(--text);color:var(--panel);border-color:var(--text)}
+.jy-steps button.done{color:var(--text)}
+.jy-ctrl{display:flex;gap:6px}
+.jy-ctrl button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 14px;border-radius:8px;cursor:pointer}
+.jy-ctrl button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.jy-ctrl button:disabled{opacity:.4;cursor:default}
+.jy-right{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.jy-right h2{font-size:14px;font-weight:700;margin:0 0 6px}
+.jy-chips{display:flex;flex-wrap:wrap;gap:6px}
+.jy-chips button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--chip);color:var(--text);padding:4px 10px;border-radius:6px;cursor:pointer;text-align:left}
+.jy-chips button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.jy-chips button.bad{border-style:dashed}
+.jy-sliders{display:flex;flex-direction:column;gap:8px}
+.jy-sliders label{display:grid;grid-template-columns:5.4em 1fr 4.6em;gap:8px;align-items:center;font-size:14px}
+.jy-sliders label.wide{grid-template-columns:5.4em 1fr}
+.jy-sliders output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.jy-sliders input[type=range]{width:100%;accent-color:var(--accent)}
+.jy-sliders select{font:inherit;font-size:14px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--chip);color:var(--text);width:100%}
+.jy-sliders input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;justify-self:start}
+.jy-json{display:block;width:100%;margin:0;font-family:var(--font-code);font-size:12.5px;line-height:1.5;background:var(--chip);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;white-space:pre;overflow:auto;resize:vertical;min-height:120px;tab-size:2}
+.jy-jsonbar{display:flex;gap:8px;align-items:center;margin-top:6px}
+.jy-jsonbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:3px 10px;border-radius:6px;cursor:pointer}
+.jy-kps{margin:0;padding-left:1.2em;color:var(--muted);font-size:14px}
+.jy-note{color:var(--muted);font-size:13px;margin:4px 0 0}
+.jy :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:900px){ .jy-work{grid-template-columns:1fr} .jy-cap{font-size:19px} }

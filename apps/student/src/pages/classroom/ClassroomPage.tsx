@@ -13,7 +13,7 @@ import { FEATURE_PHOTO_PREGRADE, useFeatures } from '../../features/FeaturesProv
 import { Stage } from '../../Stage';
 import { ClassHead } from './ClassHead';
 import { LectureSegment } from './LectureSegment';
-import { coursewareForSegment, practiceScope } from './machine';
+import { coursewareForSegment, dualLessonForSegment, practiceScope } from './machine';
 import { PracticeSegment } from './PracticeSegment';
 import { SummarySegment } from './SummarySegment';
 import { useClassroom } from './useClassroom';
@@ -118,6 +118,7 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
   const segType = state.ended ? 'summary' : (state.session.segments.find((s) => s.seq === state.seg)?.type ?? 'summary');
   // [2026-10-05 批准·M0-4] 一讲多个随堂练环节时只出本环节的题(快照没给归属 → 照旧全出)
   const practice = practiceScope(state, state.seg);
+  const dualLesson = dualLessonForSegment(state.dualLessons, state.seg);
 
   return (
     <Stage>
@@ -139,9 +140,21 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
               onNext={() => cls.gotoSegment(state.seg + 1)} />
           )}
           {segType === 'lecture' && (
-            <LectureSegment key={`lecture-${state.seg}`} pages={coursewareForSegment(state.courseware, state.seg)}
+            <LectureSegment
+              key={`lecture-${state.seg}`}
+              pages={coursewareForSegment(state.courseware, state.seg)}
+              dualLesson={dualLesson}
+              viewMode={state.viewMode}
+              viewPolicy={state.viewPolicy}
+              onViewModeChange={(m) => cls.setViewMode(m)}
+              activeSlideSeq={state.teacherSlideSeq}
+              activeBeatSeq={state.teacherBeatSeq}
+              chat={state.chat}
+              guideOnly={state.session.mode.guideOnly}
+              onAskAi={(t) => cls.aiAsk(t)}
               onTouch={() => cls.touch()}
-              onDone={() => cls.gotoSegment(state.seg + 1)} />
+              onDone={() => cls.gotoSegment(state.seg + 1)}
+            />
           )}
           {segType === 'practice' && (
             <PracticeSegment key={`practice-${state.seg}`} state={practice.state} preGrade={preGrade}

@@ -1,5 +1,0 @@
-[
- {"zk_code":"PHY-ZK-21-01-K01","name":"电磁波","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"sound-wave","kind_name":"声波形","notes":"改变频率观察波长随之反向变化，并沿波谱滑动看无线电到γ射线的应用分区；不变的是真空中波速约3×10⁸m/s。与声波模板最接近，差在不需介质且对应电磁波谱而非响度音调。"},
- {"zk_code":"PHY-ZK-21-01-K02","name":"广播、电视和移动通信","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"调制发射与解调接收的流程及三者频率差异用框图即可。"},
- {"zk_code":"PHY-ZK-21-01-K03","name":"卫星通信和光纤通信","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"light-ray","kind_name":"光路","notes":"改变光进入光纤的入射角，观察在内壁多次反射传到另一端或折射逃逸；卫星中继用静态覆盖示意即可附带，核心可动的是光纤传光。"}
-]

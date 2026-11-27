@@ -4,6 +4,8 @@
  */
 import type { KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 
+const isKb53 = (g: Pick<KpGraphDto, 'code'>) => g.code.includes('kb53');
+
 /**
  * 学科筛选下可见的知识体系列表:
  * 选了学科 → 只列该学科的;学科=全部('')→ 列全部。
@@ -18,7 +20,7 @@ export function graphsForSubject(graphs: readonly KpGraphDto[], subject: string)
 /**
  * 学科切换后应选中的知识体系(以学科为主):
  * - 当前所选仍在可见范围内 → 保持不变(不打断教师);
- * - 否则切到该学科的「教材知识点」体系,缺省退回该学科第一张;
+ * - 否则切到该学科的「《53》统一主干」教材知识点体系,其次常规教材知识点体系,缺省退回该学科第一张;
  * - 一张图谱都没有 → null。
  */
 export function resolveGraphForSubject(
@@ -29,7 +31,9 @@ export function resolveGraphForSubject(
   const visible = graphsForSubject(graphs, subject);
   if (visible.length === 0) return null;
   if (currentGraphId != null && visible.some((g) => g.id === currentGraphId)) return currentGraphId;
-  const curriculum = visible.find((g) => g.graphType === 'curriculum_knowledge');
+  const curriculum =
+    visible.find((g) => g.graphType === 'curriculum_knowledge' && isKb53(g))
+    ?? visible.find((g) => g.graphType === 'curriculum_knowledge');
   return (curriculum ?? visible[0]).id;
 }
 
@@ -57,12 +61,15 @@ export function filterAndGroupNodes(
   return [...map.entries()];
 }
 
-/** 该学科的「教材知识点」体系(组卷按知识点筛题的目录来源);没有则 undefined */
+/** 该学科的「教材知识点」体系(优先《53》统一主干图谱;组卷按知识点筛题的目录来源);没有则 undefined */
 export function curriculumGraphForSubject(
   graphs: readonly KpGraphDto[],
   subject: string,
 ): KpGraphDto | undefined {
-  return graphs.find((g) => g.subject === subject && g.graphType === 'curriculum_knowledge');
+  return (
+    graphs.find((g) => g.subject === subject && g.graphType === 'curriculum_knowledge' && isKb53(g))
+    ?? graphs.find((g) => g.subject === subject && g.graphType === 'curriculum_knowledge')
+  );
 }
 
 /** 节点列表里的章节序列(去重、保序;无 chapter 的节点不产生章节项) */

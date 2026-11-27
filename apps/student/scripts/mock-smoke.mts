@@ -77,6 +77,29 @@ try {
   const submitted = await api.post('/student/attempts/{id}/submit', { params: { id: at.id } });
   assert(submitted.data.status === 'submitted', '交卷:含解答题 → submitted 待复核');
 
+  // Stage 4: Graph-CAT 自适应诊断 + 讲义 PDF 导出冒烟
+  const diagStart = await api.post('/student/diagnosis/sessions', { body: { subject: '数学', maxQuestions: 8 } });
+  assert(diagStart.data.status === 'in_progress' && !!diagStart.data.currentQuestion, 'Graph-CAT 发起摸底成功');
+  const d1 = await api.post('/student/diagnosis/sessions/{id}/answer', {
+    params: { id: diagStart.data.sessionId },
+    body: { questionId: diagStart.data.currentQuestion!.questionId, response: { choice: 'A' } },
+  });
+  const d2 = await api.post('/student/diagnosis/sessions/{id}/answer', {
+    params: { id: diagStart.data.sessionId },
+    body: { questionId: d1.data.currentQuestion!.questionId, response: { choices: ['A', 'B'] } },
+  });
+  const d3 = await api.post('/student/diagnosis/sessions/{id}/answer', {
+    params: { id: diagStart.data.sessionId },
+    body: { questionId: d2.data.currentQuestion!.questionId, response: { texts: ['(3,1)'] } },
+  });
+  assert(d3.data.status === 'completed', 'Graph-CAT 3步自适应收敛完成');
+  const diagReport = await api.get('/student/diagnosis/sessions/{id}/report', { params: { id: diagStart.data.sessionId } });
+  assert(diagReport.data.rootGaps.length > 0 && diagReport.data.recommendedPath.length > 0, '诊断报告含根源断点与提分处方');
+  const diagPdf = await api.post('/handouts/pdf', { body: { kind: 'diagnosis_report', diagnosisSessionId: diagStart.data.sessionId, paperSize: 'A4' } });
+  assert(diagPdf.data.pageCount > 0 && !!diagPdf.data.qrAnchorCode, '诊断报告 PDF 导出成功');
+  const wbPdf = await api.post('/handouts/pdf', { body: { kind: 'student_wrong_booklet', paperSize: 'B5' } });
+  assert(wbPdf.data.paperSize === 'B5' && !!wbPdf.data.downloadUrl, '错题周清册 PDF 导出成功');
+
   // 错误密码
   token = null;
   const bad = await api.post('/auth/login', { body: { phone: '13800000001', password: 'wrong' } }).catch((e) => e);

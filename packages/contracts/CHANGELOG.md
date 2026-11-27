@@ -274,3 +274,21 @@
 - 连带改名(非契约):`@jingyun/ui|server|admin|teacher|student|lab`、`@jingyun-labs/*`、tailwind `jingyunPreset`、
   开发 / CI / 生产的库名与用户 `jingyun` / `jingyun_dev`、compose 项目 `jingyun-prod`、镜像 `jingyun-server|web:prod`、
   nginx `deploy/nginx/jingyun.conf`(upstream `jingyun_server`)、部署目录 `/opt/jingyun`、三端登录 token 的 localStorage 键 `jingyun.*.token`(改名后已登录用户需重登一次)。
+
+## [2026-11-26,经用户批准,task/stage2-kb53-fsrs] Stage 2 C-1 & C-2:《53知识清单》统一图谱扩展 + ts-fsrs 记忆闪卡与错因契约
+- 批准依据:`stage2_contract_proposal.md` C-1 与 C-2 经用户确认开启 Stage 2。
+- [schema,迁移0005+0006] `0005_assignment_kind_review` 给 `AssignmentKind` 追加 `review`;`0006_kb53_fsrs_error_cause` 给 `kp_nodes` 加 `meta JSONB`(承载《53》星级/频度/纯图转写/直观导读/自测题/侧栏)、给 `wrong_book_entries` 加 `error_cause/error_cause_by/error_cause_at` 三列、新建 `review_cards` 表(与 `ts-fsrs` 参数 1:1 对齐,`(org_id,student_id,card_key)` 唯一)。
+- [契约 C-1] `KpNodeDto` 增可选 `meta?: KpNodeMetaDto`;新增 `GET /kp/edges?graphId=&includeCrossSubject=`([teacher/admin])返回 `KpEdgeDto[]`(含跨学科先修标识 `crossSubject`)。
+- [契约 C-2] `AssignmentKind` 增 `'review'`;新增 `ErrorCause`(`reading|concept|calculation|method`)、`ReviewCardKind`、`FlashcardRating`;`WrongBookItemDto` 增可选 `errorCause/errorCauseBy/nextReviewAt`;`GradingItemDto`/`GradingAnswerBriefDto` 与 `PUT /grading/answers/{id}/review` 增可选 `errorCause`;新增学生端 `PUT /student/wrong-book/cause`、`GET /student/flashcards/today`、`POST /student/flashcards/{id}/rate`、`POST /student/flashcards/review-assignment`。
+
+## [2026-11-26,经用户批准,task/stage3-dual-classroom] Stage 3 C-3:同源双模课堂(八大动态 PPT 母版 ⇄ AI 演算白板)与讲题剧本契约
+- 批准依据:`stage2_contract_proposal.md` C-3 及动态 PPT 八大母版定标确认(保留三套皮肤自选、圈住/激光笔引导不压暗)。
+- [schema,迁移0007+0008] `0007_ai_feature_lecture` 给 `AiFeature` 追加 `lecture`;`0008_dual_mode_lessons_explainers` 新建 `kp_lessons` 与 `question_explainers` 两张多租户表。
+- [契约 C-3 · DTO & 设计令牌] `design-tokens.ts` 新增 `slideSkins`(`academic/chalk/paper/board`);`dto.ts` 新增 `AiFeature='lecture'`、`AiFeatureRoutesDto.lecture`、`SlideTemplateCode`(T1–T8 八大母版)、`SlideSkin`、`SlideGuideStyle`(`circle|laser|accent_bar`,不压暗)、`DualViewMode`(`ppt|board|split`)、`ClassroomViewPolicy`(`follow_teacher|student_free`)、`UnifiedLessonScriptDto`、`KpLessonDto`、`QuestionExplainerDto`、`StudentKpCatalogItemDto`、`StudentKpHubDto`。
+- [契约 C-3 · REST & WS] `openapi.yaml` 新增 9 个端点:`GET/POST /lecture/kp-nodes/{nodeId}[/generate]`、`PUT /lecture/kp-lessons/{id}/publish`、`GET/POST /lecture/questions/{questionId}[/generate]`、`PUT /lecture/question-explainers/{id}/publish`、`GET /student/kp/catalog`、`GET /student/kp/{nodeId}/hub`(支持教师 `preview=true` 学生视角预览)、`GET /student/questions/{questionId}/explainer`(交卷后可看防作弊);`POST /ai/qa` 扩展可选 `kpNodeId/slideSeq/beatSeq` 举手上下文;`ws-protocol.ts` 扩展 `ClassControl` 的 `view_mode` 动作及 `ClassSnapshot` 的 `viewMode/viewPolicy/dualLessons`。
+
+## [2026-11-26,经用户批准,task/stage4-cat-typst] Stage 4 C-4 & C-5:图谱二分自适应诊断(Graph-CAT)与 Typst 出版级讲义 PDF 契约
+- 批准依据:`stage2_contract_proposal.md` C-4 与 C-5 及用户确认开启 Stage 4。
+- [schema,迁移0009] `0009_diagnosis_sessions` 新建 `diagnosis_sessions` 多租户表(承载检测范围、作答轨迹、BKT+DAG 后验掌握分布、根源前置断点链与推荐学习路径);C-5 纸质讲义 PDF 走本地签名存储卷,无新表。
+- [契约 C-4] 新增 `DiagnosisStatus`、`MasteryBand`、`DiagnosisNextStateDto`、`DiagnosisReportDto`、`DiagnosisSessionSummaryDto` 及 6 个端点:`GET/POST /student/diagnosis/sessions`、`GET /student/diagnosis/sessions/{id}/state`、`POST /student/diagnosis/sessions/{id}/answer`、`GET /student/diagnosis/sessions/{id}/report`、`GET /diagnosis/students/{studentId}/sessions`(跨生/跨租户严格 404)。
+- [契约 C-5] 新增 `HandoutKind`(`lesson_student_blank | lesson_teacher_key | diagnosis_report | student_wrong_booklet`)、`HandoutPaperSize`(`A4 | B5`)、`GenerateHandoutReq`、`HandoutPdfResultDto` 及 `POST /handouts/pdf`(支持四角光学定位锚点与页面专属二维码,学生仅限导出本人诊断报告与错题本)。

@@ -38,9 +38,15 @@ export const GRAPH_LABEL: Record<GraphType, string> = {
   problem_solving_strategy: '解题策略',
 };
 
-/** 图谱展示名:多学科图谱并存后,类型名前带学科(否则数理化三张"教材知识点"无法区分) */
-export function graphLabel(g: { subject: string; graphType: GraphType }): string {
-  return `${g.subject} · ${GRAPH_LABEL[g.graphType]}`;
+/** 图谱展示名:多学科图谱并存后,类型名前带学科;《53》主干加注清晰标识,旧版图谱保留后缀便于切换 */
+export function graphLabel(g: { subject: string; graphType: GraphType; code?: string }): string {
+  const base = `${g.subject} · ${GRAPH_LABEL[g.graphType]}`;
+  if (g.code?.includes('kb53')) return `${base}（《53知识清单》统一主干）`;
+  if (g.graphType === 'curriculum_knowledge' && g.code) {
+    if (/_zk53_v\d+$/.test(g.code)) return `${base}（中考）`;
+    if (/_v1$/.test(g.code) || g.code === 'pep-math-junior') return `${base}（旧版）`;
+  }
+  return base;
 }
 
 /** "6 月 2 日" 风格日期(原型 q-meta 口径) */

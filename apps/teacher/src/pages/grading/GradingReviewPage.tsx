@@ -9,11 +9,24 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, ERROR_CODES } from '@jingyun/contracts';
-import type { GradingAnswerBriefDto, GradingItemDto } from '@jingyun/contracts';
+import type { ErrorCause, GradingAnswerBriefDto, GradingItemDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { bizError, pendingAnswerIds } from '../lesson/lib/segments';
+
+const ERROR_CAUSES: { key: ErrorCause; label: string }[] = [
+  { key: 'reading', label: '审题失误' },
+  { key: 'concept', label: '概念不清' },
+  { key: 'calculation', label: '计算粗心' },
+  { key: 'method', label: '方法卡壳' },
+];
+const ERROR_CAUSE_LABEL: Record<ErrorCause, string> = {
+  reading: '审题失误',
+  concept: '概念不清',
+  calculation: '计算粗心',
+  method: '方法卡壳',
+};
 
 const fullScore = (g: GradingItemDto) => g.rubric.reduce((s, r) => s + r.score, 0);
 
@@ -31,6 +44,7 @@ export function GradingReviewPage() {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [score, setScore] = useState('');
   const [comment, setComment] = useState('');
+  const [errorCause, setErrorCause] = useState<ErrorCause | null>(null);
   const [loading, setLoading] = useState(true);
   /** 名单加载失败:必须与「真没有主观题」分开 —— 后者会渲染「可直接出分」的主按钮 */
   const [loadError, setLoadError] = useState(false);
@@ -85,7 +99,7 @@ export function GradingReviewPage() {
     return () => { alive = false; };
   }, [currentId, detailReload]);
 
-  // 详情就绪 → 回填得分/评语:已复核回填 finalScore;
+  // 详情就绪 → 回填得分/评语/错因:已复核回填 finalScore;
   // 解答题(人工判分)留空由老师填,公式填空回填 AI 建议分作参考
   useEffect(() => {
     if (!detail) return;
@@ -93,6 +107,7 @@ export function GradingReviewPage() {
     if (detail.finalScore != null) setScore(String(detail.finalScore));
     else setScore(detail.photoUrl != null ? '' : String(detail.aiScore ?? 0));
     setComment(detail.comment ?? '');
+    setErrorCause(detail.errorCause ?? null);
   }, [detail]);
 
   const pendingCount = briefs.filter((b) => b.status === 'pending').length;
@@ -114,7 +129,11 @@ export function GradingReviewPage() {
     try {
       await api.put('/grading/answers/{id}/review', {
         params: { id: detail.answerId },
-        body: { finalScore: value, ...(comment.trim() ? { comment: comment.trim() } : {}) },
+        body: {
+          finalScore: value,
+          ...(comment.trim() ? { comment: comment.trim() } : {}),
+          ...(errorCause ? { errorCause } : {}),
+        },
       });
       // 复核后用端点重新拉名单:该项 pending→graded(与服务端口径一致)
       const list = await loadBriefs();
@@ -125,7 +144,7 @@ export function GradingReviewPage() {
         toast(`已确认 ${detail.studentName} 得分 ${value}/${full},切换到下一份:${nextPending.studentName}`);
       } else {
         // 无下一份:就地把当前详情刷新为已复核
-        setDetail({ ...detail, finalScore: value, comment: comment.trim() || null });
+        setDetail({ ...detail, finalScore: value, comment: comment.trim() || null, errorCause: errorCause ?? null });
         toast(nextPending ? `已确认 ${detail.studentName} 得分 ${value}/${full}` : '全部复核完成,可以出分');
       }
     } catch (e) {
@@ -279,7 +298,7 @@ export function GradingReviewPage() {
               }`}
             >
               {reviewed
-                ? `✓ ${b.studentName} · ${b.finalScore != null ? `${b.finalScore} 分` : '未判分'} 已复核`
+                ? `✓ ${b.studentName} · ${b.finalScore != null ? `${b.finalScore} 分` : '未判分'}${b.errorCause ? ` · ${ERROR_CAUSE_LABEL[b.errorCause]}` : ''} 已复核`
                 : `${b.studentName} · 待判分`}
             </button>
           );
@@ -354,6 +373,40 @@ export function GradingReviewPage() {
                 />
                 <span className="text-[13px] text-ink-3">/ {full}</span>
                 {detail.finalScore != null && <Tag tone="green" className="ml-auto">已复核</Tag>}
+              </div>
+              <div className="mt-3.5">
+                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-ink-2">
+                  <span>错因定性(可选)</span>
+                  {errorCause && (
+                    <button
+                      type="button"
+                      className="text-[11.5px] font-medium text-ink-3 hover:text-ink"
+                      onClick={() => setErrorCause(null)}
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="错因定性">
+                  {ERROR_CAUSES.map((c) => {
+                    const active = errorCause === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setErrorCause(active ? null : c.key)}
+                        className={`rounded-pill border-[1.5px] px-3 py-1 text-[12px] font-semibold transition-colors ${
+                          active
+                            ? 'border-orange bg-orange-soft text-orange'
+                            : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                        }`}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <label className="mt-3.5 flex flex-col gap-1.5">
                 <span className="text-xs font-semibold text-ink-2">点评(将随解析推送给学生)</span>

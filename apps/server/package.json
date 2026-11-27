@@ -11,6 +11,7 @@
     "db:seed:base": "tsx prisma/seed.ts --phase base",
     "db:import-kp": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs",
     "db:import-kp:v2": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs/v2 --dir ../../data/knowledge-graphs/zk53 --mode upsert --report IMPORT_REPORT-v2.md",
+    "db:import-kb53": "tsx tools/import-kb53.ts --org 1 --dir ../../data/kb53",
     "db:seed:business": "tsx prisma/seed.ts --phase business",
     "loadtest": "tsx tools/loadtest/run-loadtest.ts",
     "init:prod": "tsx tools/init-prod.ts",
@@ -19,6 +20,7 @@
     "coverage:pilot": "tsx tools/pilot-coverage.ts"
   },
   "dependencies": {
+    "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
     "@nestjs/common": "^10.4.0",
     "@nestjs/config": "^3.3.0",
     "@nestjs/core": "^10.4.0",
@@ -37,9 +39,11 @@
     "pg": "^8.13.0",
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
+    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.3",
+    "ts-fsrs": "^6.0.1",
     "tsconfig-paths": "^4.2.0",
     "ws": "^8.21.3"
   },
@@ -50,6 +54,7 @@
     "@types/jest": "^29.5.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^6.0.0",
     "@types/ws": "^8.18.1",
     "dotenv": "^17.4.2",

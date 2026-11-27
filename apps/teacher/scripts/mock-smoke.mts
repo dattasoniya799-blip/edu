@@ -52,7 +52,9 @@ try {
 
   // ===== B3 录题全链路:图谱 → 直传两步流 → 录入原型含图解答题 → 入库 → 列表回显 =====
   const graphs = await api.get('/kp/graphs');
-  assert(graphs.data.length === 3, '/kp/graphs 三维图谱(教材/能力/策略)');
+  assert(graphs.data.length >= 3 && graphs.data.some((g) => g.code.includes('kb53')), '/kp/graphs 三维图谱(含《53》统一主干)');
+  const edges = await api.get('/kp/edges', { query: { graphId: 4, includeCrossSubject: true } });
+  assert(edges.data.length > 0 && edges.data.some((e) => e.crossSubject), '/kp/edges 返回先修/关联与跨学科边');
   const kpNodes = await api.get('/kp/nodes', { query: { graphId: 1 } });
   assert(kpNodes.data.length === 6, '/kp/nodes 教材图谱 6 节点');
   const ablNodes = await api.get('/kp/nodes', { query: { graphId: 2 } });
@@ -174,6 +176,39 @@ try {
   const allRes = await api.get('/resources', { query: { page: 1, size: 50 } });
   assert(allRes.data.items.some((r) => r.kpNodeId === 102), '资源含 kpNodeId 归档(供编排按知识点过滤)');
 
+  // ===== Stage 3 C-3:同源双模课生成→学生视角预览→发布 & 题目双模讲解 =====
+  const kpLessonInit = await api.get('/lecture/kp-nodes/{nodeId}', { params: { nodeId: 401 } });
+  assert(kpLessonInit.data.lesson === null, '知识点 401 初始无双模课剧本');
+  const kpDraft = await api.post('/lecture/kp-nodes/{nodeId}/generate', {
+    params: { nodeId: 401 },
+    body: { defaultSkin: 'chalk', focusNote: '重点区分横纵坐标符号' },
+  });
+  assert(kpDraft.data.status === 'draft' && kpDraft.data.defaultSkin === 'chalk' && kpDraft.data.script.slides.length === 8,
+    '生成知识点 401 八母版双模课草稿(皮肤 chalk)');
+  const previewHub = await api.get('/student/kp/{nodeId}/hub', { params: { nodeId: 401 }, query: { preview: true } });
+  assert(previewHub.data.lesson?.id === kpDraft.data.id && previewHub.data.lesson.status === 'draft'
+    && previewHub.data.examples.length > 0,
+    '教师学生视角预览(/student/kp/401/hub?preview=true)可见未发布草稿与关联典例');
+  const kpPublished = await api.put('/lecture/kp-lessons/{id}/publish', {
+    params: { id: kpDraft.data.id },
+    body: { defaultSkin: 'paper' },
+  });
+  assert(kpPublished.data.status === 'published' && kpPublished.data.defaultSkin === 'paper',
+    '发布知识点 401 双模课并覆盖皮肤为 paper');
+
+  const qExpInit = await api.get('/lecture/questions/{questionId}', { params: { questionId: 1 } });
+  assert(qExpInit.data.explainer === null, '题目 1 初始无双模讲解');
+  const qExpDraft = await api.post('/lecture/questions/{questionId}/generate', {
+    params: { questionId: 1 },
+    body: { defaultSkin: 'academic' },
+  });
+  assert(qExpDraft.data.status === 'draft' && qExpDraft.data.script.slides[0]?.template === 'problem_3color',
+    '生成题目 1 双模讲解草稿(首屏 T6 审题三色拆解)');
+  const qExpPub = await api.put('/lecture/question-explainers/{id}/publish', {
+    params: { id: qExpDraft.data.id },
+  });
+  assert(qExpPub.data.status === 'published', '发布题目 1 双模讲解成功');
+
   // ===== C3 #4 作业总览:GET /assignments → AssignmentBrief[] =====
   const asgAll = await api.get('/assignments');
   const a1Brief = asgAll.data.find((a) => a.id === 1);
@@ -209,7 +244,9 @@ try {
 
   const g41 = await api.get('/grading/answers/{id}', { params: { id: 41 } });
   assert(g41.data.studentName === '许诺' && g41.data.aiScore === 7 && g41.data.finalScore === null, '单份详情:许诺 AI 预批 7/10');
-  await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向' } });
+  await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向', errorCause: 'concept' } });
+  const g41After = await api.get('/grading/answers/{id}', { params: { id: 41 } });
+  assert(g41After.data.errorCause === 'concept', '批改复核锁定教师错因 errorCause=concept');
   const pending1 = await api.get('/grading/pending');
   assert(pending1.data[0]?.pendingCount === 3, '改分确认后 pending 数下降 4→3(验收项)');
   // 其余 3 份逐份采纳 AI 分(此前调的 /grading/assignments/{id}/adopt-ai 是幽灵端点:
@@ -225,6 +262,50 @@ try {
   await api.post('/grading/assignments/{id}/finalize', { params: { id: 1 } });
   const pending3 = await api.get('/grading/pending');
   assert(pending3.data.length === 0, '出分后待复核列表清空');
+
+  // ===== Stage 4 C-4 & C-5:出版级双版讲义 PDF 导出 & 学生 Graph-CAT 自适应诊断报告 =====
+  const kpBlankPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_student_blank', kpNodeIds: [402], subject: '数学', paperSize: 'A4' },
+  });
+  assert(kpBlankPdf.data.kind === 'lesson_student_blank' && kpBlankPdf.data.paperSize === 'A4'
+    && kpBlankPdf.data.pageCount >= 2 && kpBlankPdf.data.qrAnchorCode.startsWith('JY-')
+    && kpBlankPdf.data.downloadUrl.startsWith('https://'),
+    '导出知识点 402 学生课堂挖空版讲义 PDF (A4)');
+
+  const kpKeyPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_teacher_key', kpNodeIds: [402], subject: '数学', paperSize: 'B5' },
+  });
+  assert(kpKeyPdf.data.kind === 'lesson_teacher_key' && kpKeyPdf.data.paperSize === 'B5'
+    && kpKeyPdf.data.pageCount >= kpBlankPdf.data.pageCount && kpKeyPdf.data.filename.includes('教师红字详案'),
+    '导出知识点 402 教师红字批注详案版讲义 PDF (B5)');
+
+  const paperPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_student_blank', paperId: 1, paperSize: 'A4' },
+  });
+  assert(paperPdf.data.kind === 'lesson_student_blank' && paperPdf.data.filename.includes('第4讲'),
+    '按 paperId 导出试卷讲义 PDF');
+
+  const stuDiagSessions = await api.get('/diagnosis/students/{studentId}/sessions', { params: { studentId: 6 } });
+  assert(stuDiagSessions.data.length >= 1 && stuDiagSessions.data[0].rootGapCount > 0,
+    '教师查询学生 6 的 Graph-CAT 自适应诊断记录');
+  const stuDiagReport = await api.get('/student/diagnosis/sessions/{id}/report', {
+    params: { id: stuDiagSessions.data[0].id },
+  });
+  assert(stuDiagReport.data.rootGaps.length > 0 && stuDiagReport.data.nodes.length >= 4
+    && stuDiagReport.data.recommendedPath.length > 0,
+    '读取学生诊断报告(含根源前置断点链、四级分布与推荐补弱路径)');
+
+  const diagReportPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'diagnosis_report', diagnosisSessionId: stuDiagReport.data.sessionId, paperSize: 'A4' },
+  });
+  assert(diagReportPdf.data.kind === 'diagnosis_report' && diagReportPdf.data.qrAnchorCode.includes('DR-'),
+    '导出学生 Graph-CAT 诊断报告 PDF');
+
+  const wrongBookletPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'student_wrong_booklet', studentId: 6, subject: '数学', paperSize: 'A4' },
+  });
+  assert(wrongBookletPdf.data.kind === 'student_wrong_booklet' && wrongBookletPdf.data.filename.includes('吴佳怡'),
+    '导出学生专属错题周清册 PDF');
 
   // 学生学号 + 密码登录
   const sLogin = await api.post('/auth/student/login', {

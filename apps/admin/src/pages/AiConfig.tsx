@@ -25,6 +25,7 @@ const FEATURES: { key: keyof AiFeatureRoutesDto; label: string; desc: string; of
   { key: 'class_companion', label: '课堂伴学', desc: '上课场景按编排带学生的 AI 伴学', offline: '已下线:曾为模板拼句,待真实 LLM 伴学落地后重启' },
   { key: 'diagnosis', label: '学情诊断', desc: '错题自动归因到知识点的诊断', offline: '已下线:曾为模板文案,接真实 LLM 诊断并验收后重启' },
   { key: 'courseware', label: '课件生成', desc: '教师端文字稿出大纲 + 逐页生图的 AI 课件', offline: '已下线:真实生图未经真机验证(实验室 ai_courseware 管控)' },
+  { key: 'lecture', label: '双模讲课与讲题', desc: '基于《53知识清单》与八大动态 PPT 母版生成同源 PPT ⇄ 白板剧本(Stage 3)' },
 ];
 
 function validateConfig(form: ConfigForm): Record<string, string> {

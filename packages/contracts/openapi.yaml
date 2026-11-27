@@ -40,9 +40,13 @@ components:
     QuestionType: { type: string, enum: [single, multi, blank, solution] }
     QuestionStatus: { type: string, enum: [draft, published, retired] }
     PaperType: { type: string, enum: [homework, exam, practice] }
-    AssignmentKind: { type: string, enum: [homework, in_class, correction, wrong_redo, consolidation] }
+    AssignmentKind: { type: string, enum: [homework, in_class, correction, wrong_redo, consolidation, review] }
     AttemptStatus: { type: string, enum: [in_progress, submitted, graded] }
     WrongStatus: { type: string, enum: [open, cleared] }
+    ErrorCause: { type: string, enum: [reading, concept, calculation, method] }
+    ReviewCardKind: { type: string, enum: [wrong_question, kp_flashcard] }
+    FlashcardRating: { type: string, enum: [again, hard, good, easy] }
+    EdgeRelation: { type: string, enum: [parent_child, prerequisite, related] }
     GraphType: { type: string, enum: [curriculum_knowledge, problem_solving_ability, problem_solving_strategy] }
     # ---- 实体(与 src/dto.ts 一一对应) ----
     Me:
@@ -221,6 +225,30 @@ components:
         graphType: { $ref: '#/components/schemas/GraphType' }
         subject: { type: string }
         nodeCount: { type: integer }
+    KpSideItem:
+      type: object
+      required: [no, kind, body]
+      properties:
+        no: { oneOf: [{ type: 'null' }, { type: integer }] }
+        kind: { type: string }
+        title: { oneOf: [{ type: 'null' }, { type: string }] }
+        body: { type: string }
+    KpNodeMeta:
+      type: object
+      properties:
+        stars: { oneOf: [{ type: 'null' }, { type: integer }] }
+        freq: { oneOf: [{ type: 'null' }, { type: string }] }
+        tags: { type: array, items: { type: string } }
+        imageSummary: { oneOf: [{ type: 'null' }, { type: string }] }
+        aiIntuition: { oneOf: [{ type: 'null' }, { type: string }] }
+        quickCheck:
+          oneOf:
+            - { type: 'null' }
+            - { type: object, required: [q, a], properties: { q: { type: string }, a: { type: string } } }
+        pedagogicalKind: { oneOf: [{ type: 'null' }, { type: string }] }
+        pedagogicalNote: { oneOf: [{ type: 'null' }, { type: string }] }
+        sides: { type: array, items: { $ref: '#/components/schemas/KpSideItem' } }
+        bookPages: { type: array, items: { type: integer } }
     KpNode:
       type: object
       required: [id, graphId, code, name, parentCode, level, category, grade, chapter, section, difficulty, examWeight, summary, content]
@@ -239,6 +267,25 @@ components:
         examWeight: { oneOf: [{ type: 'null' }, { type: number }] }
         summary: { oneOf: [{ type: 'null' }, { type: string }] }
         content: { oneOf: [{ type: 'null' }, { type: string }], description: 教材正文 }
+        meta: { $ref: '#/components/schemas/KpNodeMeta' }
+    KpEdge:
+      type: object
+      required: [id, graphId, fromNodeId, fromCode, fromName, fromSubject, toNodeId, toCode, toName, toSubject, relation, confidence, rationale, crossSubject]
+      properties:
+        id: { type: integer }
+        graphId: { type: integer }
+        fromNodeId: { type: integer }
+        fromCode: { type: string }
+        fromName: { type: string }
+        fromSubject: { type: string }
+        toNodeId: { type: integer }
+        toCode: { type: string }
+        toName: { type: string }
+        toSubject: { type: string }
+        relation: { $ref: '#/components/schemas/EdgeRelation' }
+        confidence: { oneOf: [{ type: 'null' }, { type: number }] }
+        rationale: { oneOf: [{ type: 'null' }, { type: string }] }
+        crossSubject: { type: boolean }
     RubricStep:
       type: object
       required: [step, desc, score]
@@ -485,6 +532,7 @@ components:
         status: { type: string, enum: [pending, graded] }
         aiScore: { oneOf: [{ type: 'null' }, { type: number }] }
         finalScore: { oneOf: [{ type: 'null' }, { type: number }] }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
     SubmitAnswerResult:
       type: object
       required: [judged, isCorrect, correctAnswer, analysisLatex]
@@ -515,6 +563,7 @@ components:
         aiErrorTags: { type: array, items: { type: string } }
         finalScore: { oneOf: [{ type: 'null' }, { type: number }] }
         comment: { oneOf: [{ type: 'null' }, { type: string }] }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
     WrongBookItem:
       type: object
       required: [id, questionId, type, stemLatex, analysisLatex, wrongCount, correctRedoCount, errorTags, status, sourceName, createdAt, subject]
@@ -533,6 +582,43 @@ components:
         subject: { type: string }
         analysisBriefLatex: { type: string, description: 简单解析(可选) }
         analysisDetailLatex: { type: string, description: 详细解析(可选) }
+        errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
+        errorCauseBy: { oneOf: [{ type: 'null' }, { type: string, enum: [student, teacher] }] }
+        nextReviewAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+    ReviewCard:
+      type: object
+      required: [id, cardKey, cardKind, kpNodeId, kpCode, kpName, subject, questionId, frontText, backText, state, due, stability, difficulty, reps, lapses, scheduledDays]
+      properties:
+        id: { type: integer }
+        cardKey: { type: string }
+        cardKind: { $ref: '#/components/schemas/ReviewCardKind' }
+        kpNodeId: { type: integer }
+        kpCode: { type: string }
+        kpName: { type: string }
+        subject: { type: string }
+        questionId: { oneOf: [{ type: 'null' }, { type: integer }] }
+        frontText: { type: string }
+        backText: { type: string }
+        state: { type: integer }
+        due: { type: string, format: date-time }
+        stability: { type: number }
+        difficulty: { type: number }
+        reps: { type: integer }
+        lapses: { type: integer }
+        scheduledDays: { type: integer }
+    TodayFlashcards:
+      type: object
+      required: [dueCount, cards]
+      properties:
+        dueCount: { type: integer }
+        cards: { type: array, items: { $ref: '#/components/schemas/ReviewCard' } }
+    RateFlashcardResult:
+      type: object
+      required: [card, scheduledDays, nextDue]
+      properties:
+        card: { $ref: '#/components/schemas/ReviewCard' }
+        scheduledDays: { type: integer }
+        nextDue: { type: string, format: date-time }
     MasteryItem:
       type: object
       required: [nodeId, nodeName, graphType, mastery, sampleCount]
@@ -581,13 +667,14 @@ components:
         concurrency: { type: integer }
     AiFeatureRoutes:
       type: object
-      required: [qa, pre_grading, class_companion, diagnosis, courseware]
+      required: [qa, pre_grading, class_companion, diagnosis, courseware, lecture]
       properties:
         qa: { type: string, enum: [real, mock] }
         pre_grading: { type: string, enum: [real, mock] }
         class_companion: { type: string, enum: [real, mock] }
         diagnosis: { type: string, enum: [real, mock] }
         courseware: { type: string, enum: [real, mock], description: AI 生成课件(大纲文本 LLM + 逐页生图) }
+        lecture: { type: string, enum: [real, mock], description: 同源双模课与讲题讲解剧本生成(Stage 3 C-3) }
     AiTestResult:
       type: object
       required: [ok, latencyMs, sample, error]
@@ -638,6 +725,332 @@ components:
         done: { type: integer }
         pages: { type: array, items: { $ref: '#/components/schemas/CoursewareJobPage' } }
         resourceId: { oneOf: [{ type: 'null' }, { type: integer }], description: 成品资源 id(未落库时缺省或 null) }
+    # ---- Stage 3 C-3:同源双模课堂(HTML 动态 PPT ⇄ AI 演算白板)与讲题剧本 ----
+    SlideTemplateCode:
+      type: string
+      enum: [hook_prereq, formula_anatomy, split_live_lab, derivation_chain, misconception_duel, problem_3color, active_checkpoint, four_quadrant_summary]
+    SlideSkin:
+      type: string
+      enum: [academic, chalk, paper]
+    SlideGuideStyle:
+      type: string
+      enum: [circle, laser, accent_bar]
+    DualContentStatus:
+      type: string
+      enum: [draft, published]
+    SlideBlock:
+      type: object
+      required: [id, revealAtBeat, bodyLatex]
+      properties:
+        id: { type: string }
+        revealAtBeat: { type: integer }
+        label: { type: string }
+        bodyLatex: { type: string }
+        noteLatex: { type: string }
+        tone: { type: string, enum: [primary, green, orange, red, violet] }
+        marks:
+          type: array
+          items:
+            type: object
+            required: [text, kind]
+            properties:
+              text: { type: string }
+              kind: { type: string, enum: [key, data, hidden] }
+    SlideAnimEmbed:
+      type: object
+      required: [templateId, title]
+      properties:
+        templateId: { type: string }
+        title: { type: string }
+        params: { type: object, additionalProperties: true }
+        stepByBeat: { type: array, items: { oneOf: [{ type: string }, { type: integer }] } }
+    SlideCheckpoint:
+      type: object
+      required: [stemLatex, options, correctLabel, explanationLatex]
+      properties:
+        stemLatex: { type: string }
+        options:
+          type: array
+          items:
+            type: object
+            required: [label, contentLatex]
+            properties:
+              label: { type: string }
+              contentLatex: { type: string }
+        correctLabel: { type: string }
+        explanationLatex: { type: string }
+    BoardBeatCard:
+      type: object
+      required: [id, kind, label, bodyLatex]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [heading, formula, points, mistake, summary] }
+        label: { type: string }
+        bodyLatex: { type: string }
+        circleSnippet: { oneOf: [{ type: 'null' }, { type: string }] }
+    UnifiedLessonBeat:
+      type: object
+      required: [seq, narration, boardCard]
+      properties:
+        seq: { type: integer }
+        narration: { type: string }
+        speechText: { type: string }
+        focusBlockId: { oneOf: [{ type: 'null' }, { type: string }] }
+        guideStyle: { $ref: '#/components/schemas/SlideGuideStyle' }
+        boardCard: { $ref: '#/components/schemas/BoardBeatCard' }
+    UnifiedLessonSlide:
+      type: object
+      required: [seq, template, title, boardColumnTitle, blocks, beats]
+      properties:
+        seq: { type: integer }
+        template: { $ref: '#/components/schemas/SlideTemplateCode' }
+        title: { type: string }
+        subtitle: { oneOf: [{ type: 'null' }, { type: string }] }
+        boardColumnTitle: { type: string }
+        prereqChips:
+          type: array
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              crossSubject: { type: boolean }
+        formulaHeroLatex: { oneOf: [{ type: 'null' }, { type: string }] }
+        blocks: { type: array, items: { $ref: '#/components/schemas/SlideBlock' } }
+        anim: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/SlideAnimEmbed' }] }
+        checkpoint: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/SlideCheckpoint' }] }
+        beats: { type: array, items: { $ref: '#/components/schemas/UnifiedLessonBeat' } }
+    UnifiedLessonScript:
+      type: object
+      required: [version, kind, title, subject, defaultSkin, slides]
+      properties:
+        version: { type: integer, enum: [1] }
+        kind: { type: string, enum: [kp_lesson, question_explainer] }
+        title: { type: string }
+        subject: { type: string }
+        kpCode: { oneOf: [{ type: 'null' }, { type: string }] }
+        kpName: { oneOf: [{ type: 'null' }, { type: string }] }
+        questionId: { oneOf: [{ type: 'null' }, { type: integer }] }
+        defaultSkin: { $ref: '#/components/schemas/SlideSkin' }
+        slides: { type: array, items: { $ref: '#/components/schemas/UnifiedLessonSlide' } }
+    KpLesson:
+      type: object
+      required: [id, kpNodeId, version, status, title, defaultSkin, script, publishedAt, updatedAt]
+      properties:
+        id: { type: integer }
+        kpNodeId: { type: integer }
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/DualContentStatus' }
+        title: { type: string }
+        defaultSkin: { $ref: '#/components/schemas/SlideSkin' }
+        script: { $ref: '#/components/schemas/UnifiedLessonScript' }
+        publishedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        updatedAt: { type: string, format: date-time }
+    QuestionExplainer:
+      type: object
+      required: [id, questionId, version, status, script, publishedAt, updatedAt]
+      properties:
+        id: { type: integer }
+        questionId: { type: integer }
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/DualContentStatus' }
+        script: { $ref: '#/components/schemas/UnifiedLessonScript' }
+        publishedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        updatedAt: { type: string, format: date-time }
+    StudentKpCatalogItem:
+      type: object
+      required: [nodeId, code, name, subject, grade, chapter, section, category, stars, hasPublishedLesson, mastery]
+      properties:
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        subject: { type: string }
+        grade: { oneOf: [{ type: 'null' }, { type: string }] }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        section: { oneOf: [{ type: 'null' }, { type: string }] }
+        category: { oneOf: [{ type: 'null' }, { type: string }] }
+        stars: { oneOf: [{ type: 'null' }, { type: integer }] }
+        hasPublishedLesson: { type: boolean }
+        mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+    StudentKpHub:
+      type: object
+      required: [node, lesson, prereqs, nextNodes, examples, mastery]
+      properties:
+        node: { $ref: '#/components/schemas/KpNode' }
+        lesson: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/KpLesson' }] }
+        prereqs:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name, subject, crossSubject, mastery]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              subject: { type: string }
+              crossSubject: { type: boolean }
+              mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+        nextNodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name, subject]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+              subject: { type: string }
+        examples: { type: array, items: { $ref: '#/components/schemas/AttemptQuestionView' } }
+        mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+    # ---- Stage 4 C-4 & C-5:Graph-CAT 自适应诊断与 Typst 纸质讲义 PDF ----
+    DiagnosisStatus:
+      type: string
+      enum: [in_progress, completed]
+    MasteryBand:
+      type: string
+      enum: [mastered, partial, weak, gap]
+    DiagnosisScope:
+      type: object
+      required: [subject, maxQuestions, candidateNodeCount]
+      properties:
+        subject: { type: string }
+        grade: { oneOf: [{ type: 'null' }, { type: string }] }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        maxQuestions: { type: integer }
+        candidateNodeCount: { type: integer }
+    DiagnosisStepRecord:
+      type: object
+      required: [step, questionId, kpNodeId, kpCode, kpName, isCorrect, timeSpentSec]
+      properties:
+        step: { type: integer }
+        questionId: { type: integer }
+        kpNodeId: { type: integer }
+        kpCode: { type: string }
+        kpName: { type: string }
+        isCorrect: { type: boolean }
+        timeSpentSec: { oneOf: [{ type: 'null' }, { type: integer }] }
+    DiagnosisNodeState:
+      type: object
+      required: [nodeId, code, name, chapter, prob, band, testedDirect]
+      properties:
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        prob: { type: integer }
+        band: { $ref: '#/components/schemas/MasteryBand' }
+        testedDirect: { type: boolean }
+    DiagnosisRootGap:
+      type: object
+      required: [rootNodeId, rootCode, rootName, prob, affectedNodes, reason]
+      properties:
+        rootNodeId: { type: integer }
+        rootCode: { type: string }
+        rootName: { type: string }
+        prob: { type: integer }
+        affectedNodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+        reason: { type: string }
+    DiagnosisPathItem:
+      type: object
+      required: [seq, nodeId, code, name, prob, hasDualLesson]
+      properties:
+        seq: { type: integer }
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        prob: { type: integer }
+        hasDualLesson: { type: boolean }
+    DiagnosisSessionSummary:
+      type: object
+      required: [id, studentId, subject, status, answeredCount, correctCount, maxQuestions, rootGapCount, startedAt, completedAt]
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        subject: { type: string }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        answeredCount: { type: integer }
+        correctCount: { type: integer }
+        maxQuestions: { type: integer }
+        rootGapCount: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+    DiagnosisQuestionView:
+      allOf:
+        - { $ref: '#/components/schemas/AttemptQuestionView' }
+        - type: object
+          required: [kpNodeId, kpCode, kpName]
+          properties:
+            kpNodeId: { type: integer }
+            kpCode: { type: string }
+            kpName: { type: string }
+    DiagnosisNextState:
+      type: object
+      required: [sessionId, status, subject, answeredCount, maxQuestions, estimatedMasteryAvg, currentQuestion]
+      properties:
+        sessionId: { type: integer }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        subject: { type: string }
+        answeredCount: { type: integer }
+        maxQuestions: { type: integer }
+        estimatedMasteryAvg: { type: integer }
+        currentQuestion: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DiagnosisQuestionView' }] }
+        lastFeedback:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [questionId, isCorrect, correctAnswer, analysisLatex]
+              properties:
+                questionId: { type: integer }
+                isCorrect: { type: boolean }
+                correctAnswer: { $ref: '#/components/schemas/QuestionAnswer' }
+                analysisLatex: { oneOf: [{ type: 'null' }, { type: string }] }
+    DiagnosisReport:
+      type: object
+      required: [sessionId, studentId, studentName, subject, status, scope, answeredCount, correctCount, totalDurationSec, overallScore, startedAt, completedAt, nodes, rootGaps, recommendedPath, history]
+      properties:
+        sessionId: { type: integer }
+        studentId: { type: integer }
+        studentName: { type: string }
+        subject: { type: string }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        scope: { $ref: '#/components/schemas/DiagnosisScope' }
+        answeredCount: { type: integer }
+        correctCount: { type: integer }
+        totalDurationSec: { type: integer }
+        overallScore: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        nodes: { type: array, items: { $ref: '#/components/schemas/DiagnosisNodeState' } }
+        rootGaps: { type: array, items: { $ref: '#/components/schemas/DiagnosisRootGap' } }
+        recommendedPath: { type: array, items: { $ref: '#/components/schemas/DiagnosisPathItem' } }
+        history: { type: array, items: { $ref: '#/components/schemas/DiagnosisStepRecord' } }
+    HandoutKind:
+      type: string
+      enum: [lesson_student_blank, lesson_teacher_key, diagnosis_report, student_wrong_booklet]
+    HandoutPaperSize:
+      type: string
+      enum: [A4, B5]
+    HandoutPdfResult:
+      type: object
+      required: [downloadUrl, ossKey, filename, pageCount, kind, paperSize, qrAnchorCode]
+      properties:
+        downloadUrl: { type: string }
+        ossKey: { type: string }
+        filename: { type: string }
+        pageCount: { type: integer }
+        kind: { $ref: '#/components/schemas/HandoutKind' }
+        paperSize: { $ref: '#/components/schemas/HandoutPaperSize' }
+        qrAnchorCode: { type: string }
     AiDiagnosis:
       type: object
       description: AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表
@@ -970,6 +1383,13 @@ paths:
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpNode'}}}}}}}
         default: {$ref: '#/components/responses/Err'}
+  /kp/edges:
+    get:
+      summary: 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin]
+      parameters: [{name: graphId, in: query, required: true, schema: {type: integer}}, {name: includeCrossSubject, in: query, schema: {type: boolean, default: true}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpEdge'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
   /knowledge/content-packs:
     get:
       summary: 某图谱下已维护的知识点内容包列表 [teacher]
@@ -1225,9 +1645,9 @@ paths:
         default: {$ref: '#/components/responses/Err'}
   /grading/answers/{id}/review:
     put:
-      summary: 确认得分与评语 [teacher]
+      summary: 确认得分与评语(可选标注错因) [teacher]
       parameters: [{$ref: '#/components/parameters/idPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}, errorCause: {$ref: '#/components/schemas/ErrorCause'}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
         default: {$ref: '#/components/responses/Err'}
@@ -1315,6 +1735,35 @@ paths:
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/Assignment'}}}}}}
         default: {$ref: '#/components/responses/Err'}
+  /student/wrong-book/cause:
+    put:
+      summary: 学生标记错因(教师已标过的不可被学生覆盖) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId, cause], properties: {questionId: {type: integer}, cause: {$ref: '#/components/schemas/ErrorCause'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/today:
+    get:
+      summary: 今日 FSRS 待复习记忆闪卡与错题卡片队列 [student]
+      parameters: [{name: limit, in: query, schema: {type: integer, default: 15, minimum: 1, maximum: 50}}, {name: subject, in: query, schema: {type: string}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/TodayFlashcards'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/{id}/rate:
+    post:
+      summary: 提交单张记忆闪卡熟练度反馈并由 ts-fsrs 更新下次复习日 [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [rating], properties: {rating: {$ref: '#/components/schemas/FlashcardRating'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/RateFlashcardResult'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/flashcards/review-assignment:
+    post:
+      summary: 将今日到期的错题复考卡物化为 kind=review 练习作业 [student]
+      requestBody: {content: {application/json: {schema: {type: object, properties: {subject: {type: string}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/Assignment'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
   /student/report:
     get:
       summary: 学习报告(掌握度) [student]
@@ -1362,8 +1811,8 @@ paths:
   # ================= AI =================
   /ai/qa:
     post:
-      summary: 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟) [student]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [message], properties: {questionId: {oneOf: [{type: 'null'}, {type: integer}]}, attemptId: {type: integer}, message: {type: string, maxLength: 500}}}}}}
+      summary: 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟;支持双模课举手追问上下文) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [message], properties: {questionId: {oneOf: [{type: 'null'}, {type: integer}]}, attemptId: {type: integer}, kpNodeId: {type: integer}, slideSeq: {type: integer}, beatSeq: {type: integer}, message: {type: string, maxLength: 500}}}}}}
       responses:
         '200': {description: 'SSE 流:event=delta data={"text":string};结束 event=done data={"requestId":string}', content: {text/event-stream: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Err'}
@@ -1432,4 +1881,127 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [userIds], properties: {userIds: {type: array, items: {type: integer}}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
+        default: {$ref: '#/components/responses/Err'}
+
+  # ================= 同源双模课堂与讲题讲解(Stage 3 C-3) =================
+  /lecture/kp-nodes/{nodeId}:
+    get:
+      summary: 查询知识点最新同源双模课(含草稿与已发布) [teacher/admin]
+      parameters: [{name: nodeId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [lesson], properties: {lesson: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/KpLesson'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/kp-nodes/{nodeId}/generate:
+    post:
+      summary: 基于《53知识清单》节点与八大动态PPT母版生成同源双模课剧本 [teacher]
+      parameters: [{name: nodeId, in: path, required: true, schema: {type: integer}}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}, focusNote: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/kp-lessons/{id}/publish:
+    put:
+      summary: 发布知识点同源双模课(支持覆盖默认皮肤与微调剧本) [teacher]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}, title: {type: string, maxLength: 128}, script: {$ref: '#/components/schemas/UnifiedLessonScript'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/questions/{questionId}:
+    get:
+      summary: 查询题目最新双模讲解剧本 [teacher/admin]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [explainer], properties: {explainer: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/QuestionExplainer'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/questions/{questionId}/generate:
+    post:
+      summary: 生成题目双模讲解剧本(先审题三色拆解→逐行推导→易错收束) [teacher]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/QuestionExplainer'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /lecture/question-explainers/{id}/publish:
+    put:
+      summary: 发布题目双模讲解剧本 [teacher]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {script: {$ref: '#/components/schemas/UnifiedLessonScript'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/QuestionExplainer'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/kp/catalog:
+    get:
+      summary: 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student]
+      parameters:
+        - {name: subject, in: query, schema: {type: string}}
+        - {name: keyword, in: query, schema: {type: string}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [subjects, items], properties: {subjects: {type: array, items: {type: string}}, items: {type: array, items: {$ref: '#/components/schemas/StudentKpCatalogItem'}}}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/kp/{nodeId}/hub:
+    get:
+      summary: 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher]
+      parameters:
+        - {name: nodeId, in: path, required: true, schema: {type: integer}}
+        - {name: preview, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/StudentKpHub'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/questions/{questionId}/explainer:
+    get:
+      summary: 查看题目同源双模讲解(学生仅限已交卷作答或错题本内题目,防作弊;教师可随时预览) [student/teacher]
+      parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [explainer], properties: {explainer: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/QuestionExplainer'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+
+  # ================= 图谱二分自适应诊断(C-4)与出版级讲义 PDF(C-5)(Stage 4) =================
+  /student/diagnosis/sessions:
+    get:
+      summary: 学生本人最近自适应知识诊断记录列表 [student]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/DiagnosisSessionSummary'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+    post:
+      summary: 发起图谱二分自适应知识诊断(Graph-CAT 抽选首道高信息量枢纽母题) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [subject], properties: {subject: {type: string}, grade: {type: string}, chapter: {type: string}, maxQuestions: {type: integer, minimum: 5, maximum: 20}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/state:
+    get:
+      summary: 读取进行中的自适应诊断会话当前题与进度(断点续测) [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/answer:
+    post:
+      summary: 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId, response], properties: {questionId: {type: integer}, response: {$ref: '#/components/schemas/AnswerResponseBody'}, timeSpentSec: {type: integer, minimum: 0}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/report:
+    get:
+      summary: 读取自适应知识诊断星图与根源前置断点报告(学生仅限本人,跨生/跨租户 404) [student/teacher/admin]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisReport'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /diagnosis/students/{studentId}/sessions:
+    get:
+      summary: 教师/管理员查看指定学生的自适应诊断记录列表(跨租户 404) [teacher/admin]
+      parameters: [{name: studentId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/DiagnosisSessionSummary'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /handouts/pdf:
+    post:
+      summary: Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生仅限导出本人报告与错题本,跨生/跨租户 404) [teacher/student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [kind], properties: {kind: {$ref: '#/components/schemas/HandoutKind'}, kpNodeIds: {type: array, items: {type: integer}}, paperId: {type: integer}, diagnosisSessionId: {type: integer}, studentId: {type: integer}, subject: {type: string}, paperSize: {$ref: '#/components/schemas/HandoutPaperSize'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/HandoutPdfResult'}}}}}}
         default: {$ref: '#/components/responses/Err'}

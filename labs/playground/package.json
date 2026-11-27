@@ -7,8 +7,6 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "validate:anim": "node tools/validate-animations.mjs",
-    "smoke:anim": "node tools/smoke-animations.mjs",
     "check:scripts": "npx --yes tsx tools/check-scripts.ts"
   },
   "dependencies": {

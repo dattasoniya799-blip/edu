@@ -7,9 +7,13 @@
  */
 import type {
   MeDto, TeacherDto, StudentDto, CourseDto, LessonDto, LessonSegmentDto, ResourceDto,
-  KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
+  KpGraphDto, KpNodeDto, KpEdgeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
   AiDiagnosisDto, CoursewareStyleInput,
+  KpLessonDto, QuestionExplainerDto, SlideSkin, StudentKpHubDto, UnifiedLessonScriptDto,
+  AttemptQuestionView,
+  DiagnosisReportDto, DiagnosisSessionSummaryDto, GenerateHandoutReq,
+  HandoutKind, HandoutPaperSize, HandoutPdfResultDto,
 } from '@jingyun/contracts';
 // 界面/资源 mock 的配色取设计令牌(禁止裸写十六进制)。这里直指 design-tokens 模块而非包入口:
 // 包入口是 export * 汇总,tsx(test:mock 冒烟脚本)无法链接其运行时命名导出,只有类型导入可用。
@@ -131,6 +135,9 @@ export const kpGraphs: KpGraphDto[] = [
   // FIX2 问题2:节点数对齐真实图谱(能力 41 / 策略 35,见 IMPORT_REPORT.md)
   { id: 2, code: 'ability-math', graphType: 'problem_solving_ability', subject: '数学', nodeCount: abilityNodes.length },
   { id: 3, code: 'strategy-math', graphType: 'problem_solving_strategy', subject: '数学', nodeCount: strategyNodes.length },
+  // 《53初中知识清单》统一主干图谱(数学/物理示例)
+  { id: 4, code: 'math_junior_kb53_v2', graphType: 'curriculum_knowledge', subject: '数学', nodeCount: 4 },
+  { id: 5, code: 'physics_junior_kb53_v2', graphType: 'curriculum_knowledge', subject: '物理', nodeCount: 2 },
 ];
 
 const KP_NAMES = ['一次函数的概念', '一次函数的图象', '待定系数法', '图象的平移', '一次函数与方程', '函数增减性'];
@@ -143,6 +150,91 @@ const KP_CONTENT: string[] = [
   '一次函数与一元一次方程、不等式密切相关:$kx+b=0$ 的解即图象与 $x$ 轴交点的横坐标。',
   '当 $k>0$ 时 $y$ 随 $x$ 增大而增大;当 $k<0$ 时 $y$ 随 $x$ 增大而减小。',
 ];
+
+const kb53Nodes: KpNodeDto[] = [
+  {
+    id: 401, graphId: 4, code: 'MATH-KB-11-01-K01', name: '平面直角坐标系与点的坐标',
+    parentCode: 'MATH-KB-11-01', level: 3, category: '知识点',
+    grade: '七年级', chapter: '第十一章 平面直角坐标系', section: '11.1',
+    difficulty: 2, examWeight: 0.75, summary: null,
+    content: '在平面内画两条互相垂直、原点重合的数轴,组成平面直角坐标系。点 $P(a,b)$ 到 $x$ 轴距离为 $|b|$,到 $y$ 轴距离为 $|a|$。',
+    meta: {
+      stars: 4, freq: '中高频', tags: ['基础必会'],
+      aiIntuition: '把平面上的位置转化成一对有序实数 $(x,y)$,横坐标看左右、纵坐标看上下。',
+      quickCheck: { q: '点 $P(-3,4)$ 到 $x$ 轴的距离是多少?', a: '到 $x$ 轴距离看纵坐标的绝对值,即 $|4|=4$。' },
+      bookPages: [92],
+    },
+  },
+  {
+    id: 402, graphId: 4, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质',
+    parentCode: 'MATH-KB-12-02', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.2',
+    difficulty: 2, examWeight: 0.95, summary: null,
+    content: '形如 $y=kx+b$($k,b$ 为常数,$k\\neq 0$)的函数叫一次函数。图象是过 $(0,b)$ 和 $(-\\dfrac{b}{k},0)$ 的直线;$k>0$ 时 $y$ 随 $x$ 增大而增大。',
+    meta: {
+      stars: 5, freq: '高频必考', tags: ['核心主干', '数形结合'],
+      aiIntuition: '$k$ 管倾斜方向(正增负减)与陡缓,$b$ 管直线上下平移与 $y$ 轴交点 $(0,b)$。',
+      imageSummary: '四象限草图对照:$k>0,b>0$ 过一二三象限;$k>0,b<0$ 过一三四象限;$k<0,b>0$ 过一二四象限;$k<0,b<0$ 过二三四象限。',
+      quickCheck: {
+        q: '若一次函数 $y=(m-2)x+3$ 随 $x$ 增大而减小,则 $m$ 的取值范围是?',
+        a: '需一次项系数 $m-2<0$,解得 $m<2$。',
+      },
+      sides: [
+        { no: 1, kind: '易错点', title: '忽略 k≠0 条件', body: '求含参一次函数解析式时,切记校验比例系数 $k\\neq 0$,防止退化为常函数。' },
+        { no: 2, kind: '口诀拓展', title: '平移规律', body: '左加右减改 $x$,上加下减改 $b$。' },
+      ],
+      bookPages: [108, 109],
+    },
+  },
+  {
+    id: 403, graphId: 4, code: 'MATH-KB-12-02-F01', name: '待定系数法求一次函数解析式',
+    parentCode: 'MATH-KB-12-02', level: 3, category: '方法',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.2',
+    difficulty: 2, examWeight: 0.9, summary: null,
+    content: '先设 $y=kx+b$($k\\neq 0$),再把已知两点的坐标代入方程组求解 $k,b$,最后回写解析式。',
+    meta: {
+      stars: 5, freq: '高频方法', tags: ['一设二代三解四写'],
+      aiIntuition: '直线由两点唯一确定,两个独立条件就能列出关于 $k,b$ 的二元一次方程组。',
+      pedagogicalKind: '方法', pedagogicalNote: '求解析式通法',
+      bookPages: [110],
+    },
+  },
+  {
+    id: 404, graphId: 4, code: 'MATH-KB-12-01-K01', name: '正比例函数与正比例关系',
+    parentCode: 'MATH-KB-12-01', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第十二章 一次函数', section: '12.1',
+    difficulty: 1, examWeight: 0.7, summary: null,
+    content: '形如 $y=kx$($k\\neq 0$)的函数叫做正比例函数,其图象是过原点 $(0,0)$ 的一条直线。',
+    meta: {
+      stars: 3, freq: '中频',
+      aiIntuition: '当一次函数 $y=kx+b$ 的截距 $b=0$ 时,直线必定穿过坐标原点 $(0,0)$。',
+      bookPages: [106],
+    },
+  },
+  {
+    id: 501, graphId: 5, code: 'PHY-KB-01-01-K01', name: '机械运动与 $s-t$ 图象',
+    parentCode: 'PHY-KB-01-01', level: 3, category: '知识点',
+    grade: '八年级', chapter: '第一章 机械运动', section: '1.1',
+    difficulty: 2, examWeight: 0.8, summary: null,
+    content: '匀速直线运动的 $s-t$ 图象是一条过原点的倾斜直线,其斜率 $k=\\dfrac{s}{t}=v$ 表示速度大小。',
+    meta: {
+      stars: 4, freq: '高频',
+      aiIntuition: '把数学正比例函数 $y=kx$ 的横纵轴换成时间 $t$ 与路程 $s$,斜率就是速度 $v$。',
+      imageSummary: '过原点的倾斜直线表示匀速直线运动;平行于 $t$ 轴的水平线段表示静止。',
+      quickCheck: { q: '在 $s-t$ 图象中,水平直线代表物体处于什么状态?', a: '路程 $s$ 不随时间 $t$ 变化,物体处于静止状态。' },
+      bookPages: [12],
+    },
+  },
+  {
+    id: 502, graphId: 5, code: 'PHY-KB-17-01-K01', name: '欧姆定律与 $I-U$ 图象',
+    parentCode: 'PHY-KB-17-01', level: 3, category: '知识点',
+    grade: '九年级', chapter: '第十七章 欧姆定律', section: '17.1',
+    difficulty: 3, examWeight: 0.95, summary: null,
+    content: '导体中的电流跟导体两端的电压成正比,跟导体的电阻成反比:$I=\\dfrac{U}{R}$。',
+    meta: { stars: 5, freq: '必考', bookPages: [184] },
+  },
+];
+
 // FIX2 问题2:能力/策略维度改用真实图谱全量节点(能力 41 / 策略 35),供三维标注选择器显示完整。
 // 30 题的 ability/strategy tag 从全量节点取叶子,保持 id/code/name 一致。
 export const kpNodes: KpNodeDto[] = [
@@ -151,8 +243,36 @@ export const kpNodes: KpNodeDto[] = [
     category: '知识点', grade: '初二', chapter: '第十九章 一次函数', section: `19.${i + 1}`,
     difficulty: 1 + (i % 3), examWeight: 0.6 + i * 0.05, summary: null, content: KP_CONTENT[i] ?? null,
   })),
+  ...kb53Nodes,
   ...abilityNodes,
   ...strategyNodes,
+];
+
+export const kpEdges: KpEdgeDto[] = [
+  {
+    id: 1, graphId: 4,
+    fromNodeId: 401, fromCode: 'MATH-KB-11-01-K01', fromName: '平面直角坐标系与点的坐标', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'prerequisite', confidence: 0.95, rationale: '描点画函数图象需先掌握平面直角坐标系中点的坐标表示', crossSubject: false,
+  },
+  {
+    id: 2, graphId: 4,
+    fromNodeId: 404, fromCode: 'MATH-KB-12-01-K01', fromName: '正比例函数与正比例关系', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'prerequisite', confidence: 0.92, rationale: '正比例函数是一次函数 b=0 的特例', crossSubject: false,
+  },
+  {
+    id: 3, graphId: 4,
+    fromNodeId: 403, fromCode: 'MATH-KB-12-02-F01', fromName: '待定系数法求一次函数解析式', fromSubject: '数学',
+    toNodeId: 402, toCode: 'MATH-KB-12-02-K01', toName: '一次函数及其图象与性质', toSubject: '数学',
+    relation: 'related', confidence: 0.98, rationale: '主知识点:待定系数法依托一次函数解析式与坐标点求解', crossSubject: false,
+  },
+  {
+    id: 4, graphId: 5,
+    fromNodeId: 402, fromCode: 'MATH-KB-12-02-K01', fromName: '一次函数及其图象与性质', fromSubject: '数学',
+    toNodeId: 501, toCode: 'PHY-KB-01-01-K01', toName: '机械运动与 $s-t$ 图象', toSubject: '物理',
+    relation: 'prerequisite', confidence: 0.9, rationale: '物理匀速直线运动的 s-t 图象本质上是数学一次函数图象', crossSubject: true,
+  },
 ];
 
 /** 演示题打标用的叶子节点(level 2 优先,贴近真实标注粒度) */
@@ -334,7 +454,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原方向错误 —— 向下平移过的直线要把 b 加回去,应为 $b=4+4=8$,学生写成 $4-4$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   {
     answerId: 42, studentId: 5, studentName: '周子航', questionId: 4,
@@ -352,7 +472,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: false, comment: '两式相加应得 $2b\'=8$,学生解出 $k=4,b\'=5$,求解错误' },
       { step: 3, ok: false, comment: '未做还原,直接把平移后直线当作原直线' },
     ],
-    aiErrorTags: ['二元一次方程组求解', '还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['二元一次方程组求解', '还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   {
     answerId: 43, studentId: 4, studentName: '林小满', questionId: 4,
@@ -369,7 +489,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原时少加了平移量,应为 $y=5x+8$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
   },
   // 公式填空(含 LaTeX 参考答案)→ 与解答题同管线进待复核列表;作答用 TexText 渲染
   {
@@ -379,7 +499,7 @@ export const gradingAnswers: GradingItemDto[] = [
     textResponse: '由两点得 $k=\\dfrac{1}{2}$,$b=1$,故 $y=\\dfrac{1}{2}x+1$。',
     aiScore: 5,
     aiSteps: [{ step: 1, ok: true, comment: '$y=\\dfrac{1}{2}x+1$,与参考答案一致' }],
-    aiErrorTags: [], finalScore: null, comment: null,
+    aiErrorTags: [], finalScore: null, comment: null, errorCause: null,
   },
 ];
 
@@ -1060,4 +1180,1059 @@ export function retryCoursewareJob(job: CoursewareJobState): CoursewareJobState 
     p.dueAt = now + COURSEWARE_MS_PER_PAGE;
   }
   return job;
+}
+
+// ============ 同源双模课堂与讲题讲解(Stage 3 C-3) ============
+
+function subjectForNode(node: KpNodeDto): string {
+  return kpGraphs.find((g) => g.id === node.graphId)?.subject ?? '数学';
+}
+
+export function buildKpLessonScript(
+  node: KpNodeDto,
+  defaultSkin: SlideSkin = 'academic',
+  focusNote?: string,
+): UnifiedLessonScriptDto {
+  const subject = subjectForNode(node);
+  const prereqs = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.toNodeId === node.id)
+    .map((e) => ({ nodeId: e.fromNodeId, code: e.fromCode, name: e.fromName, crossSubject: e.crossSubject }));
+  const intuition = node.meta?.aiIntuition ?? `从生活情境抽象出「${node.name}」的核心关系。`;
+  const content = node.content ?? `核心概念:${node.name}`;
+  const firstSide = node.meta?.sides?.[0];
+  const qc = node.meta?.quickCheck;
+  const noteSuffix = focusNote?.trim() ? `（备课侧重：${focusNote.trim()}）` : '';
+
+  return {
+    version: 1,
+    kind: 'kp_lesson',
+    title: `${node.name} · 同源双模精讲`,
+    subject,
+    kpCode: node.code,
+    kpName: node.name,
+    questionId: null,
+    defaultSkin,
+    slides: [
+      {
+        seq: 1,
+        template: 'hook_prereq',
+        title: `现象引入与前置唤醒 · ${node.name}`,
+        subtitle: `衔接前置脉络，建立直观图像${noteSuffix}`,
+        boardColumnTitle: '一、知识起点',
+        prereqChips: prereqs.length ? prereqs : [{ code: node.code, name: node.chapter ?? '本节前置基础' }],
+        blocks: [
+          { id: 's1-b1', revealAtBeat: 0, label: '直观感知', bodyLatex: intuition, tone: 'primary' },
+          { id: 's1-b2', revealAtBeat: 1, label: '核心问题', bodyLatex: `围绕「${node.name}」抓住不变条件与变量对应关系。`, tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: `先回忆前置基础，再看直观导读：${intuition}${noteSuffix}`,
+            focusBlockId: 's1-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-1-1', kind: 'heading', label: '引入', bodyLatex: intuition, circleSnippet: node.name },
+          },
+          {
+            seq: 2,
+            narration: `明确本节要解决的核心问题，把生活描述翻译成数学/学科语言。`,
+            focusBlockId: 's1-b2',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-1-2', kind: 'points', label: '探究目标', bodyLatex: `把握「${node.name}」的关键条件与图像特征` },
+          },
+        ],
+      },
+      {
+        seq: 2,
+        template: 'formula_anatomy',
+        title: `核心概念解剖 · ${node.name}`,
+        subtitle: '拆解定义中的每一处限定条件',
+        boardColumnTitle: '二、定义与条件',
+        formulaHeroLatex: content,
+        blocks: [
+          { id: 's2-b1', revealAtBeat: 0, label: '教材正文', bodyLatex: content, tone: 'primary' },
+          { id: 's2-b2', revealAtBeat: 1, label: '条件警报', bodyLatex: firstSide ? `${firstSide.title ?? firstSide.kind}：${firstSide.body}` : '注意定义成立的限制条件，切忌忽略边界。', tone: 'orange' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '逐字拆解定义表达式与适用条件。',
+            focusBlockId: 's2-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'bc-2-1', kind: 'formula', label: '核心定义', bodyLatex: content },
+          },
+          {
+            seq: 2,
+            narration: '圈出最容易被忽略的限制条件。',
+            focusBlockId: 's2-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-2-2', kind: 'mistake', label: '限定条件', bodyLatex: firstSide?.body ?? '先验条件，再用结论' },
+          },
+        ],
+      },
+      {
+        seq: 3,
+        template: 'split_live_lab',
+        title: '左讲右演 · 参数变化规律',
+        subtitle: node.meta?.imageSummary ?? '观察图像随参数变化的趋势',
+        boardColumnTitle: '三、动态规律',
+        anim: {
+          templateId: subject === '物理' ? 'phys-motion-st-graph' : 'math-plot-functions',
+          title: `${node.name} 交互演示`,
+          stepByBeat: ['init', 'compare'],
+        },
+        blocks: [
+          { id: 's3-b1', revealAtBeat: 0, label: '图示精要', bodyLatex: node.meta?.imageSummary ?? '结合草图观察正负变化与交点位置。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '拖动参数观察图像与数值的同步联动。',
+            focusBlockId: 's3-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-3-1', kind: 'points', label: '图像联动', bodyLatex: node.meta?.imageSummary ?? '参数变化直接决定图像走向' },
+          },
+        ],
+      },
+      {
+        seq: 4,
+        template: 'derivation_chain',
+        title: '逐行推导 · 从条件到结论',
+        subtitle: '每一步标明依据，拒绝跳步',
+        boardColumnTitle: '四、规范推导',
+        blocks: [
+          { id: 's4-b1', revealAtBeat: 0, label: '第 1 步 · 设式', bodyLatex: '根据题意设出标准关系式并标明参数限制条件。', tone: 'primary' },
+          { id: 's4-b2', revealAtBeat: 1, label: '第 2 步 · 代入与求解', bodyLatex: '将已知条件逐一代入，联立求解并回代验证。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '先设标准形式并写全前提条件。',
+            focusBlockId: 's4-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-4-1', kind: 'points', label: 'Step 1', bodyLatex: '设式并标注条件' },
+          },
+          {
+            seq: 2,
+            narration: '代入已知条件解出未知参数后，务必回代检验。',
+            focusBlockId: 's4-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-4-2', kind: 'summary', label: 'Step 2', bodyLatex: '代入 → 求解 → 检验' },
+          },
+        ],
+      },
+      {
+        seq: 5,
+        template: 'misconception_duel',
+        title: '正误对决 · 避开高频陷阱',
+        subtitle: '对比常见错解与规范解法',
+        boardColumnTitle: '五、易错辨析',
+        blocks: [
+          { id: 's5-b1', revealAtBeat: 0, label: '常见错因', bodyLatex: firstSide?.body ?? '直接套用公式却未核对前提条件。', tone: 'red' },
+          { id: 's5-b2', revealAtBeat: 1, label: '规范修正', bodyLatex: '先列限定条件，再结合图像/定义验证结论。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '看看典型错解踩在了哪一步坑里。',
+            focusBlockId: 's5-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-5-1', kind: 'mistake', label: '避坑提示', bodyLatex: firstSide?.body ?? '勿漏限制条件' },
+          },
+        ],
+      },
+      {
+        seq: 6,
+        template: 'problem_3color',
+        title: '典例精讲 · 三色审题拆解',
+        subtitle: '关键句(红) / 数值条件(蓝) / 隐含条件(紫)',
+        boardColumnTitle: '六、典例演练',
+        blocks: [
+          {
+            id: 's6-b1',
+            revealAtBeat: 0,
+            label: '题干三色拆解',
+            bodyLatex: `已知与「${node.name}」相关的两个条件，求对应关系式并判断变化趋势。`,
+            marks: [
+              { text: node.name, kind: 'key' },
+              { text: '两个条件', kind: 'data' },
+              { text: '限定条件隐含其中', kind: 'hidden' },
+            ],
+            tone: 'primary',
+          },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用三色笔圈画题干信息，把隐含条件翻译出来再下笔。',
+            focusBlockId: 's6-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'bc-6-1', kind: 'points', label: '三色审题', bodyLatex: '红圈目标 · 蓝标数据 · 紫挖隐含' },
+          },
+        ],
+      },
+      {
+        seq: 7,
+        template: 'active_checkpoint',
+        title: '随堂预测秒测 · 即时检验',
+        subtitle: '先想后点，即时反馈',
+        boardColumnTitle: '七、随堂秒测',
+        checkpoint: {
+          stemLatex: qc?.q ?? `关于「${node.name}」，以下理解最准确的一项是？`,
+          options: [
+            { label: 'A', contentLatex: '必须先核对定义成立条件，再应用性质求解' },
+            { label: 'B', contentLatex: '只需记住结论公式，无需关注参数限制' },
+            { label: 'C', contentLatex: '遇到图像问题可以忽略坐标轴含义' },
+          ],
+          correctLabel: 'A',
+          explanationLatex: qc?.a ?? '先看成立条件再应用性质，是确保不丢分的关键习惯。',
+        },
+        blocks: [
+          { id: 's7-b1', revealAtBeat: 0, label: '秒测复盘', bodyLatex: qc?.a ?? '条件检验与性质应用缺一不可。', tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用 10 秒钟完成这道预测秒测，检验刚刚的掌握度。',
+            focusBlockId: 's7-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'bc-7-1', kind: 'summary', label: '秒测点拨', bodyLatex: qc?.a ?? '紧扣条件与性质' },
+          },
+        ],
+      },
+      {
+        seq: 8,
+        template: 'four_quadrant_summary',
+        title: '四色收束卡 · 一页带走',
+        subtitle: '核心结论 · 解题通法 · 易错红线 · 迁移拓展',
+        boardColumnTitle: '八、课堂收束',
+        blocks: [
+          { id: 's8-b1', revealAtBeat: 0, label: '核心结论', bodyLatex: content, tone: 'primary' },
+          { id: 's8-b2', revealAtBeat: 0, label: '直观记忆', bodyLatex: intuition, tone: 'green' },
+          { id: 's8-b3', revealAtBeat: 0, label: '易错红线', bodyLatex: firstSide?.body ?? '核对边界与前提条件', tone: 'red' },
+          { id: 's8-b4', revealAtBeat: 0, label: '知识迁移', bodyLatex: '衔接后续综合题与跨学科应用。', tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '用四色收束卡把本节主干、通法、避坑与迁移一次打包带走。',
+            focusBlockId: 's8-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'bc-8-1', kind: 'summary', label: '收束口诀', bodyLatex: intuition },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const kpLessons: Record<number, KpLessonDto> = ((): Record<number, KpLessonDto> => {
+  const seedNode = kpNodes.find((n) => n.id === 402);
+  if (!seedNode) return {};
+  return {
+    402: {
+      id: 1,
+      kpNodeId: 402,
+      version: 1,
+      status: 'published',
+      title: `${seedNode.name} · 同源双模精讲`,
+      defaultSkin: 'academic',
+      script: buildKpLessonScript(seedNode, 'academic'),
+      publishedAt: '2026-11-25T10:00:00.000Z',
+      updatedAt: '2026-11-25T10:00:00.000Z',
+    },
+  };
+})();
+
+let nextKpLessonId = 2;
+
+export function findKpLessonById(id: number): KpLessonDto | undefined {
+  return Object.values(kpLessons).find((l) => l.id === id);
+}
+
+export function generateKpLessonMock(
+  node: KpNodeDto,
+  defaultSkin: SlideSkin = 'academic',
+  focusNote?: string,
+): KpLessonDto {
+  const prev = kpLessons[node.id];
+  const now = new Date().toISOString();
+  const lesson: KpLessonDto = {
+    id: prev?.status === 'draft' ? prev.id : nextKpLessonId++,
+    kpNodeId: node.id,
+    version: prev ? prev.version + 1 : 1,
+    status: 'draft',
+    title: `${node.name} · 同源双模精讲`,
+    defaultSkin,
+    script: buildKpLessonScript(node, defaultSkin, focusNote),
+    publishedAt: null,
+    updatedAt: now,
+  };
+  kpLessons[node.id] = lesson;
+  return lesson;
+}
+
+export function publishKpLessonMock(
+  id: number,
+  patch?: { defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto },
+): KpLessonDto | null {
+  const lesson = findKpLessonById(id);
+  if (!lesson) return null;
+  const now = new Date().toISOString();
+  const nextSkin = patch?.defaultSkin ?? lesson.defaultSkin;
+  const nextTitle = patch?.title ?? lesson.title;
+  const baseScript = patch?.script ?? lesson.script;
+  const updated: KpLessonDto = {
+    ...lesson,
+    status: 'published',
+    defaultSkin: nextSkin,
+    title: nextTitle,
+    script: { ...baseScript, defaultSkin: nextSkin, title: nextTitle },
+    publishedAt: now,
+    updatedAt: now,
+  };
+  kpLessons[lesson.kpNodeId] = updated;
+  return updated;
+}
+
+export function buildQuestionExplainerScript(
+  q: QuestionDto,
+  defaultSkin: SlideSkin = 'academic',
+): UnifiedLessonScriptDto {
+  const ansText = 'choice' in (q.answer ?? {})
+    ? `选项 ${(q.answer as { choice: string }).choice}`
+    : 'choices' in (q.answer ?? {})
+      ? `选项 ${(q.answer as { choices: string[] }).choices.join('、')}`
+      : 'texts' in (q.answer ?? {})
+        ? (q.answer as { texts: string[] }).texts.join('；')
+        : 'referenceLatex' in (q.answer ?? {})
+          ? (q.answer as { referenceLatex: string }).referenceLatex
+          : '参见标准解析';
+  const analysis = q.analysisDetailLatex ?? q.analysisLatex ?? q.analysisBriefLatex ?? '按照条件逐步推导并检验结果。';
+  return {
+    version: 1,
+    kind: 'question_explainer',
+    title: `第 ${q.id} 题 · 三色审题双模讲解`,
+    subject: q.subject,
+    kpCode: q.tags[0]?.code ?? null,
+    kpName: q.tags[0]?.name ?? null,
+    questionId: q.id,
+    defaultSkin,
+    slides: [
+      {
+        seq: 1,
+        template: 'problem_3color',
+        title: 'T6 审题三色拆解 · 读懂题干条件',
+        subtitle: `${q.subject} · ${q.chapter ?? '精选例题'}`,
+        boardColumnTitle: '一、三色审题',
+        blocks: [
+          {
+            id: 'q-s1-b1',
+            revealAtBeat: 0,
+            label: '原题干三色标注',
+            bodyLatex: q.stemLatex,
+            marks: [
+              { text: q.tags[0]?.name ?? '核心目标', kind: 'key' },
+              { text: '已知数值/关系', kind: 'data' },
+              { text: '隐含限制条件', kind: 'hidden' },
+            ],
+            tone: 'primary',
+          },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '先用红蓝紫三色拆解题目目标、已知数据与隐含条件。',
+            focusBlockId: 'q-s1-b1',
+            guideStyle: 'circle',
+            boardCard: { id: 'q-bc-1', kind: 'heading', label: '审题抓手', bodyLatex: q.stemLatex },
+          },
+        ],
+      },
+      {
+        seq: 2,
+        template: 'derivation_chain',
+        title: '逐行推导 · 规范作答过程',
+        subtitle: '步骤清晰，依据明确',
+        boardColumnTitle: '二、分步推导',
+        blocks: [
+          { id: 'q-s2-b1', revealAtBeat: 0, label: '思路与解析', bodyLatex: analysis, tone: 'primary' },
+          { id: 'q-s2-b2', revealAtBeat: 1, label: '标准答案', bodyLatex: ansText, tone: 'green' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '顺着审题线索展开逐步推导。',
+            focusBlockId: 'q-s2-b1',
+            guideStyle: 'accent_bar',
+            boardCard: { id: 'q-bc-2', kind: 'formula', label: '推导过程', bodyLatex: analysis },
+          },
+          {
+            seq: 2,
+            narration: `得出最终结果：${ansText}，注意回代核验。`,
+            focusBlockId: 'q-s2-b2',
+            guideStyle: 'circle',
+            boardCard: { id: 'q-bc-3', kind: 'summary', label: '最终结论', bodyLatex: ansText },
+          },
+        ],
+      },
+      {
+        seq: 3,
+        template: 'four_quadrant_summary',
+        title: '易错收束 · 一题通一类',
+        subtitle: '复盘常见错因与同类题口诀',
+        boardColumnTitle: '三、方法收束',
+        blocks: [
+          { id: 'q-s3-b1', revealAtBeat: 0, label: '避坑提醒', bodyLatex: q.analysisBriefLatex ?? '注意符号方向与隐含条件核验。', tone: 'orange' },
+          { id: 'q-s3-b2', revealAtBeat: 0, label: '同类通法', bodyLatex: '先圈条件再列式，算出结果再检验。', tone: 'violet' },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '总结这类题的易错坑点与通用解题路径。',
+            focusBlockId: 'q-s3-b1',
+            guideStyle: 'laser',
+            boardCard: { id: 'q-bc-4', kind: 'mistake', label: '易错收束', bodyLatex: q.analysisBriefLatex ?? '复核方向与限定条件' },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export const questionExplainers: Record<number, QuestionExplainerDto> = {};
+let nextQuestionExplainerId = 1;
+
+export function findQuestionExplainerById(id: number): QuestionExplainerDto | undefined {
+  return Object.values(questionExplainers).find((e) => e.id === id);
+}
+
+export function generateQuestionExplainerMock(
+  q: QuestionDto,
+  defaultSkin: SlideSkin = 'academic',
+): QuestionExplainerDto {
+  const prev = questionExplainers[q.id];
+  const now = new Date().toISOString();
+  const explainer: QuestionExplainerDto = {
+    id: prev?.status === 'draft' ? prev.id : nextQuestionExplainerId++,
+    questionId: q.id,
+    version: prev ? prev.version + 1 : 1,
+    status: 'draft',
+    script: buildQuestionExplainerScript(q, defaultSkin),
+    publishedAt: null,
+    updatedAt: now,
+  };
+  questionExplainers[q.id] = explainer;
+  return explainer;
+}
+
+export function publishQuestionExplainerMock(
+  id: number,
+  patch?: { script?: UnifiedLessonScriptDto },
+): QuestionExplainerDto | null {
+  const explainer = findQuestionExplainerById(id);
+  if (!explainer) return null;
+  const now = new Date().toISOString();
+  const updated: QuestionExplainerDto = {
+    ...explainer,
+    status: 'published',
+    script: patch?.script ?? explainer.script,
+    publishedAt: now,
+    updatedAt: now,
+  };
+  questionExplainers[explainer.questionId] = updated;
+  return updated;
+}
+
+export function buildStudentKpHubMock(node: KpNodeDto, preview: boolean): StudentKpHubDto {
+  const rawLesson = kpLessons[node.id] ?? null;
+  const lesson = preview ? rawLesson : rawLesson?.status === 'published' ? rawLesson : null;
+  const prereqs = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.toNodeId === node.id)
+    .map((e, i) => ({
+      nodeId: e.fromNodeId,
+      code: e.fromCode,
+      name: e.fromName,
+      subject: e.fromSubject,
+      crossSubject: e.crossSubject,
+      mastery: mastery.find((m) => m.nodeId === e.fromNodeId)?.mastery ?? Math.max(60, 88 - i * 8),
+    }));
+  const nextNodes = kpEdges
+    .filter((e) => e.relation === 'prerequisite' && e.fromNodeId === node.id)
+    .map((e) => ({
+      nodeId: e.toNodeId,
+      code: e.toCode,
+      name: e.toName,
+      subject: e.toSubject,
+    }));
+  const matched = questions.filter((q) => q.tags.some((t) => t.nodeId === node.id));
+  const pool = (matched.length > 0 ? matched : questions).slice(0, 2);
+  const examples: AttemptQuestionView[] = pool.map((q, idx) => ({
+    seq: idx + 1,
+    questionId: q.id,
+    score: q.type === 'solution' ? 10 : 5,
+    type: q.type,
+    stemLatex: q.stemLatex,
+    figures: q.figures,
+    options: q.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+    correctAnswer: q.answer,
+    analysisLatex: q.analysisLatex,
+    analysisBriefLatex: q.analysisBriefLatex ?? undefined,
+    analysisDetailLatex: q.analysisDetailLatex ?? undefined,
+  }));
+  return {
+    node,
+    lesson,
+    prereqs,
+    nextNodes,
+    examples,
+    mastery: mastery.find((m) => m.nodeId === node.id)?.mastery ?? 76,
+  };
+}
+
+// ============ 图谱二分自适应诊断(C-4)与出版级纸质讲义 PDF(C-5)(Stage 4) ============
+
+export const diagnosisReportsById: Record<number, DiagnosisReportDto> = {
+  9001: {
+    sessionId: 9001,
+    studentId: 6,
+    studentName: '吴佳怡',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 6,
+    },
+    answeredCount: 6,
+    correctCount: 3,
+    totalDurationSec: 510,
+    overallScore: 54,
+    startedAt: '2026-06-10T09:10:00.000Z',
+    completedAt: '2026-06-10T09:18:30.000Z',
+    nodes: [
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 28,
+        band: 'gap',
+        testedDirect: true,
+      },
+      {
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        chapter: '第十二章 一次函数',
+        prob: 42,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 46,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 403,
+        code: 'MATH-KB-12-02-F01',
+        name: '待定系数法求一次函数解析式',
+        chapter: '第十二章 一次函数',
+        prob: 65,
+        band: 'partial',
+        testedDirect: true,
+      },
+      {
+        nodeId: 101,
+        code: 'PEP-19-1',
+        name: '一次函数的概念',
+        chapter: '第十九章 一次函数',
+        prob: 84,
+        band: 'mastered',
+        testedDirect: false,
+      },
+      {
+        nodeId: 106,
+        code: 'PEP-19-6',
+        name: '函数增减性',
+        chapter: '第十九章 一次函数',
+        prob: 72,
+        band: 'partial',
+        testedDirect: false,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 401,
+        rootCode: 'MATH-KB-11-01-K01',
+        rootName: '平面直角坐标系与点的坐标',
+        prob: 28,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+          { nodeId: 403, code: 'MATH-KB-12-02-F01', name: '待定系数法求一次函数解析式' },
+        ],
+        reason: '象限符号与点到坐标轴距离概念混淆，导致在描点画图和代入坐标求解解析式时连环出错。',
+      },
+      {
+        rootNodeId: 404,
+        rootCode: 'MATH-KB-12-01-K01',
+        rootName: '正比例函数与正比例关系',
+        prob: 42,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+        ],
+        reason: '正比例系数 k 的正负与增减性对应关系不稳，向一次函数迁移时容易忽略截距 b 的平移影响。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        prob: 28,
+        hasDualLesson: Boolean(kpLessons[401]),
+      },
+      {
+        seq: 2,
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        prob: 42,
+        hasDualLesson: Boolean(kpLessons[404]),
+      },
+      {
+        seq: 3,
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        prob: 46,
+        hasDualLesson: true,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 1,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: false,
+        timeSpentSec: 95,
+      },
+      {
+        step: 2,
+        questionId: 2,
+        kpNodeId: 401,
+        kpCode: 'MATH-KB-11-01-K01',
+        kpName: '平面直角坐标系与点的坐标',
+        isCorrect: false,
+        timeSpentSec: 88,
+      },
+      {
+        step: 3,
+        questionId: 3,
+        kpNodeId: 404,
+        kpCode: 'MATH-KB-12-01-K01',
+        kpName: '正比例函数与正比例关系',
+        isCorrect: false,
+        timeSpentSec: 82,
+      },
+      {
+        step: 4,
+        questionId: 5,
+        kpNodeId: 403,
+        kpCode: 'MATH-KB-12-02-F01',
+        kpName: '待定系数法求一次函数解析式',
+        isCorrect: true,
+        timeSpentSec: 90,
+      },
+      {
+        step: 5,
+        questionId: 6,
+        kpNodeId: 101,
+        kpCode: 'PEP-19-1',
+        kpName: '一次函数的概念',
+        isCorrect: true,
+        timeSpentSec: 70,
+      },
+      {
+        step: 6,
+        questionId: 7,
+        kpNodeId: 106,
+        kpCode: 'PEP-19-6',
+        kpName: '函数增减性',
+        isCorrect: true,
+        timeSpentSec: 85,
+      },
+    ],
+  },
+  9002: {
+    sessionId: 9002,
+    studentId: 6,
+    studentName: '吴佳怡',
+    subject: '物理',
+    status: 'completed',
+    scope: {
+      subject: '物理',
+      grade: '八年级',
+      chapter: '第一章 机械运动',
+      maxQuestions: 8,
+      candidateNodeCount: 2,
+    },
+    answeredCount: 5,
+    correctCount: 4,
+    totalDurationSec: 380,
+    overallScore: 79,
+    startedAt: '2026-06-05T14:00:00.000Z',
+    completedAt: '2026-06-05T14:06:20.000Z',
+    nodes: [
+      {
+        nodeId: 501,
+        code: 'PHY-KB-01-01-K01',
+        name: '机械运动与 $s-t$ 图象',
+        chapter: '第一章 机械运动',
+        prob: 68,
+        band: 'partial',
+        testedDirect: true,
+      },
+      {
+        nodeId: 502,
+        code: 'PHY-KB-17-01-K01',
+        name: '欧姆定律与 $I-U$ 图象',
+        chapter: '第十七章 欧姆定律',
+        prob: 88,
+        band: 'mastered',
+        testedDirect: true,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 402,
+        rootCode: 'MATH-KB-12-02-K01',
+        rootName: '一次函数及其图象与性质',
+        prob: 46,
+        affectedNodes: [
+          { nodeId: 501, code: 'PHY-KB-01-01-K01', name: '机械运动与 $s-t$ 图象' },
+        ],
+        reason: '数学一次函数斜率意义未吃透，跨学科迁移到物理 s-t 图象判断速度大小时受阻。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 501,
+        code: 'PHY-KB-01-01-K01',
+        name: '机械运动与 $s-t$ 图象',
+        prob: 68,
+        hasDualLesson: false,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 10,
+        kpNodeId: 501,
+        kpCode: 'PHY-KB-01-01-K01',
+        kpName: '机械运动与 $s-t$ 图象',
+        isCorrect: false,
+        timeSpentSec: 90,
+      },
+    ],
+  },
+  9003: {
+    sessionId: 9003,
+    studentId: 9,
+    studentName: '刘思琪',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 4,
+    },
+    answeredCount: 7,
+    correctCount: 4,
+    totalDurationSec: 585,
+    overallScore: 62,
+    startedAt: '2026-06-09T11:00:00.000Z',
+    completedAt: '2026-06-09T11:09:45.000Z',
+    nodes: [
+      {
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        chapter: '第十二章 一次函数',
+        prob: 34,
+        band: 'gap',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 48,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 85,
+        band: 'mastered',
+        testedDirect: true,
+      },
+      {
+        nodeId: 403,
+        code: 'MATH-KB-12-02-F01',
+        name: '待定系数法求一次函数解析式',
+        chapter: '第十二章 一次函数',
+        prob: 70,
+        band: 'partial',
+        testedDirect: false,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 404,
+        rootCode: 'MATH-KB-12-01-K01',
+        rootName: '正比例函数与正比例关系',
+        prob: 34,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+        ],
+        reason: '对直线过原点与截距 b 的变化规律理解偏弱，导致图象平移题目频频丢分。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        prob: 34,
+        hasDualLesson: false,
+      },
+      {
+        seq: 2,
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        prob: 48,
+        hasDualLesson: true,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 11,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: false,
+        timeSpentSec: 92,
+      },
+      {
+        step: 2,
+        questionId: 12,
+        kpNodeId: 404,
+        kpCode: 'MATH-KB-12-01-K01',
+        kpName: '正比例函数与正比例关系',
+        isCorrect: false,
+        timeSpentSec: 84,
+      },
+      {
+        step: 3,
+        questionId: 13,
+        kpNodeId: 401,
+        kpCode: 'MATH-KB-11-01-K01',
+        kpName: '平面直角坐标系与点的坐标',
+        isCorrect: true,
+        timeSpentSec: 65,
+      },
+    ],
+  },
+  9004: {
+    sessionId: 9004,
+    studentId: 4,
+    studentName: '林小满',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 4,
+    },
+    answeredCount: 6,
+    correctCount: 5,
+    totalDurationSec: 340,
+    overallScore: 86,
+    startedAt: '2026-06-08T15:00:00.000Z',
+    completedAt: '2026-06-08T15:05:40.000Z',
+    nodes: [
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 92,
+        band: 'mastered',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 84,
+        band: 'mastered',
+        testedDirect: true,
+      },
+    ],
+    rootGaps: [],
+    recommendedPath: [],
+    history: [
+      {
+        step: 1,
+        questionId: 1,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: true,
+        timeSpentSec: 55,
+      },
+    ],
+  },
+};
+
+export const diagnosisSessionsByStudent: Record<number, DiagnosisSessionSummaryDto[]> = {
+  6: [
+    {
+      id: 9001,
+      studentId: 6,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 6,
+      correctCount: 3,
+      maxQuestions: 8,
+      rootGapCount: 2,
+      startedAt: '2026-06-10T09:10:00.000Z',
+      completedAt: '2026-06-10T09:18:30.000Z',
+    },
+    {
+      id: 9002,
+      studentId: 6,
+      subject: '物理',
+      status: 'completed',
+      answeredCount: 5,
+      correctCount: 4,
+      maxQuestions: 8,
+      rootGapCount: 1,
+      startedAt: '2026-06-05T14:00:00.000Z',
+      completedAt: '2026-06-05T14:06:20.000Z',
+    },
+  ],
+  9: [
+    {
+      id: 9003,
+      studentId: 9,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 7,
+      correctCount: 4,
+      maxQuestions: 8,
+      rootGapCount: 1,
+      startedAt: '2026-06-09T11:00:00.000Z',
+      completedAt: '2026-06-09T11:09:45.000Z',
+    },
+  ],
+  4: [
+    {
+      id: 9004,
+      studentId: 4,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 6,
+      correctCount: 5,
+      maxQuestions: 8,
+      rootGapCount: 0,
+      startedAt: '2026-06-08T15:00:00.000Z',
+      completedAt: '2026-06-08T15:05:40.000Z',
+    },
+  ],
+};
+
+const HANDOUT_KIND_PREFIX: Record<HandoutKind, string> = {
+  lesson_student_blank: '学生课堂挖空讲义',
+  lesson_teacher_key: '教师红字详案讲义',
+  diagnosis_report: 'GraphCAT诊断报告',
+  student_wrong_booklet: '专属错题周清册',
+};
+
+export function buildHandoutPdfMock(req: GenerateHandoutReq): HandoutPdfResultDto {
+  const paperSize: HandoutPaperSize = req.paperSize === 'B5' ? 'B5' : 'A4';
+  const kind = req.kind;
+  const prefix = HANDOUT_KIND_PREFIX[kind];
+
+  let subjectTitle = req.subject ? `${req.subject}-` : '';
+  let label = '通用讲义';
+  let pageCount = 3;
+  let codeSuffix = '0';
+
+  if (kind === 'diagnosis_report') {
+    const report = req.diagnosisSessionId != null ? diagnosisReportsById[req.diagnosisSessionId] : undefined;
+    const stuName = report?.studentName ?? students.find((s) => s.id === req.studentId)?.name ?? '学生';
+    subjectTitle = report?.subject ? `${report.subject}-` : subjectTitle;
+    label = `${stuName}-会话${req.diagnosisSessionId ?? 0}`;
+    pageCount = 4;
+    codeSuffix = `DR-${req.diagnosisSessionId ?? 0}`;
+  } else if (kind === 'student_wrong_booklet') {
+    const stu = students.find((s) => s.id === req.studentId);
+    label = stu ? stu.name : `学生${req.studentId ?? 0}`;
+    pageCount = 3;
+    codeSuffix = `WB-${req.studentId ?? 0}`;
+  } else if (req.paperId != null) {
+    const paper = papers.find((p) => p.id === req.paperId);
+    label = paper ? paper.name : `试卷${req.paperId}`;
+    subjectTitle = paper?.subject ? `${paper.subject}-` : subjectTitle;
+    const qCount = paper?.questions.length ?? 4;
+    pageCount = kind === 'lesson_teacher_key' ? Math.max(3, qCount + 1) : Math.max(2, Math.ceil(qCount / 2) + 1);
+    codeSuffix = `P-${req.paperId}-${kind === 'lesson_teacher_key' ? 'KEY' : 'STU'}`;
+  } else if (req.kpNodeIds && req.kpNodeIds.length > 0) {
+    const firstNode = kpNodes.find((n) => n.id === req.kpNodeIds![0]);
+    label = firstNode
+      ? req.kpNodeIds.length > 1
+        ? `${firstNode.name}等${req.kpNodeIds.length}个知识点`
+        : firstNode.name
+      : `知识点${req.kpNodeIds.join('_')}`;
+    pageCount = kind === 'lesson_teacher_key' ? Math.max(3, req.kpNodeIds.length * 3) : Math.max(2, req.kpNodeIds.length * 2);
+    codeSuffix = `KP-${req.kpNodeIds[0]}-${kind === 'lesson_teacher_key' ? 'KEY' : 'STU'}`;
+  }
+
+  const safeLabel = label.replace(/[\s/\\:*?"<>|]+/g, '-');
+  const filename = `${prefix}-${subjectTitle}${safeLabel}-${paperSize}.pdf`;
+  const ossKey = `handouts/2026/06/${kind}-${paperSize}-${codeSuffix}.pdf`;
+  const qrAnchorCode = `JY-${codeSuffix}-${paperSize}`;
+  return {
+    downloadUrl: `https://oss.example.com/${ossKey}?sig=mock&filename=${encodeURIComponent(filename)}`,
+    ossKey,
+    filename,
+    pageCount,
+    kind,
+    paperSize,
+    qrAnchorCode,
+  };
 }

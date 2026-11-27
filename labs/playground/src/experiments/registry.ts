@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
-import { KpAnimations } from './kp-animations/KpAnimations';
 import { DynamicLecture } from './dynamic-lecture/DynamicLecture';
 
 /**
@@ -26,14 +25,5 @@ export const EXPERIMENTS: Experiment[] = [
     owner: '实验区',
     status: 'running',
     render: () => createElement(DynamicLecture),
-  },
-  {
-    id: 'kp-animations',
-    title: '知识点动画(素材/校验)',
-    summary:
-      '非上课入口。单文件 HTML 的确定性校验与试玩,给人审用。上课请走「动画课堂」。',
-    owner: '实验区',
-    status: 'parked',
-    render: () => createElement(KpAnimations),
   },
 ];

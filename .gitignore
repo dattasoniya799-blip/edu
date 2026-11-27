@@ -5,3 +5,9 @@ dist/
 .DS_Store
 # A3 本地上传落盘根目录(UPLOAD_ROOT 默认 ./storage,相对 apps/server)
 /apps/server/storage/
+# 《53知识清单》2349张裁切插图(65MB,不进Git历史,按需rsync同步)与本地查看器派生产物/软链
+/data/kb53/figs/
+/labs/kb53-viewer/数据
+/labs/kb53-viewer/原书
+/labs/kb53-viewer/页面资源/book.js
+/labs/kb53-viewer/页面资源/relations.js

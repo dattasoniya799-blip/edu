@@ -13,7 +13,7 @@
 | 讲课模型 | `qwen3.8-flash`(百炼,识题思考开、出剧本思考关);key 复用 `~/.config/edu/bailian.env` |
 | 生图 | **`doubao-seedream-5-0-260128`,2K**(不换 4.0);key 复用 jingyun `.env` 的 `IMAGE_API_KEY`;情境图每题 ≤ 2 张,几何/函数图禁止生图,图内不放文字 |
 | 语音 | CosyVoice `cosyvoice-v3-flash` / `longxiaochun_v3`,句级预渲染;公式 tex + speech 双轨,speech 由 LLM 写、转换器校验兜底 |
-| 动画 | 六个现有模板做动画卡(主力)+ 无模板题走 LLM 生成通用 HTML(沙箱 + 三道校验 + 静态降级) |
+| 动画 | 六个现有模板做动画卡 + 教学动画库 `labs/anim-library`(232 个参数化模板,模型只挑模板、填参数,服务端直接出卡片)+ 都对不上时 LLM 现场生成通用 HTML(沙箱 + 三道校验 + 静态降级) |
 | 白板 | 一列一阶段(审题 / 第(n)问 / 总结 / 动手);卡片 9 种;红圈标注;表格;KaTeX;右栏旁白流按动作分段;暂停 / 回看 / 跳步 / 语速 |
 | 画布底座 | **Excalidraw**(MIT,10:12 拍板;HyperKnow 同款):卡片走 `embeddable + renderEmbeddable`,手绘图元与 Xiaolai 字体原生;卡片组件与画布层分离,将来可换底座。对比过 React Flow(轻但不能画)与 tldraw(最强但商用年费),见 protocol.md「画布底座」 |
 | 学生提问 | 第一轮不做,输入框不放 |
@@ -138,3 +138,11 @@ cd labs/lecture-board && npm run install:all && npm run dev   # server :4310 + w
 | 2 | 手工验证 `from-sample` 路径穿越修复时,误将真实的合法 `dir` 参数发给了运行中的服务器,触发了一次真实的完整上传流水线(圆与圆周角题) | 部分花费(识题 + 部分规划,被中途打断) | 意外验证了「server 重启清理」那条修复:该 lesson 在 `planning` 阶段因为代码改动触发 `tsx watch` 重载被打断,重启后被正确标成 `failed` 并带上清楚的原因 |
 
 两次合计,在「整个任务里真跑不超过 3 次」的预算内。
+
+## 2026-11-25 · 动画改用教学动画库(替换 anim-templates)
+
+- 原来 html 动画可以带 `templateKind`,从 `labs/anim-templates` 的锁壳模板出发让 Qwen 改四区;这条路整体换掉:剧本给 html 动画填 `library`(`labs/anim-library` 的模板 id)+ `params`,服务端不调模型,把公共库 + 该模板 + 参数 + lecture 桥拼成卡片(`server/src/assets/anim-library.ts`),web 按普通 html 卡播放,web 端不用改。
+- 出剧本时按要点卡文字给模型 8 个最相关的候选(带参数说明、动作名 step1…stepN、示例);参数用模板自己的 check 校验,不合法进修复轮,salvage 时退回现场生成。
+- 校验:新单测 `server/tests/anim-library.test.ts`;另用 Playwright 把 232 个模板的卡片逐个放进 `sandbox="allow-scripts"` 的 iframe,收到 `lecture:ready`、逐步 `do(stepN)`/`play`/`reset` 无报错。还没用真接口跑过整题。
+- 删掉的:`templateKind` 字段、`builtTemplateKinds` / `loadLectureTemplate`、模板起点的壳 diff 与 48 KB 档、`server/src/assets/shell-regions.ts` 及其单测。
+

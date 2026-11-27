@@ -113,7 +113,9 @@ export interface Figure {
  * 动画计划。kind:
  *  - template 现有 lecture-scene 六模板之一(quadratic-line / linear-shift / cart-collision / buoyancy / circle-angle / parallelogram-angle),
  *             params 按各模板 manifest;web 端用 LectureScene 运行时直接挂载(同源,不走 iframe);
- *  - html     LLM 生成的自包含 HTML(≤ 30 KB,禁网络),web 端放 sandbox iframe,经 postMessage 桥接(见 protocol.md);
+ *  - html     自包含 HTML,web 端放 sandbox iframe,经 postMessage 桥接(见 protocol.md)。两种来源:
+ *             填了 library → 服务端用教学动画库(labs/anim-library)的这个模板 + params 直接拼出卡片,动作名 step1…stepN / play / reset;
+ *             没填 → LLM 现场生成(≤ 30 KB,禁网络);
  *  - static   降级:一张 SVG 源码(html 校验两次不过时),不可交互。
  */
 export interface Animation {
@@ -122,8 +124,8 @@ export interface Animation {
   /** 一句话说明这张动画演示什么(旁白可引用) */
   purpose: string;
   template?: string;
-  /** 来自 labs/anim-templates/dist/catalog.json 的 kind id;`kind==='html'` 时可选,有则从模板起点生成 */
-  templateKind?: string;
+  /** 教学动画库(labs/anim-library)的模板 id;`kind==='html'` 时可选,有则不调模型、按 params 直接出卡片 */
+  library?: string;
   params?: Record<string, number | string | unknown>;
   html?: string;
   svg?: string;

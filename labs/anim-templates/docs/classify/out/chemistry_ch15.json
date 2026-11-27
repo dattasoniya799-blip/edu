@@ -1,5 +1,0 @@
-[
- {"zk_code":"CHE-ZK-15-01-K01","name":"化学工艺流程题的结构","need":"no","reason_type":"纯记忆","cognitive":null,"kind_id":null,"kind_name":null,"notes":"题头题干题尾及箭头三线读图法是题型方法，静态流程图足够。"},
- {"zk_code":"CHE-ZK-15-01-K02","name":"工艺流程题中常见考点","need":"no","reason_type":"操作规范用图更好","cognitive":null,"kind_id":null,"kind_name":null,"notes":"粉碎酸浸、过滤蒸发结晶及仪器作用是操作要点清单，图示足够。"},
- {"zk_code":"CHE-ZK-15-01-K03","name":"常见的工艺流程","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"逐步推进侯氏制碱：氨盐水通CO2析出NaHCO3再加热得纯碱，观察CO2和NaCl循环；海水提镁则看Mg2+沉淀再酸化电解。不变的是循环物既是产物又是试剂。"}
-]

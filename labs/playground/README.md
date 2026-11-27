@@ -14,7 +14,7 @@
 - **不进部署**:`deploy/` 下的 Dockerfile / nginx / compose 一律不收本项目,生产镜像里不存在它。
   两个 Dockerfile 只 COPY 本项目的 `package.json`(npm ci 校验整片 workspace 森林所需),不拷源码、不构建。
 - **不进主线门禁**:根 `check:all` 不含本项目;CI 里单独一个 `labs` job 跑 `npm run check:labs`
-  (剧本质检 + 动画校验 + build),`continue-on-error`——红了只提示,不拦主线合并。
+  (剧本质检 + 动画库构建 + build),`continue-on-error`——红了只提示,不拦主线合并。
   没有 vitest;想写断言就写在对应的正式端里。
 - **不接生产数据**:只连本地后端或纯前端假数据;要真实数据请在正式端做。
 - 需要仓库外的脚本 / 模型实验(OCR 精度测试、FSRS 模拟等)时,用工作区根目录的 `_lab/`,不要塞进这里。
@@ -24,7 +24,7 @@
 ```bash
 npm install                    # 在仓库根执行一次即可(workspaces)
 npm -w @jingyun/lab run dev     # http://localhost:5176
-npm run check:labs             # 仓库根:check:scripts + validate:anim + build 三连
+npm run check:labs             # 仓库根:check:scripts + 动画库构建 + build 三连
 ```
 
 或 `cd labs/playground` 后直接 `npm run dev` / `npm run build`(tsc --noEmit && vite build,产物不发布)。
@@ -42,7 +42,7 @@ import { Button, Card } from '@jingyun/ui';
 2. 在 `src/experiments/registry.ts` 的 `EXPERIMENTS` 里登记一条(标题、一句话说明、负责人、状态);
 3. 首页会自动列出来。实验做完就删,别让列表变成坟场。
 
-当前登记的实验(见 `registry.ts`):**动画课堂**(running,学生上课页)与 **知识点动画**(parked,素材/校验车间)。
+当前登记的实验(见 `registry.ts`):**动画课堂**(running,学生上课页)。
 
 ## 动画课堂(`src/experiments/dynamic-lecture/`)
 
@@ -60,43 +60,8 @@ import { Button, Card } from '@jingyun/ui';
 
 剧本是中枢:以后教师端生成、TTS、分发都读同一份格式,不过质检门的剧本不进播放器。
 
-## 知识点动画
+## 知识点动画(2026-11-25 起不在这里)
 
-初高中知识点的交互动画在这里生产。动画是**内容资产**,不是前端代码:
-产物是零依赖的单文件交互 HTML(原生 HTML/CSS/JS + Canvas 2D,30KB 级),
-先落在本端 `public/animations/` 里试玩与人审,通过后再谈上资源库。
-
-### 管线
-
-```
-skills/知识点动画-skill.md   →  生成 HTML  →  npm run validate:anim  →  车间页试玩  →  人审
-（EVAL 评值不值得做 / PRD    （放进对应       （确定性校验 + 生成       （首页选「知识点
-  想清楚 / CODE 硬规范）       学段目录）       manifest.json）          动画」实验）
-```
-
-- **skill**:`skills/知识点动画-skill.md`。三段式:EVAL 先给「动态收益 / 交互必要性」打分,
-  低分直接拦下不做;PRD 写清定位、误区、单一认知动作、交互流程、分步揭示、反馈文案;
-  CODE 是必须遵守的实现规范。PRD 以头部注释形式内嵌在每个 HTML 里留档。
-- **校验**:`npm run validate:anim`(`tools/validate-animations.mjs`)。扫
-  `public/animations/**/*.html`,逐项检安全红线、必填 meta、重置按钮、色板纪律、触控尺寸、
-  脚本语法与文件体积,任一失败退出码非 0;同时生成 `public/animations/manifest.json`。
-- **人审**:校验器只管机械规范。数学正确性、首屏是否真的只剩最小可理解单元、
-  反馈文案有没有说出不变量,这三样必须人看。
-
-### 目录约定
-
-```
-public/animations/
-├── manifest.json        # 由 validate:anim 生成,车间页读它;不要手改
-├── 初中/<中文文件名>.html
-└── 高中/<中文文件名>.html
-```
-
-文件名即动画标题;`meta[name=grade]` 必须与所在目录一致。
-知识图谱节点写进 `meta[name=kpNodeId]`(取 `data/knowledge-graphs/*.json` 节点的 `code`),
-暂时挂不上就留空串,manifest 里会显示「未挂载」,人审时集中补挂。
-
-### 安全规范
-
-一句话:动画在 `<iframe sandbox="allow-scripts">` 里跑,不许有任何外链(含字体)、
-不许联网、不许访问宿主窗口、不许写本地存储、不许动态求值 —— 校验器会逐条卡。
+原来的「知识点动画」车间(`public/animations/` 下 179 个单文件 HTML、`validate:anim` 校验器、`skills/知识点动画-skill.md`)
+已被教学动画库 `labs/anim-library` 替代并归档到工作区 `_archive/旧动画-2026-11/`。
+看动画:`labs/anim-library/dist/index.html`(先在该目录 `node tools/build.mjs`);加模板、校验见那边的 README。

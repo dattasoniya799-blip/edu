@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { AnswerResponse, AssignmentDto } from '@jingyun/contracts';
+import type { AnswerResponse, AssignmentDto, AssignmentKind } from '@jingyun/contracts';
 import { Button, Modal, ProgressBar, Skeleton, useToast } from '@jingyun/ui';
 import { api, uploadAnswerPhoto } from '../../api';
 import { FEATURE_PHOTO_PREGRADE, useFeatures } from '../../features/FeaturesProvider';
@@ -14,8 +14,8 @@ import { QuestionPanel } from './QuestionPanel';
 import { ResultView } from './ResultView';
 import { useAttempt } from './useAttempt';
 
-const KIND_LABEL: Record<string, string> = {
-  homework: '课后作业', in_class: '随堂练', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练',
+const KIND_LABEL: Record<AssignmentKind, string> = {
+  homework: '课后作业', in_class: '随堂练', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练', review: '记忆复考',
 };
 
 export function HomeworkPage() {
@@ -51,7 +51,7 @@ export function HomeworkPage() {
     }
   }, [at.phase, at.resumed, at.quiz, resumedToastShown, toast]);
 
-  const redoKind = assignment?.kind === 'correction' || assignment?.kind === 'wrong_redo';
+  const redoKind = assignment?.kind === 'correction' || assignment?.kind === 'wrong_redo' || assignment?.kind === 'review';
   const title = assignment ? `${assignment.paperName}` : '作业作答';
 
   // ---------- 头部 ----------

@@ -27,6 +27,8 @@ export class AiFeatureRoutesInputDto {
   @IsIn(MODES) diagnosis!: AiFeatureMode;
   /** [2026-08-22 批准·契约] 第 5 个开关:AI 生成课件(大纲文本 LLM + 逐页生图) */
   @IsIn(MODES) courseware!: AiFeatureMode;
+  /** [2026-11-26 批准·Stage 3 C-3] 第 6 个开关:同源双模课与讲题剧本生成(缺省兼容旧调用回落 mock) */
+  @IsOptional() @IsIn(MODES) lecture?: AiFeatureMode;
 }
 
 /** POST /admin/ai/test —— 可选指定功能(连通性测试,不据此切路由) */

@@ -1,6 +1,0 @@
-[
- {"zk_code":"CHE-ZK-13-01-K01","name":"物质的共存","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"particle-recombine","kind_name":"微观粒子重组","notes":"勾选离子组合，立即显示是否生成沉淀、气体或水；不能大量共存则粒子结合离开溶液。不变的是复分解条件，变的是具体离子对。"},
- {"zk_code":"CHE-ZK-13-01-K02","name":"常见物质的检验","need":"yes","reason_type":"需要","cognitive":"比较","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"对未知气体或离子选用试剂，对比木条复燃、石灰水变浑、火焰颜色加水珠等现象锁定物质；H2、CO、CH4须靠产物组合区分。"},
- {"zk_code":"CHE-ZK-13-01-K03","name":"常见物质的鉴别","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"用一种试剂或物理方法把几种物质分开，是13-01-K02检验动画改成对照模式即可，不必单片。"},
- {"zk_code":"CHE-ZK-13-01-K04","name":"物质的分离与除杂","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"lab-apparatus","kind_name":"实验装置元件库+装配","notes":"针对给定混合物选择过滤、结晶或只与杂质反应的试剂，观察杂质被除去而目标保留且不引入新杂质；不变的是除杂原则不增不减。"}
-]

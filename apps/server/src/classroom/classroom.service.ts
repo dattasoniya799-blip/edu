@@ -6,8 +6,10 @@ import type {
   AnswerResult,
   AttemptQuestionView,
   ClassControl,
+  ClassroomViewPolicy,
   ClassSnapshot,
   CoursewarePageView,
+  DualViewMode,
   MiniQuizView,
   ParticipantMonitor,
   ParticipantSelfState,
@@ -15,6 +17,7 @@ import type {
   ResourceType,
   SegmentType,
   SessionStatus,
+  UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
 import { dec, num } from '../admin/helpers';
 import { QaService } from '../ai/features/qa.service';
@@ -456,6 +459,44 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         this.markDirty(sid);
         return;
       }
+      case 'view_mode': {
+        if (meta.status === 'ended') throw new ClsError('课堂已结束');
+        const VALID_VIEW_MODES: DualViewMode[] = ['ppt', 'board', 'split'];
+        const VALID_VIEW_POLICIES: ClassroomViewPolicy[] = ['follow_teacher', 'student_free'];
+        if (!VALID_VIEW_MODES.includes(p.viewMode)) throw new ClsError('无效的 viewMode');
+        if (!VALID_VIEW_POLICIES.includes(p.viewPolicy)) throw new ClsError('无效的 viewPolicy');
+        if (p.slideSeq !== undefined && (!Number.isInteger(Number(p.slideSeq)) || Number(p.slideSeq) < 0)) {
+          throw new ClsError('无效的 slideSeq');
+        }
+        if (p.beatSeq !== undefined && (!Number.isInteger(Number(p.beatSeq)) || Number(p.beatSeq) < 0)) {
+          throw new ClsError('无效的 beatSeq');
+        }
+
+        const curMode = this.parseJson<Record<string, unknown>>(meta.mode, {});
+        const nextMode: Record<string, unknown> = {
+          ...curMode,
+          viewMode: p.viewMode,
+          viewPolicy: p.viewPolicy,
+        };
+        if (p.slideSeq !== undefined) nextMode.slideSeq = Number(p.slideSeq);
+        else delete nextMode.slideSeq;
+        if (p.beatSeq !== undefined) nextMode.beatSeq = Number(p.beatSeq);
+        else delete nextMode.beatSeq;
+
+        await this.redis.hset(kMeta(sid), { mode: JSON.stringify(nextMode) });
+        await this.prisma.client.classSession.updateMany({
+          where: { id: BigInt(sid) },
+          data: { mode: nextMode as object },
+        });
+        this.broadcast(sid, {
+          action: 'view_mode',
+          viewMode: p.viewMode,
+          viewPolicy: p.viewPolicy,
+          ...(p.slideSeq !== undefined ? { slideSeq: Number(p.slideSeq) } : {}),
+          ...(p.beatSeq !== undefined ? { beatSeq: Number(p.beatSeq) } : {}),
+        });
+        return;
+      }
       case 'end': {
         await this.transition(sid, ['live', 'paused'], 'ended', { actualEnd: new Date() });
         await this.redis.hset(kMeta(sid), { status: 'ended' });
@@ -649,13 +690,13 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   private async buildLessonContent(
     lessonId: bigint,
     orgId: number,
-  ): Promise<Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment'>> {
+  ): Promise<Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment' | 'dualLessons'>> {
     const segments = await this.prisma.client.lessonSegment.findMany({
       where: { lessonId },
       orderBy: { seq: 'asc' },
       include: { resource: { select: { meta: true, type: true, name: true, ossKey: true } } },
     });
-    const out: Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment'> = {};
+    const out: Pick<ClassSnapshot, 'questions' | 'courseware' | 'practiceBySegment' | 'dualLessons'> = {};
 
     // [2026-10-05 批准·M0-4] 随堂题按 practice 环节归属:questions 仍是扁平全集(形状不变),
     // practiceBySegment 标出每个环节挂了哪几道,学生端据此只出本环节的题。
@@ -675,6 +716,43 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
 
     const courseware = this.buildCourseware(segments, orgId);
     if (courseware.length) out.courseware = courseware;
+
+    // [2026-11-26 批准·Stage 3 C-3] 本讲各 lecture 环节挂载的已发布同源双模课剧本
+    const lectureKpIds = [
+      ...new Set(
+        segments
+          .filter((s) => s.type === 'lecture' && s.kpNodeId != null)
+          .map((s) => s.kpNodeId as bigint),
+      ),
+    ];
+    if (lectureKpIds.length) {
+      const lessons = await this.prisma.client.kpLesson.findMany({
+        where: { kpNodeId: { in: lectureKpIds }, status: 'published' },
+        orderBy: { version: 'desc' },
+        select: { kpNodeId: true, script: true },
+      });
+      const latestByKp = new Map<string, UnifiedLessonScriptDto>();
+      for (const l of lessons) {
+        const k = String(l.kpNodeId);
+        if (!latestByKp.has(k)) {
+          latestByKp.set(k, l.script as unknown as UnifiedLessonScriptDto);
+        }
+      }
+      const dualLessons: NonNullable<ClassSnapshot['dualLessons']> = [];
+      for (const seg of segments) {
+        if (seg.type !== 'lecture' || seg.kpNodeId == null) continue;
+        const script = latestByKp.get(String(seg.kpNodeId));
+        if (script) {
+          dualLessons.push({
+            segmentSeq: seg.seq,
+            kpNodeId: num(seg.kpNodeId),
+            script,
+          });
+        }
+      }
+      if (dualLessons.length) out.dualLessons = dualLessons;
+    }
+
     return out;
   }
 
@@ -1014,11 +1092,19 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   /** mode 归一化:DB JSON(schema 注释为 snake_case)→ 契约 camelCase;缺省回退 practice 环节配置 */
   private normalizeMode(raw: unknown, practiceCfg: Record<string, unknown>) {
     const m = (raw ?? {}) as Record<string, unknown>;
+    const viewMode = m.viewMode ?? m.view_mode;
+    const viewPolicy = m.viewPolicy ?? m.view_policy;
+    const slideSeq = m.slideSeq ?? m.slide_seq;
+    const beatSeq = m.beatSeq ?? m.beat_seq;
     return {
       guideOnly: Boolean(m.guideOnly ?? m.guide_only ?? false),
       stuckAlertMin: Number(m.stuckAlertMin ?? m.stuck_alert_min ?? practiceCfg.stuck_alert_min ?? 5),
       lockdown: Boolean(m.lockdown ?? false),
       syncSegments: Boolean(m.syncSegments ?? m.sync_segments ?? false),
+      ...(typeof viewMode === 'string' ? { viewMode: viewMode as DualViewMode } : {}),
+      ...(typeof viewPolicy === 'string' ? { viewPolicy: viewPolicy as ClassroomViewPolicy } : {}),
+      ...(slideSeq !== undefined && Number.isFinite(Number(slideSeq)) ? { slideSeq: Number(slideSeq) } : {}),
+      ...(beatSeq !== undefined && Number.isFinite(Number(beatSeq)) ? { beatSeq: Number(beatSeq) } : {}),
     };
   }
 

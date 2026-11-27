@@ -3,7 +3,7 @@
  * join 快照渲染 / 心跳 10s / 断线指数退避重连 / 重连快照无感恢复(全部在 ws/client + machine)
  */
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import type { AnswerResponse } from '@jingyun/contracts';
+import type { AnswerResponse, DualViewMode } from '@jingyun/contracts';
 import { getToken } from '../../auth/token';
 import { initialClassState, reduceClass, type ClassState } from './machine';
 import { ClassroomWsClient, type ClassWsOptions } from './ws/client';
@@ -18,6 +18,8 @@ export interface UseClassroom {
   /** 随堂作答(WS 通道);失败抛错由调用方 toast */
   answer(questionId: number, response: AnswerResponse): Promise<void>;
   aiAsk(message: string): void;
+  /** 自由模式下切换双模播放器视图(ppt / board / split) */
+  setViewMode(mode: DualViewMode): void;
   /** 草稿输入等活跃信号(心跳 idleSec 复位) */
   touch(questionId?: number | null): void;
   /** 重连超限(conn=failed)后的手动重试 */
@@ -82,6 +84,11 @@ export function useClassroom(sessionId: number, wsOpts?: Partial<ClassWsOptions>
       dispatch({ type: 'ai_user', text });
       const qid = stateRef.current.questions[stateRef.current.quiz.current]?.questionId ?? null;
       clientRef.current?.aiAsk(text, qid);
+    },
+    setViewMode(viewMode) {
+      if (stateRef.current.viewPolicy === 'follow_teacher') return;
+      dispatch({ type: 'view_mode', viewMode });
+      clientRef.current?.markActivity();
     },
     touch(questionId) { clientRef.current?.markActivity(questionId); },
     retry() { clientRef.current?.retry(); },

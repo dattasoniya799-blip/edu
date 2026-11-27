@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import type {
   AssignmentKind,
+  ErrorCause,
   GradingAnswerBriefDto,
   GradingItemDto,
   RubricStep,
@@ -261,9 +262,27 @@ export class GradingService {
       },
     });
 
+    const studentIds = [...new Set(answers.map((a) => a.attempt.student.id))];
+    const wrongEntries =
+      answers.length && studentIds.length
+        ? await this.prisma.client.wrongBookEntry.findMany({
+            where: {
+              studentId: { in: studentIds },
+              questionId: { in: [...reviewIds].map((id) => BigInt(id)) },
+            },
+            select: { studentId: true, questionId: true, errorCause: true },
+          })
+        : [];
+    const causeBySQ = new Map(
+      wrongEntries
+        .filter((w) => w.errorCause != null)
+        .map((w) => [`${w.studentId}:${w.questionId}`, w.errorCause as ErrorCause]),
+    );
+
     const briefs: GradingAnswerBriefDto[] = answers.map((a) => {
       // 已复核 = grading.final_score 已写 或 该作答已出分(answers.score 非空)
       const graded = a.grading?.finalScore != null || dec(a.score) != null;
+      const errorCause = causeBySQ.get(`${a.attempt.student.id}:${a.questionId}`);
       return {
         answerId: num(a.id),
         studentId: num(a.attempt.student.id),
@@ -273,6 +292,7 @@ export class GradingService {
         status: graded ? 'graded' : 'pending',
         aiScore: dec(a.grading?.aiScore),
         finalScore: dec(a.grading?.finalScore),
+        ...(errorCause ? { errorCause } : {}),
       };
     });
     return briefs
@@ -301,6 +321,10 @@ export class GradingService {
       select: { stemLatex: true, rubric: true },
     });
     if (!question) throw new NotFoundException('题目不存在');
+    const wrongEntry = await this.prisma.client.wrongBookEntry.findFirst({
+      where: { studentId: ans.attempt.student.id, questionId: ans.questionId },
+      select: { errorCause: true },
+    });
     const resp = ans.response as
       | { text?: string; photoOssKey?: string; texts?: string[] }
       | null;
@@ -321,6 +345,7 @@ export class GradingService {
       aiErrorTags: (ans.grading?.aiErrorTags as string[]) ?? [],
       finalScore: dec(ans.grading?.finalScore),
       comment: ans.grading?.comment ?? null,
+      ...(wrongEntry?.errorCause ? { errorCause: wrongEntry.errorCause as ErrorCause } : {}),
     };
   }
 
@@ -334,6 +359,7 @@ export class GradingService {
         attempt: {
           select: {
             id: true,
+            studentId: true,
             status: true,
             objectiveScore: true,
             assignment: {
@@ -374,6 +400,42 @@ export class GradingService {
         reviewedAt: new Date(),
       } as never,
     });
+
+    if (dto.errorCause != null) {
+      const existingWrong = await this.prisma.client.wrongBookEntry.findFirst({
+        where: { studentId: ans.attempt.studentId, questionId: ans.questionId },
+        select: { id: true },
+      });
+      const causeNow = new Date();
+      if (existingWrong) {
+        await this.prisma.client.wrongBookEntry.update({
+          where: { id: existingWrong.id },
+          data: {
+            errorCause: dto.errorCause,
+            errorCauseBy: 'teacher',
+            errorCauseAt: causeNow,
+          },
+        });
+      } else if (dto.finalScore < fullScore) {
+        await this.prisma.client.wrongBookEntry.create({
+          data: {
+            studentId: ans.attempt.studentId,
+            questionId: ans.questionId,
+            sourceAnswerId: ans.id,
+            wrongCount: ans.attempt.status === 'graded' ? 1 : 0,
+            errorTags: [],
+            errorCause: dto.errorCause,
+            errorCauseBy: 'teacher',
+            errorCauseAt: causeNow,
+            status: 'open',
+          } as never,
+        });
+      }
+    } else if (dto.finalScore >= fullScore) {
+      await this.prisma.client.wrongBookEntry.deleteMany({
+        where: { studentId: ans.attempt.studentId, questionId: ans.questionId, wrongCount: 0 },
+      });
+    }
 
     // 对已出分(graded)的作答再次 review:回写 answers.score 并重算 attempt 分数,
     // 避免「批改详情分」与「学生成绩分」分叉(尚未 finalize 的 submitted 态仍由 finalize 统一出分)。

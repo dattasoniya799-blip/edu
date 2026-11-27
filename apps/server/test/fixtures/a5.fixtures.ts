@@ -201,6 +201,7 @@ export async function createA5Org(): Promise<A5Fixture> {
 export async function dropA5Org(orgId: bigint, orgBId: bigint): Promise<void> {
   for (const oid of [orgId, orgBId]) {
     await raw.masterySnapshot.deleteMany({ where: { orgId: oid } });
+    await raw.reviewCard.deleteMany({ where: { orgId: oid } });
     await raw.wrongBookEntry.deleteMany({ where: { orgId: oid } });
     await raw.gradingRecord.deleteMany({ where: { orgId: oid } });
     await raw.answer.deleteMany({ where: { orgId: oid } });

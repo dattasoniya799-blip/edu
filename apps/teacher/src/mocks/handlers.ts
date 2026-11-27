@@ -5,9 +5,10 @@
 import { delay, http, HttpResponse, type HttpResponseResolver } from 'msw';
 import type {
   AssignmentBriefDto, AssignmentDto, AssignmentKind, CoursewareJobDto, CoursewareOutlinePageDto,
-  CoursewareStyleInput, FeatureStage, KpContentPackDto,
+  CoursewareStyleInput, ErrorCause, FeatureStage, KpContentPackDto,
   LessonSegmentDto, MeDto, PaperDto, PaperType,
   QuestionAnswer, QuestionDto, QuestionOptionDto, QuestionType, RubricStep,
+  SlideSkin, UnifiedLessonScriptDto, GenerateHandoutReq, HandoutKind,
 } from '@jingyun/contracts';
 import { ERROR_CODES } from '@jingyun/contracts';
 import { LIMITS as CW_LIMITS } from '../pages/courseware/lib/outline';
@@ -292,6 +293,16 @@ export const handlers = [
       && (!grade || n.grade === grade)
       && (!chapter || n.chapter === chapter)
       && (!kw || n.name.includes(kw))));
+  })),
+  http.get(`${BASE}/kp/edges`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const graphId = Number(url.searchParams.get('graphId'));
+    const includeCross = url.searchParams.get('includeCrossSubject') !== 'false';
+    const graphNodeIds = new Set(D.kpNodes.filter((n) => n.graphId === graphId).map((n) => n.id));
+    return ok(D.kpEdges.filter((e) => {
+      if (!includeCross && e.crossSubject) return false;
+      return e.graphId === graphId || graphNodeIds.has(e.fromNodeId) || graphNodeIds.has(e.toNodeId);
+    }));
   })),
 
   // ============ 知识点内容库(C3 #5:每知识点一份可复用内容包,有状态 mock) ============
@@ -652,6 +663,7 @@ export const handlers = [
       seq: paper?.questions.find((pq) => pq.questionId === g.questionId)?.seq ?? i + 1,
       status: (g.finalScore == null ? 'pending' : 'graded') as 'pending' | 'graded',
       aiScore: g.aiScore, finalScore: g.finalScore,
+      errorCause: g.errorCause ?? null,
     }));
     const filtered = status === 'pending' || status === 'graded' ? briefs.filter((b) => b.status === status) : briefs;
     return ok(filtered);
@@ -663,9 +675,10 @@ export const handlers = [
   http.put(`${BASE}/grading/answers/:id/review`, authed(async ({ request, params }) => {
     const g = D.gradingAnswers.find((x) => x.answerId === Number(params.id));
     if (!g) return err(404, 4040, '答卷不存在');
-    const body = (await request.json()) as { finalScore: number; comment?: string };
+    const body = (await request.json()) as { finalScore: number; comment?: string; errorCause?: ErrorCause };
     g.finalScore = body.finalScore;
     g.comment = body.comment ?? null;
+    g.errorCause = body.errorCause ?? null;
     return okVoid();
   })),
   // 出分:仍有未复核 → 4501 + detail=pendingAnswerIds(A5 口径)
@@ -753,5 +766,98 @@ export const handlers = [
     // replace 语义:整表覆写该 key 的名单(空数组 = 清空)
     F.featureWhitelist[item.key] = [...new Set(body.userIds ?? [])];
     return okVoid();
+  })),
+
+  // ============ 同源双模课堂与讲题讲解(Stage 3 C-3) ============
+  http.get(`${BASE}/lecture/kp-nodes/:nodeId`, authed(({ params }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    return ok({ lesson: D.kpLessons[nodeId] ?? null });
+  })),
+  http.post(`${BASE}/lecture/kp-nodes/:nodeId/generate`, authed(async ({ params, request }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin; focusNote?: string };
+    return ok(D.generateKpLessonMock(node, body.defaultSkin ?? 'academic', body.focusNote));
+  })),
+  http.put(`${BASE}/lecture/kp-lessons/:id/publish`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as {
+      defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto;
+    };
+    const updated = D.publishKpLessonMock(id, body);
+    if (!updated) return err(404, 4040, '双模课剧本不存在');
+    return ok(updated);
+  })),
+  http.get(`${BASE}/lecture/questions/:questionId`, authed(({ params }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    return ok({ explainer: D.questionExplainers[questionId] ?? null });
+  })),
+  http.post(`${BASE}/lecture/questions/:questionId/generate`, authed(async ({ params, request }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin };
+    return ok(D.generateQuestionExplainerMock(q, body.defaultSkin ?? 'academic'));
+  })),
+  http.put(`${BASE}/lecture/question-explainers/:id/publish`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as { script?: UnifiedLessonScriptDto };
+    const updated = D.publishQuestionExplainerMock(id, body);
+    if (!updated) return err(404, 4040, '题目双模讲解不存在');
+    return ok(updated);
+  })),
+  http.get(`${BASE}/student/kp/:nodeId/hub`, authed(({ params, request }) => {
+    const nodeId = Number(params.nodeId);
+    const node = D.kpNodes.find((n) => n.id === nodeId);
+    if (!node) return err(404, 4040, '知识点不存在');
+    const preview = new URL(request.url).searchParams.get('preview') === 'true';
+    return ok(D.buildStudentKpHubMock(node, preview));
+  })),
+  http.get(`${BASE}/student/questions/:questionId/explainer`, authed(({ params }) => {
+    const questionId = Number(params.questionId);
+    const q = D.questions.find((x) => x.id === questionId);
+    if (!q) return err(404, 4040, '题目不存在');
+    return ok({ explainer: D.questionExplainers[questionId] ?? null });
+  })),
+
+  // ============ 图谱二分自适应诊断(C-4)与出版级讲义 PDF(C-5)(Stage 4) ============
+  http.get(`${BASE}/diagnosis/students/:studentId/sessions`, authed(({ params }) => {
+    const studentId = Number(params.studentId);
+    const stu = D.students.find((s) => s.id === studentId);
+    if (!stu) return err(404, 4040, '学生不存在');
+    return ok(D.diagnosisSessionsByStudent[studentId] ?? []);
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/report`, authed(({ params }) => {
+    const sessionId = Number(params.id);
+    const report = D.diagnosisReportsById[sessionId];
+    if (!report) return err(404, 4040, '诊断报告不存在');
+    return ok(report);
+  })),
+  http.post(`${BASE}/handouts/pdf`, authed(async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as GenerateHandoutReq;
+    const validKinds: HandoutKind[] = [
+      'lesson_student_blank',
+      'lesson_teacher_key',
+      'diagnosis_report',
+      'student_wrong_booklet',
+    ];
+    if (!body?.kind || !validKinds.includes(body.kind)) {
+      return err(400, 4000, '讲义导出类型 kind 非法');
+    }
+    if (body.paperId != null && !D.papers.some((p) => p.id === body.paperId)) {
+      return err(404, 4040, '试卷不存在');
+    }
+    if (body.diagnosisSessionId != null && !D.diagnosisReportsById[body.diagnosisSessionId]) {
+      return err(404, 4040, '诊断报告不存在');
+    }
+    if (body.studentId != null && !D.students.some((s) => s.id === body.studentId)) {
+      return err(404, 4040, '学生不存在');
+    }
+    return ok(D.buildHandoutPdfMock(body));
   })),
 ];

@@ -6,7 +6,9 @@
  * - 随堂练题格状态复用 B5 答题器 machine(items/答题卡取色等,不改其行为)。
  * - AI 答疑流式:class:ai_chunk 按 requestId 渐进拼接到最后一条 assistant 消息。
  */
-import type { AnswerResponse, AnswerResult, ClassControl, ClassSnapshot, ParticipantSelfState } from '@jingyun/contracts';
+import type {
+  AnswerResponse, AnswerResult, ClassControl, ClassroomViewPolicy, ClassSnapshot, DualViewMode, ParticipantSelfState,
+} from '@jingyun/contracts';
 import * as M from '../homework/machine';
 import type { AttemptQuestionView } from '../homework/types';
 import type { ClassJoinSnapshot, CoursewarePageView } from './types';
@@ -36,6 +38,13 @@ export interface ClassState {
   questions: AttemptQuestionView[];
   /** 课件分页(mock 增量;可能缺失 → 降级) */
   courseware: CoursewarePageView[];
+  /** [2026-11-26 · Stage 3] 同源双模课剧本（按 segmentSeq 挂在 lecture 环节） */
+  dualLessons: NonNullable<ClassSnapshot['dualLessons']>;
+  /** [2026-11-26 · Stage 3] 当前双模播放视图与教师控场策略 */
+  viewMode: DualViewMode;
+  viewPolicy: ClassroomViewPolicy;
+  teacherSlideSeq?: number;
+  teacherBeatSeq?: number;
   /** [2026-10-05 批准·M0-4] 每个 practice 环节挂的题;空 = 旧快照,所有随堂练环节出全部题 */
   practiceBySegment: NonNullable<ClassSnapshot['practiceBySegment']>;
   /** 当前环节 seq(1 回顾 / 2 课件 / 3 随堂练 / 4 小结) */
@@ -59,7 +68,9 @@ export interface ClassState {
 
 export const initialClassState: ClassState = {
   conn: 'connecting', reconnectAttempt: 0, error: null,
-  session: null, questions: [], courseware: [], practiceBySegment: [],
+  session: null, questions: [], courseware: [], dualLessons: [],
+  viewMode: 'ppt', viewPolicy: 'student_free', teacherSlideSeq: undefined, teacherBeatSeq: undefined,
+  practiceBySegment: [],
   seg: 1, paused: false, ended: false, narration: '',
   quiz: { current: 0, items: [] },
   preGrade: {}, wrongAdded: [], self: null, chat: [], resumed: false,
@@ -79,6 +90,7 @@ export type ClassAction =
   | { type: 'ai_user'; text: string }
   | { type: 'ai_chunk'; requestId: string; delta: string; done: boolean }
   | { type: 'control'; control: ClassControl }
+  | { type: 'view_mode'; viewMode: DualViewMode }
   | { type: 'state'; self: ParticipantSelfState };
 
 // ---------------- 快照恢复 ----------------
@@ -125,6 +137,14 @@ export function applySnapshot(s: ClassState, snap: ClassJoinSnapshot, resumed: b
   // 环节归属跟着题面走:用了快照的题面就用快照的归属(旧快照没有 → 空 = 不分环节),否则保留本地
   const practiceBySegment = fresh ? (Array.isArray(snap.practiceBySegment) ? snap.practiceBySegment : []) : s.practiceBySegment;
   const courseware = Array.isArray(snap.courseware) && snap.courseware.length > 0 ? snap.courseware : s.courseware;
+  const hasDual = Array.isArray(snap.dualLessons) && snap.dualLessons.length > 0;
+  const dualLessons = hasDual ? snap.dualLessons! : s.dualLessons;
+  const viewPolicy: ClassroomViewPolicy = snap.session.mode.viewPolicy ?? (resumed ? s.viewPolicy : 'student_free');
+  const viewMode: DualViewMode = viewPolicy === 'follow_teacher'
+    ? (snap.session.mode.viewMode ?? s.viewMode)
+    : (resumed ? s.viewMode : (snap.session.mode.viewMode ?? 'ppt'));
+  const teacherSlideSeq = snap.session.mode.slideSeq ?? (resumed ? s.teacherSlideSeq : undefined);
+  const teacherBeatSeq = snap.session.mode.beatSeq ?? (resumed ? s.teacherBeatSeq : undefined);
   const tail: ChatMsg[] = snap.me.aiChatTail.map((m) => ({ role: m.role, text: m.text }));
   return {
     ...s,
@@ -134,6 +154,11 @@ export function applySnapshot(s: ClassState, snap: ClassJoinSnapshot, resumed: b
     session: snap.session,
     questions,
     courseware,
+    dualLessons,
+    viewPolicy,
+    viewMode,
+    teacherSlideSeq,
+    teacherBeatSeq,
     practiceBySegment,
     seg: snap.session.mode.syncSegments ? snap.session.currentSegmentSeq : (snap.me.segment || snap.session.currentSegmentSeq || 1),
     paused: snap.session.status === 'paused',
@@ -207,11 +232,23 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
       return { ...s, chat: [...s.chat, { role: 'user', text: a.text }] };
     case 'ai_chunk':
       return { ...s, chat: applyAiChunk(s.chat, a.requestId, a.delta, a.done) };
+    case 'view_mode':
+      if (s.viewPolicy === 'follow_teacher') return s;
+      return { ...s, viewMode: a.viewMode };
     case 'control': {
       const c = a.control;
       if (c.action === 'pause') return { ...s, paused: true };
       if (c.action === 'resume') return { ...s, paused: false };
       if (c.action === 'end') return { ...s, ended: true, paused: false, seg: Math.max(1, s.session?.segments.length ?? 4) };
+      if (c.action === 'view_mode') {
+        return {
+          ...s,
+          viewPolicy: c.viewPolicy,
+          viewMode: c.viewPolicy === 'follow_teacher' ? c.viewMode : s.viewMode,
+          teacherSlideSeq: c.slideSeq ?? s.teacherSlideSeq,
+          teacherBeatSeq: c.beatSeq ?? s.teacherBeatSeq,
+        };
+      }
       return reduceClass(s, { type: 'segment', seq: c.segmentSeq });
     }
     case 'state':
@@ -233,6 +270,14 @@ export function practiceStats(s: ClassState): { answered: number; correct: numbe
 /** 当前讲解环节的课件页:带 segmentSeq 的只留本环节;没标环节的(旧快照 / mock)照旧全显示 */
 export function coursewareForSegment(pages: CoursewarePageView[], seg: number): CoursewarePageView[] {
   return pages.filter((p) => p.segmentSeq == null || p.segmentSeq === seg);
+}
+
+/** 当前讲解环节挂载的同源双模课剧本(存在时优先渲染 DualModeLessonPlayer) */
+export function dualLessonForSegment(
+  dualLessons: NonNullable<ClassSnapshot['dualLessons']>,
+  seg: number,
+): NonNullable<ClassSnapshot['dualLessons']>[number] | null {
+  return dualLessons.find((d) => d.segmentSeq === seg) ?? null;
 }
 
 /**

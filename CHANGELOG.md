@@ -38,6 +38,28 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-11-26 · Stage 4 `Graph-CAT` 图谱二分自适应诊断 + `Typst` 出版级纸质讲义与二维码错题册 PDF(`task/stage4-cat-typst`)
+
+- **契约与数据库(C-4 + C-5,经用户批准)**:新增迁移 `0009_diagnosis_sessions`(36 张表);OpenAPI 升至 105 路径 / 126 操作;接入 `@myriaddreamin/typst-ts-node-compiler` 与 `qrcode`。
+- **C-4 `Graph-CAT` 自适应知识诊断(`DiagnosisModule`)**:基于《53》先修边 DAG 实现 `GraphCatEngine`(二元香农熵 × 拓扑二分杠杆率选中枢母题,在线 BKT + 先修边上下游双向概率传播,自动收敛停机,四级掌握分档与根源前置断点链溯源 `rootGaps`,拓扑排序补弱路径关联双模课);提供 6 个学生与教师诊断接口,跨学生/跨租户严格 404。
+- **C-5 `Typst` 出版级纸质讲义与错题册 PDF(`HandoutModule`)**:实现 LaTeX/化学方程式(`\ce{}`)到 Typst 公式安全转译与双保险编译回退,每页自带四角光学定位锚点与专属二维码 SVG;支持四大模板(`lesson_student_blank` 学生挖空笔记版、`lesson_teacher_key` 教师红字批注详案、`diagnosis_report` 诊断星图处方单、`student_wrong_booklet` 一人一卷错题周清册含独立答案附录)及 `A4/B5` 幅面。
+- **双端闭环落地**:学生端上线 `/diagnosis` 极速摸底与 `/diagnosis/:sessionId/report` 根源断点星图报告(支持直跳双模精讲课与导出诊断报告 PDF)、错题本支持导出专属错题周清册 PDF;教师端在知识库与试卷库支持导出双版讲义 PDF,学情分析页支持查看学生 Graph-CAT 断点报告并一键打印诊断单与错题周清册。
+
+## 2026-11-26 · Stage 3 同源双模课堂(`HTML 动态 PPT ⇄ AI 演算白板`)与讲题讲解闭环(`task/stage3-dual-classroom`)
+
+- **八大动态 PPT 母版与播放器(`@jingyun/ui`)**:新增共享 `<DualModeLessonPlayer />`,内置 `T1`–`T8` 八套 K12 数理化专属母版(`hook_prereq` / `formula_anatomy` / `split_live_lab` / `derivation_chain` / `misconception_duel` / `problem_3color` / `active_checkpoint` / `four_quadrant_summary`)、三套自选皮肤(`清爽学院蓝/沉浸黑板风/暖纸讲义风` 经 `slideSkins` 令牌注入,零裸色值)、**历史块 100% 清晰不压暗 + 圈住/激光笔/色条焦点引导**、内置可交互参数实验滑块,以及与手绘分列演算白板、双模分屏的同节拍无损切换。
+- **契约与数据库(C-3,经用户批准)**:迁移 `0007_ai_feature_lecture`(`AiFeature` 增 `lecture`)与 `0008_dual_mode_lessons_explainers`(新建 `kp_lessons`、`question_explainers`);OpenAPI 升至 99 路径 / 119 操作;`ws-protocol.ts` 扩展 `view_mode` 控场动作与 `dualLessons` 下发。
+- **后端 `LectureModule` 与防作弊门禁**:实现知识点双模课与题目三色审题讲解剧本生成(接入 `LlmGatewayService` `feature='lecture'` 计量与额度管控)、发布、`/student/kp/catalog` 与 `/student/kp/:nodeId/hub`(支持教师 `preview=true` 学生视角预览草稿)、`/student/questions/:questionId/explainer`(学生交卷或入错题本后方可查看,未交卷 403 拦截,跨租户全 404);扩展 `/ai/qa` 支持双模课节拍举手追问上下文。
+- **三端闭环落地**:管理端 `AiConfig` 新增 `lecture` 路由开关;教师端知识库接入双模课工坊与「👁 以学生视角预览」全宽弹窗、题库接入双模讲题生成发布、课堂监控接入「全班跟随老师画面 / 学生自由切换」实时控场;学生端上线 `/kp` 知识库与 `/kp/:nodeId` 自学中心(含举手问小启)、实时课堂双模同步播放、错题本与成绩单「看双模讲解」弹窗。
+
+## 2026-11-26 · Stage 2《53 初中知识清单》三科全量接入 + `ts-fsrs` 科学记忆闭环(`task/stage2-kb53-fsrs`)
+
+- **目录与数据归位**:`data/kb53/` 迁入仓库承载《53 初中知识清单》(数学/物理/化学)经 Stage 1 核修充实后的 `book.json` 与 `relations.json`;离线教研对照查看器迁入 `labs/kb53-viewer/`;2,349 张裁切插图按 `.gitignore` 落存储卷同步,2.4GB 原书扫描页留仓外 `../知识清单/原书/`。
+- **契约与 Schema(C-1 + C-2,经用户批准)**:迁移 `0005_assignment_kind_review`(`AssignmentKind` 增 `review`)与 `0006_kb53_fsrs_error_cause`(`kp_nodes.meta`、`wrong_book_entries` 错因三列、新表 `review_cards`);OpenAPI 升至 90 路径 / 110 操作,记录已同提交追加至 `packages/contracts/CHANGELOG.md`。
+- **C-1 后端与全量导入器**:新增 `GET /kp/edges`(支持跨学科先修边与跨租户 404),`GET /kp/nodes` 非空透出 `meta`;新增 `npm run db:import-kb53`(`tools/import-kb53.ts`),全量幂等导入 1,919 个节点(65 章 + 210 节 + 1,644 个 K/F/E)、5,210 条关系边、2,349 张插图与 1,409 道原书典例(零孤儿题)。
+- **C-2 FSRS 记忆调度与错因四分类**:接入 `ts-fsrs` v6,新增 `FlashcardModule`(`GET /student/flashcards/today` 冷启动自动播种《53》自测闪卡、`POST /student/flashcards/:id/rate` 四档评分更新记忆曲线、`POST /student/flashcards/review-assignment` 物化到期错题复考单);错题入账自动建 `wrong_question` 卡;新增 `PUT /student/wrong-book/cause` 与批改复核 `errorCause`(教师定因具防覆盖优先权)。
+- **双端 UI 与 MSW**:学生端今日页上线「每日 3 分钟速刷闪卡」、错题本上线四分类错因胶囊与下次复考时间;教师端知识库与题库默认优先切《53》统一主干图谱、结构化展示直观导读/图示精要/一句话自测/侧栏及跨科先修边,批改复核页支持错因定性。
+
 ## 2026-10-05 · 全项目改名 + M0-4 课堂分环节(`task/rename-jingyun`、`task/m0-4-segments`,10-05 经批准合并进 `main`)
 
 - **改名**(用户:qiming 是最初的命名错误):`qiming` → `jingyun`、「启明智学」→「鲸云AI教育平台」,333 个文件。

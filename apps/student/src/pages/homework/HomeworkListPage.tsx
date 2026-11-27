@@ -5,12 +5,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { AssignmentDto } from '@jingyun/contracts';
+import type { AssignmentDto, AssignmentKind } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag } from '@jingyun/ui';
 import { api } from '../../api';
 
-const KIND_LABEL: Record<string, string> = {
-  homework: '课后作业', in_class: '随堂练', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练',
+const KIND_LABEL: Record<AssignmentKind, string> = {
+  homework: '课后作业', in_class: '随堂练', correction: '订正', wrong_redo: '错题重做', consolidation: '巩固练', review: '记忆复考',
 };
 
 const fmtDate = (iso: string | null) =>

@@ -24,7 +24,7 @@ export const ASSIGNMENT_KINDS = [
   'correction',
   'wrong_redo',
   'consolidation',
-] as const satisfies readonly AssignmentKind[];
+] as const satisfies readonly Exclude<AssignmentKind, 'review'>[];
 
 /** target:courseId 或 studentIds 二选一(service 校验互斥) */
 export class AssignmentTargetDto {

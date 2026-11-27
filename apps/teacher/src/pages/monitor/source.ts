@@ -73,6 +73,35 @@ export function createMockMonitorSource(intervalMs = 5000): MonitorSource {
   return {
     connect(h) {
       handlers = h;
+      h.onSnapshot?.({
+        session: {
+          id: 1,
+          status: 'live',
+          lessonTitle: '课堂监控演示',
+          segments: [
+            { seq: 1, type: 'lecture', durationMin: 35 },
+            { seq: 2, type: 'practice', durationMin: 30 },
+            { seq: 3, type: 'summary', durationMin: 25 },
+          ],
+          currentSegmentSeq: 1,
+          elapsedSec: 300,
+          mode: {
+            guideOnly: true,
+            stuckAlertMin: 3,
+            lockdown: false,
+            syncSegments: false,
+            viewMode: 'split',
+            viewPolicy: 'student_free',
+          },
+        },
+        me: {
+          segment: 1,
+          currentQuestion: null,
+          answers: [],
+          wrongBookAdded: [],
+          aiChatTail: [],
+        },
+      });
       let tick = 0;
       const emit = () => {
         h.onRoster(mockRosterFrame(tick));

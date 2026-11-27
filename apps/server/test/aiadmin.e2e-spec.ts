@@ -172,7 +172,7 @@ describe('AI 接口管理:运行态 LLM 配置 + 真假路由 + 测试连接(adm
       .expect(200);
 
     const res = await request(http).get('/api/v1/admin/ai/routes').set(auth(admin)).expect(200);
-    expect(res.body.data).toEqual({ qa: 'real', pre_grading: 'mock', class_companion: 'real', diagnosis: 'mock', courseware: 'real' });
+    expect(res.body.data).toEqual({ qa: 'real', pre_grading: 'mock', class_companion: 'real', diagnosis: 'mock', courseware: 'real', lecture: 'mock' });
 
     const override = JSON.parse((await redis.get(ROUTES_OVERRIDE_KEY))!);
     // real → openai_compatible + model:env + fallback 回该 feature 的 mock 模型
@@ -301,7 +301,7 @@ describe('AI 接口管理:运行态 LLM 配置 + 真假路由 + 测试连接(adm
       .send({ qa: 'mock', pre_grading: 'mock', class_companion: 'mock', diagnosis: 'mock', courseware: 'mock' })
       .expect(200);
     const res = await request(http).get('/api/v1/admin/ai/routes').set(auth(admin)).expect(200);
-    expect(res.body.data).toEqual({ qa: 'mock', pre_grading: 'mock', class_companion: 'mock', diagnosis: 'mock', courseware: 'mock' });
+    expect(res.body.data).toEqual({ qa: 'mock', pre_grading: 'mock', class_companion: 'mock', diagnosis: 'mock', courseware: 'mock', lecture: 'mock' });
   });
 
   // ================= 并发闸 Semaphore(纯单元) =================

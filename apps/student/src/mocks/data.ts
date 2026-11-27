@@ -9,7 +9,7 @@ import type {
   MeDto, TeacherDto, StudentDto, CourseDto, LessonDto, LessonSegmentDto, ResourceDto,
   KpGraphDto, KpNodeDto, QuestionDto, PaperDto, AssignmentDto, AttemptDto,
   WrongBookItemDto, MasteryItemDto, AiUsageSummaryDto, AiUsageBreakdownDto, GradingItemDto,
-  QuestionFigure,
+  QuestionFigure, ErrorCause, ReviewCardDto,
 } from '@jingyun/contracts';
 
 const ORG = '鲸云演示机构';
@@ -299,14 +299,17 @@ export const gradingItem: GradingItemDto = {
   aiErrorTags: ['还原平移方向'], finalScore: null, comment: null,
 };
 
-/** 6 条错题(seed 口径):3 条来自第 3 讲作业链 + 3 条历史讲次 */
-const WRONG_SEED: { qid: number; wrongCount: number; tags: string[]; source: string; at: string }[] = [
-  { qid: 13, wrongCount: 1, tags: ['图象平移符号'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z' },
-  { qid: 11, wrongCount: 1, tags: ['待定系数代入'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z' },
-  { qid: 4, wrongCount: 1, tags: ['还原平移方向'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z' },
-  { qid: 1, wrongCount: 2, tags: ['图象平移符号'], source: '第2讲随堂练', at: '2026-05-30T07:40:00.000Z' },
-  { qid: 7, wrongCount: 1, tags: ['计算失误'], source: '第2讲课后作业', at: '2026-06-01T11:05:00.000Z' },
-  { qid: 17, wrongCount: 1, tags: ['概念辨析'], source: '第1讲随堂练', at: '2026-05-23T07:20:00.000Z' },
+/** 6 条错题(seed 口径):3 条来自第 3 讲作业链 + 3 条历史讲次(含 Stage 2 错因与 FSRS 下次复考时间) */
+const WRONG_SEED: {
+  qid: number; wrongCount: number; tags: string[]; source: string; at: string;
+  cause?: ErrorCause | null; causeBy?: 'student' | 'teacher' | null; nextReviewOffsetDays?: number | null;
+}[] = [
+  { qid: 13, wrongCount: 1, tags: ['图象平移符号'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z', cause: null, causeBy: null, nextReviewOffsetDays: 0 },
+  { qid: 11, wrongCount: 1, tags: ['待定系数代入'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z', cause: 'calculation', causeBy: 'student', nextReviewOffsetDays: 3 },
+  { qid: 4, wrongCount: 1, tags: ['还原平移方向'], source: '第3讲课后作业 · 待定系数法', at: '2026-06-07T10:30:00.000Z', cause: 'method', causeBy: 'teacher', nextReviewOffsetDays: 1 },
+  { qid: 1, wrongCount: 2, tags: ['图象平移符号'], source: '第2讲随堂练', at: '2026-05-30T07:40:00.000Z', cause: 'reading', causeBy: 'student', nextReviewOffsetDays: 0 },
+  { qid: 7, wrongCount: 1, tags: ['计算失误'], source: '第2讲课后作业', at: '2026-06-01T11:05:00.000Z', cause: 'concept', causeBy: 'student', nextReviewOffsetDays: null },
+  { qid: 17, wrongCount: 1, tags: ['概念辨析'], source: '第1讲随堂练', at: '2026-05-23T07:20:00.000Z', cause: null, causeBy: null, nextReviewOffsetDays: null },
 ];
 /**
  * 错题项视图(FIX3 问题5):WrongBookItem 已正式含 `subject: string`(2026-06-13 批准,
@@ -316,13 +319,63 @@ const WRONG_SEED: { qid: number; wrongCount: number; tags: string[]; source: str
 export type WrongBookItemView = WrongBookItemDto;
 export const wrongBook: WrongBookItemView[] = WRONG_SEED.map((w, i) => {
   const q = questions[w.qid - 1];
+  const nextReviewAt = w.nextReviewOffsetDays == null
+    ? null
+    : new Date(Date.now() + w.nextReviewOffsetDays * 86400_000).toISOString();
   return {
     id: i + 1, questionId: q.id, type: q.type, stemLatex: q.stemLatex, analysisLatex: q.analysisLatex,
     analysisBriefLatex: q.analysisBriefLatex ?? undefined, analysisDetailLatex: q.analysisDetailLatex ?? undefined,
     wrongCount: w.wrongCount, correctRedoCount: 0, errorTags: w.tags, status: 'open',
     sourceName: w.source, createdAt: w.at, subject: q.subject,
+    errorCause: w.cause ?? null,
+    errorCauseBy: w.causeBy ?? null,
+    nextReviewAt,
   };
 });
+
+/** Stage 2 · FSRS 每日速刷闪卡种子(含《53》初中数理化知识点卡 + 到期错题复考卡) */
+export const reviewCards: ReviewCardDto[] = [
+  {
+    id: 1, cardKey: 'kp:101', cardKind: 'kp_flashcard',
+    kpNodeId: 101, kpCode: 'PEP-MATH-21-2', kpName: '一元二次方程求根公式', subject: '数学',
+    questionId: null,
+    frontText: '一元二次方程 $ax^2+bx+c=0\\ (a\\neq 0)$ 的求根公式及判别式条件是什么？',
+    backText: '当 $\\Delta = b^2 - 4ac \\ge 0$ 时，求根公式为 $$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$ 当 $\\Delta < 0$ 时方程无实数根。',
+    state: 2, due: '2026-06-01T00:00:00.000Z', stability: 4.2, difficulty: 5.1, reps: 2, lapses: 0, scheduledDays: 3,
+  },
+  {
+    id: 2, cardKey: 'kp:201', cardKind: 'kp_flashcard',
+    kpNodeId: 201, kpCode: 'PEP-PHY-10-2', kpName: '阿基米德原理', subject: '物理',
+    questionId: null,
+    frontText: '浸在液体中的物体所受浮力大小与哪些物理量有关？写出阿基米德原理公式。',
+    backText: '浮力大小等于它排开液体所受的重力：$$F_{\\text{浮}} = G_{\\text{排}} = \\rho_{\\text{液}} g V_{\\text{排}}$$ 注意 $V_{\\text{排}}$ 为排开液体的体积。',
+    state: 1, due: '2026-06-01T00:00:00.000Z', stability: 2.5, difficulty: 4.8, reps: 1, lapses: 0, scheduledDays: 1,
+  },
+  {
+    id: 3, cardKey: 'kp:301', cardKind: 'kp_flashcard',
+    kpNodeId: 301, kpCode: 'PEP-CHEM-2-3', kpName: '实验室制取氧气', subject: '化学',
+    questionId: null,
+    frontText: '写出高锰酸钾受热分解制取氧气的化学方程式，并说明试管口放棉花的作用。',
+    backText: '化学方程式：$$\\ce{2KMnO4 ->[\\Delta] K2MnO4 + MnO2 + O2 ^}$$ 试管口放一团棉花可防止加热时高锰酸钾粉末进入导管。',
+    state: 1, due: '2026-06-01T00:00:00.000Z', stability: 1.8, difficulty: 5.4, reps: 1, lapses: 0, scheduledDays: 1,
+  },
+  {
+    id: 4, cardKey: 'wrong:13', cardKind: 'wrong_question',
+    kpNodeId: 104, kpCode: 'PEP-19-4', kpName: '图象的平移', subject: '数学',
+    questionId: 13,
+    frontText: '【错题复考】将直线 $y=2x-1$ 向下平移 $2$ 个单位长度后，所得直线的解析式是什么？',
+    backText: '口诀「**上加下减**（平移只改截距 $b$）」：$$y = 2x - 1 - 2 = 2x - 3$$',
+    state: 3, due: '2026-06-01T00:00:00.000Z', stability: 1.2, difficulty: 6.2, reps: 2, lapses: 1, scheduledDays: 1,
+  },
+  {
+    id: 5, cardKey: 'wrong:11', cardKind: 'wrong_question',
+    kpNodeId: 103, kpCode: 'PEP-19-3', kpName: '待定系数法', subject: '数学',
+    questionId: 11,
+    frontText: '【错题复考】一次函数图象经过点 $(1, 3)$ 和 $(-1, -1)$，用待定系数法求解析式。',
+    backText: '设 $y=kx+b$，代入两点解得 $k=2, b=1$，故解析式为 $y=2x+1$。',
+    state: 2, due: '2026-06-01T00:00:00.000Z', stability: 2.0, difficulty: 5.5, reps: 1, lapses: 0, scheduledDays: 2,
+  },
+];
 
 export const mastery: MasteryItemDto[] = KP_NAMES.map((name, i) => ({
   nodeId: 101 + i, nodeName: name, graphType: 'curriculum_knowledge',

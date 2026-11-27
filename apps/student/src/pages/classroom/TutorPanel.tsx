@@ -13,11 +13,17 @@ export interface TutorPanelProps {
   /** 引导模式标识(orgSettings.ai.qaGuideOnly / mode.guideOnly) */
   guideOnly: boolean;
   onAsk(text: string): void;
+  /** 课中举手联动预填上下文（key 变化时写入输入框） */
+  prefill?: { key: number; text: string } | null;
 }
 
-export function TutorPanel({ chat, guideOnly, onAsk }: TutorPanelProps) {
+export function TutorPanel({ chat, guideOnly, onAsk, prefill }: TutorPanelProps) {
   const [input, setInput] = useState('');
   const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (prefill?.text) setInput(prefill.text);
+  }, [prefill?.key, prefill?.text]);
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight });

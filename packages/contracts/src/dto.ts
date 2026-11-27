@@ -15,12 +15,15 @@ export type ResourceType = 'ppt' | 'pdf' | 'video' | 'interactive' | 'image';
 export type QuestionType = 'single' | 'multi' | 'blank' | 'solution';
 export type QuestionStatus = 'draft' | 'published' | 'retired';
 export type PaperType = 'homework' | 'exam' | 'practice';
-export type AssignmentKind = 'homework' | 'in_class' | 'correction' | 'wrong_redo' | 'consolidation';
+export type AssignmentKind = 'homework' | 'in_class' | 'correction' | 'wrong_redo' | 'consolidation' | 'review';
 export type AttemptStatus = 'in_progress' | 'submitted' | 'graded';
 export type WrongStatus = 'open' | 'cleared';
+export type ErrorCause = 'reading' | 'concept' | 'calculation' | 'method';
+export type ReviewCardKind = 'wrong_question' | 'kp_flashcard';
+export type FlashcardRating = 'again' | 'hard' | 'good' | 'easy';
 export type SessionStatus = 'scheduled' | 'live' | 'paused' | 'ended';
 export type ParticipantState = 'normal' | 'stuck' | 'hand_up' | 'offline';
-export type AiFeature = 'class_companion' | 'qa' | 'pre_grading' | 'diagnosis' | 'courseware';
+export type AiFeature = 'class_companion' | 'qa' | 'pre_grading' | 'diagnosis' | 'courseware' | 'lecture';
 export type GraphType = 'curriculum_knowledge' | 'problem_solving_ability' | 'problem_solving_strategy';
 export type EdgeRelation = 'parent_child' | 'prerequisite' | 'related';
 
@@ -77,6 +80,24 @@ export interface ResourceDto {
   kpNodeName: string | null;  // 知识点名称(只读展示)
   createdAt: string;
 }
+export interface KpSideItemDto {
+  no: number | null;
+  kind: string;
+  title?: string | null;
+  body: string;
+}
+export interface KpNodeMetaDto {
+  stars?: number | null;
+  freq?: string | null;
+  tags?: string[];
+  imageSummary?: string | null;
+  aiIntuition?: string | null;
+  quickCheck?: { q: string; a: string } | null;
+  pedagogicalKind?: string | null;
+  pedagogicalNote?: string | null;
+  sides?: KpSideItemDto[];
+  bookPages?: number[];
+}
 export interface KpGraphDto { id: number; code: string; graphType: GraphType; subject: string; nodeCount: number }
 export interface KpNodeDto {
   id: number; graphId: number; code: string; name: string;
@@ -84,6 +105,14 @@ export interface KpNodeDto {
   grade: string | null; chapter: string | null; section: string | null;
   difficulty: number | null; examWeight: number | null; summary: string | null;
   content: string | null;  // 教材正文(DB 已有 content 列,本次透出)
+  meta?: KpNodeMetaDto;    // [2026-11-26 批准·C-1] 《53知识清单》扩展元信息与侧栏
+}
+export interface KpEdgeDto {
+  id: number; graphId: number;
+  fromNodeId: number; fromCode: string; fromName: string; fromSubject: string;
+  toNodeId: number; toCode: string; toName: string; toSubject: string;
+  relation: EdgeRelation; confidence: number | null; rationale: string | null;
+  crossSubject: boolean;
 }
 /** 知识点内容包:每知识点维护一份可复用内容(讲解课件/随堂练卷/小结模板);未维护时 lecture/practice 为 null */
 export interface KpContentPackDto {
@@ -223,12 +252,14 @@ export interface GradingItemDto {
   photoUrl: string | null; textResponse: string | null;
   aiScore: number | null; aiSteps: { step: number; ok: boolean; comment?: string }[];
   aiErrorTags: string[]; finalScore: number | null; comment: string | null;
+  errorCause?: ErrorCause | null;
 }
 /** [2026-06-13 批准·C1] 批改名单项:教师枚举某作业里待复核/已复核的逐题作答 */
 export interface GradingAnswerBriefDto {
   answerId: number; studentId: number; studentName: string;
   questionId: number; seq: number; status: 'pending' | 'graded';
   aiScore: number | null; finalScore: number | null;
+  errorCause?: ErrorCause | null;
 }
 export interface WrongBookItemDto {
   id: number; questionId: number; type: QuestionType; stemLatex: string;
@@ -237,6 +268,25 @@ export interface WrongBookItemDto {
   subject: string; // [2026-06-13 批准] 错题本按学科分组;源自题目 subject
   analysisBriefLatex?: string;   // 简单解析(可选)
   analysisDetailLatex?: string;  // 详细解析(可选)
+  errorCause?: ErrorCause | null;
+  errorCauseBy?: 'student' | 'teacher' | null;
+  nextReviewAt?: string | null;
+}
+export interface ReviewCardDto {
+  id: number; cardKey: string; cardKind: ReviewCardKind;
+  kpNodeId: number; kpCode: string; kpName: string; subject: string;
+  questionId: number | null; frontText: string; backText: string;
+  state: number; due: string; stability: number; difficulty: number;
+  reps: number; lapses: number; scheduledDays: number;
+}
+export interface TodayFlashcardsDto {
+  dueCount: number;
+  cards: ReviewCardDto[];
+}
+export interface RateFlashcardResultDto {
+  card: ReviewCardDto;
+  scheduledDays: number;
+  nextDue: string;
 }
 export interface MasteryItemDto { nodeId: number; nodeName: string; graphType: GraphType; mastery: number; sampleCount: number }
 /** AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
@@ -274,6 +324,7 @@ export interface AiFeatureRoutesDto {
   class_companion: AiFeatureMode;
   diagnosis: AiFeatureMode;
   courseware: AiFeatureMode;
+  lecture: AiFeatureMode;
 }
 /** 测试连接结果 */
 export interface AiTestResultDto {
@@ -344,4 +395,287 @@ export interface AdminFeatureDto {
   whitelist: AdminFeatureWhitelistItemDto[];
   knownIssues: string[];
   acceptance: string[];
+}
+
+// ---------- 同源双模课堂与讲题讲解(Stage 3 C-3,2026-11-26 批准) ----------
+/** 八大 K12 动态 HTML PPT 版式母版(T1–T8) */
+export type SlideTemplateCode =
+  | 'hook_prereq'
+  | 'formula_anatomy'
+  | 'split_live_lab'
+  | 'derivation_chain'
+  | 'misconception_duel'
+  | 'problem_3color'
+  | 'active_checkpoint'
+  | 'four_quadrant_summary';
+
+/** 学生/教师右上角自选幻灯片视觉皮肤 */
+export type SlideSkin = 'academic' | 'chalk' | 'paper';
+/** 当前节拍焦点引导方式(严禁压暗已展示块,保持 100% 清晰可读) */
+export type SlideGuideStyle = 'circle' | 'laser' | 'accent_bar';
+/** 播放器双模视图:动态 PPT / AI 演算白板 / 左右同屏对照 */
+export type DualViewMode = 'ppt' | 'board' | 'split';
+/** 实时课堂视图策略:跟随教师画面 / 学生自由切换 */
+export type ClassroomViewPolicy = 'follow_teacher' | 'student_free';
+export type DualContentStatus = 'draft' | 'published';
+
+export interface SlideBlockDto {
+  id: string;
+  /** 第几个子节拍起浮现(0 起);已浮现内容保持 100% 清晰不压暗 */
+  revealAtBeat: number;
+  label?: string;
+  bodyLatex: string;
+  noteLatex?: string;
+  tone?: 'primary' | 'green' | 'orange' | 'red' | 'violet';
+  /** T6 审题三色高亮标记(可选) */
+  marks?: { text: string; kind: 'key' | 'data' | 'hidden' }[];
+}
+
+export interface SlideAnimEmbedDto {
+  /** 教学动画库模板 ID(如 phys-buoyancy-archimedes / math-plot-functions) */
+  templateId: string;
+  title: string;
+  params?: Record<string, unknown>;
+  /** 各子节拍驱动实验跳到的阶段/数值 */
+  stepByBeat?: (string | number)[];
+}
+
+export interface SlideCheckpointDto {
+  stemLatex: string;
+  options: { label: string; contentLatex: string }[];
+  correctLabel: string;
+  explanationLatex: string;
+}
+
+export interface BoardBeatCardDto {
+  id: string;
+  kind: 'heading' | 'formula' | 'points' | 'mistake' | 'summary';
+  label: string;
+  bodyLatex: string;
+  /** 当前拍用红圈圈出的关键子串(可选,其余卡片保持清晰不压暗) */
+  circleSnippet?: string | null;
+}
+
+export interface UnifiedLessonBeatDto {
+  seq: number;
+  narration: string;
+  speechText?: string;
+  focusBlockId?: string | null;
+  guideStyle?: SlideGuideStyle;
+  boardCard: BoardBeatCardDto;
+}
+
+export interface UnifiedLessonSlideDto {
+  seq: number;
+  template: SlideTemplateCode;
+  title: string;
+  subtitle?: string | null;
+  boardColumnTitle: string;
+  prereqChips?: { nodeId?: number; code: string; name: string; crossSubject?: boolean }[];
+  formulaHeroLatex?: string | null;
+  blocks: SlideBlockDto[];
+  anim?: SlideAnimEmbedDto | null;
+  checkpoint?: SlideCheckpointDto | null;
+  beats: UnifiedLessonBeatDto[];
+}
+
+export interface UnifiedLessonScriptDto {
+  version: 1;
+  kind: 'kp_lesson' | 'question_explainer';
+  title: string;
+  subject: string;
+  kpCode?: string | null;
+  kpName?: string | null;
+  questionId?: number | null;
+  defaultSkin: SlideSkin;
+  slides: UnifiedLessonSlideDto[];
+}
+
+export interface KpLessonDto {
+  id: number;
+  kpNodeId: number;
+  version: number;
+  status: DualContentStatus;
+  title: string;
+  defaultSkin: SlideSkin;
+  script: UnifiedLessonScriptDto;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface QuestionExplainerDto {
+  id: number;
+  questionId: number;
+  version: number;
+  status: DualContentStatus;
+  script: UnifiedLessonScriptDto;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface StudentKpCatalogItemDto {
+  nodeId: number;
+  code: string;
+  name: string;
+  subject: string;
+  grade: string | null;
+  chapter: string | null;
+  section: string | null;
+  category: string | null;
+  stars: number | null;
+  hasPublishedLesson: boolean;
+  mastery: number | null;
+}
+
+export interface StudentKpHubDto {
+  node: KpNodeDto;
+  lesson: KpLessonDto | null;
+  prereqs: {
+    nodeId: number;
+    code: string;
+    name: string;
+    subject: string;
+    crossSubject: boolean;
+    mastery: number | null;
+  }[];
+  nextNodes: {
+    nodeId: number;
+    code: string;
+    name: string;
+    subject: string;
+  }[];
+  examples: AttemptQuestionView[];
+  mastery: number | null;
+}
+
+// ---------- 图谱二分自适应诊断(C-4)与出版级纸质讲义 PDF(C-5)(Stage 4,2026-11-26 批准) ----------
+export type DiagnosisStatus = 'in_progress' | 'completed';
+export type MasteryBand = 'mastered' | 'partial' | 'weak' | 'gap';
+
+export interface DiagnosisScopeDto {
+  subject: string;
+  grade?: string | null;
+  chapter?: string | null;
+  maxQuestions: number;
+  candidateNodeCount: number;
+}
+
+export interface DiagnosisStepRecordDto {
+  step: number;
+  questionId: number;
+  kpNodeId: number;
+  kpCode: string;
+  kpName: string;
+  isCorrect: boolean;
+  timeSpentSec: number | null;
+}
+
+export interface DiagnosisNodeStateDto {
+  nodeId: number;
+  code: string;
+  name: string;
+  chapter: string | null;
+  prob: number; // 0..100 整数后验掌握概率
+  band: MasteryBand;
+  testedDirect: boolean;
+}
+
+export interface DiagnosisRootGapDto {
+  rootNodeId: number;
+  rootCode: string;
+  rootName: string;
+  prob: number;
+  affectedNodes: { nodeId: number; code: string; name: string }[];
+  reason: string;
+}
+
+export interface DiagnosisPathItemDto {
+  seq: number;
+  nodeId: number;
+  code: string;
+  name: string;
+  prob: number;
+  hasDualLesson: boolean;
+}
+
+export interface DiagnosisSessionSummaryDto {
+  id: number;
+  studentId: number;
+  subject: string;
+  status: DiagnosisStatus;
+  answeredCount: number;
+  correctCount: number;
+  maxQuestions: number;
+  rootGapCount: number;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface DiagnosisQuestionView extends AttemptQuestionView {
+  kpNodeId: number;
+  kpCode: string;
+  kpName: string;
+}
+
+export interface DiagnosisNextStateDto {
+  sessionId: number;
+  status: DiagnosisStatus;
+  subject: string;
+  answeredCount: number;
+  maxQuestions: number;
+  estimatedMasteryAvg: number;
+  currentQuestion: DiagnosisQuestionView | null;
+  lastFeedback?: {
+    questionId: number;
+    isCorrect: boolean;
+    correctAnswer: QuestionAnswer;
+    analysisLatex: string | null;
+  } | null;
+}
+
+export interface DiagnosisReportDto {
+  sessionId: number;
+  studentId: number;
+  studentName: string;
+  subject: string;
+  status: DiagnosisStatus;
+  scope: DiagnosisScopeDto;
+  answeredCount: number;
+  correctCount: number;
+  totalDurationSec: number;
+  overallScore: number;
+  startedAt: string;
+  completedAt: string | null;
+  nodes: DiagnosisNodeStateDto[];
+  rootGaps: DiagnosisRootGapDto[];
+  recommendedPath: DiagnosisPathItemDto[];
+  history: DiagnosisStepRecordDto[];
+}
+
+export type HandoutKind =
+  | 'lesson_student_blank'
+  | 'lesson_teacher_key'
+  | 'diagnosis_report'
+  | 'student_wrong_booklet';
+
+export type HandoutPaperSize = 'A4' | 'B5';
+
+export interface GenerateHandoutReq {
+  kind: HandoutKind;
+  kpNodeIds?: number[];
+  paperId?: number;
+  diagnosisSessionId?: number;
+  studentId?: number;
+  subject?: string;
+  paperSize?: HandoutPaperSize;
+}
+
+export interface HandoutPdfResultDto {
+  downloadUrl: string;
+  ossKey: string;
+  filename: string;
+  pageCount: number;
+  kind: HandoutKind;
+  paperSize: HandoutPaperSize;
+  qrAnchorCode: string;
 }

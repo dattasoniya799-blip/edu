@@ -307,6 +307,7 @@ export const aiFeatureRoutes: AiFeatureRoutesDto = {
   class_companion: 'real',
   diagnosis: 'mock',
   courseware: 'mock',
+  lecture: 'mock',
 };
 
 export const auditLogs = [

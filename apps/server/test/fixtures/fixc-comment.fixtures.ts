@@ -112,6 +112,7 @@ export async function createFixcOrg(): Promise<FixcFixture> {
 
 export async function dropFixcOrg(orgId: bigint): Promise<void> {
   await raw.masterySnapshot.deleteMany({ where: { orgId } });
+  await raw.reviewCard.deleteMany({ where: { orgId } });
   await raw.wrongBookEntry.deleteMany({ where: { orgId } });
   await raw.gradingRecord.deleteMany({ where: { orgId } });
   await raw.answer.deleteMany({ where: { orgId } });

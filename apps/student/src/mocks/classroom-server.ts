@@ -17,7 +17,8 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import type {
-  AnswerResult, C2SEvents, ClassControl, ClassSnapshot, ParticipantSelfState, ParticipantState, S2CEvents,
+  AnswerResult, C2SEvents, ClassControl, ClassroomViewPolicy, ClassSnapshot, DualViewMode,
+  ParticipantSelfState, ParticipantState, S2CEvents,
 } from '@jingyun/contracts';
 import * as CD from './class-data';
 import * as D from './data';
@@ -41,7 +42,18 @@ interface StudentHot {
 }
 
 export interface ClassroomMockState {
-  session: { id: number; status: ClassSnapshot['session']['status']; startedAt: number; currentSegmentSeq: number };
+  session: {
+    id: number;
+    status: ClassSnapshot['session']['status'];
+    startedAt: number;
+    currentSegmentSeq: number;
+    viewModeOverride?: {
+      viewMode: DualViewMode;
+      viewPolicy: ClassroomViewPolicy;
+      slideSeq?: number;
+      beatSeq?: number;
+    };
+  };
   students: Map<string, StudentHot>; // key = auth.token(mock 身份)
 }
 
@@ -125,7 +137,9 @@ export function attachClassroomMock(
       segments: CD.CLASS_SEGMENTS,
       currentSegmentSeq: state.session.currentSegmentSeq,
       elapsedSec: Math.floor((Date.now() - state.session.startedAt) / 1000),
-      mode: CD.CLASS_MODE,
+      mode: state.session.viewModeOverride
+        ? { ...CD.CLASS_MODE, ...state.session.viewModeOverride }
+        : CD.CLASS_MODE,
     },
     me: {
       segment: hot.segment,
@@ -165,8 +179,14 @@ export function attachClassroomMock(
       const hot = hotOf(token);
       joined = true;
       void socket.join(`session:${state.session.id}`);
-      // 真实模式下 ClassSnapshot 已含可选 questions/courseware([2026-06-14 批准·B6课堂]),类型自然通过,无需强制转换
-      ack({ ...snapshotOf(hot), questions: CD.CLASS_QUESTIONS, courseware: CD.CLASS_COURSEWARE, practiceBySegment: CD.CLASS_PRACTICE_BY_SEGMENT });
+      // 真实模式下 ClassSnapshot 已含可选 questions/courseware/dualLessons([2026-06-14 批准·B6课堂] + Stage3 C-3)
+      ack({
+        ...snapshotOf(hot),
+        questions: CD.CLASS_QUESTIONS,
+        courseware: CD.CLASS_COURSEWARE,
+        practiceBySegment: CD.CLASS_PRACTICE_BY_SEGMENT,
+        dualLessons: CD.CLASS_DUAL_LESSONS,
+      });
       socket.emit('class:state', selfStateOf(hot));
       later(narrationDelayMs, () => {
         if (socket.connected) socket.emit('class:narration', { text: CD.SEGMENT_NARRATIONS[hot.segment] ?? '' });
@@ -265,6 +285,14 @@ export function attachClassroomMock(
       if (c.action === 'force_segment') {
         state.session.currentSegmentSeq = c.segmentSeq;
         for (const hot of state.students.values()) hot.segment = c.segmentSeq;
+      }
+      if (c.action === 'view_mode') {
+        state.session.viewModeOverride = {
+          viewMode: c.viewMode,
+          viewPolicy: c.viewPolicy,
+          slideSeq: c.slideSeq,
+          beatSeq: c.beatSeq,
+        };
       }
       nsp.emit('class:control', c);
     },

@@ -1689,6 +1689,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kp/edges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin] */
+        get: {
+            parameters: {
+                query: {
+                    graphId: number;
+                    includeCrossSubject?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpEdge"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge/content-packs": {
         parameters: {
             query?: never;
@@ -3094,7 +3138,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 确认得分与评语 [teacher] */
+        /** 确认得分与评语(可选标注错因) [teacher] */
         put: {
             parameters: {
                 query?: never;
@@ -3109,6 +3153,7 @@ export interface paths {
                     "application/json": {
                         finalScore: number;
                         comment?: string;
+                        errorCause?: components["schemas"]["ErrorCause"];
                     };
                 };
             };
@@ -3690,6 +3735,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/student/wrong-book/cause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 学生标记错因(教师已标过的不可被学生覆盖) [student] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        questionId: number;
+                        cause: components["schemas"]["ErrorCause"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OkVoid"];
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 今日 FSRS 待复习记忆闪卡与错题卡片队列 [student] */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    subject?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["TodayFlashcards"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/{id}/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交单张记忆闪卡熟练度反馈并由 ts-fsrs 更新下次复习日 [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        rating: components["schemas"]["FlashcardRating"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["RateFlashcardResult"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/flashcards/review-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 将今日到期的错题复考卡物化为 kind=review 练习作业 [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        subject?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["Assignment"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/student/report": {
         parameters: {
             query?: never;
@@ -3980,7 +4209,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟) [student] */
+        /** 学生答疑(SSE 流式;引导模式由机构设置控制;限流 6 次/分钟;支持双模课举手追问上下文) [student] */
         post: {
             parameters: {
                 query?: never;
@@ -3993,6 +4222,9 @@ export interface paths {
                     "application/json": {
                         questionId?: null | number;
                         attemptId?: number;
+                        kpNodeId?: number;
+                        slideSeq?: number;
+                        beatSeq?: number;
                         message: string;
                     };
                 };
@@ -4426,6 +4658,740 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lecture/kp-nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询知识点最新同源双模课(含草稿与已发布) [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                lesson: null | components["schemas"]["KpLesson"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/kp-nodes/{nodeId}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 基于《53知识清单》节点与八大动态PPT母版生成同源双模课剧本 [teacher] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                        focusNote?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpLesson"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/kp-lessons/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 发布知识点同源双模课(支持覆盖默认皮肤与微调剧本) [teacher] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                        title?: string;
+                        script?: components["schemas"]["UnifiedLessonScript"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["KpLesson"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/questions/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询题目最新双模讲解剧本 [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                explainer: null | components["schemas"]["QuestionExplainer"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/questions/{questionId}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 生成题目双模讲解剧本(先审题三色拆解→逐行推导→易错收束) [teacher] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        defaultSkin?: components["schemas"]["SlideSkin"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["QuestionExplainer"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture/question-explainers/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 发布题目双模讲解剧本 [teacher] */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        script?: components["schemas"]["UnifiedLessonScript"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["QuestionExplainer"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/kp/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student] */
+        get: {
+            parameters: {
+                query?: {
+                    subject?: string;
+                    keyword?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                subjects: string[];
+                                items: components["schemas"]["StudentKpCatalogItem"][];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/kp/{nodeId}/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher] */
+        get: {
+            parameters: {
+                query?: {
+                    preview?: boolean;
+                };
+                header?: never;
+                path: {
+                    nodeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["StudentKpHub"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/questions/{questionId}/explainer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看题目同源双模讲解(学生仅限已交卷作答或错题本内题目,防作弊;教师可随时预览) [student/teacher] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: {
+                                explainer: null | components["schemas"]["QuestionExplainer"];
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 学生本人最近自适应知识诊断记录列表 [student] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisSessionSummary"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        /** 发起图谱二分自适应知识诊断(Graph-CAT 抽选首道高信息量枢纽母题) [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        subject: string;
+                        grade?: string;
+                        chapter?: string;
+                        maxQuestions?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取进行中的自适应诊断会话当前题与进度(断点续测) [student] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        questionId: number;
+                        response: components["schemas"]["AnswerResponseBody"];
+                        timeSpentSec?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取自适应知识诊断星图与根源前置断点报告(学生仅限本人,跨生/跨租户 404) [student/teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisReport"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnosis/students/{studentId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 教师/管理员查看指定学生的自适应诊断记录列表(跨租户 404) [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisSessionSummary"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handouts/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生仅限导出本人报告与错题本,跨生/跨租户 404) [teacher/student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kind: components["schemas"]["HandoutKind"];
+                        kpNodeIds?: number[];
+                        paperId?: number;
+                        diagnosisSessionId?: number;
+                        studentId?: number;
+                        subject?: string;
+                        paperSize?: components["schemas"]["HandoutPaperSize"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["HandoutPdfResult"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4460,11 +5426,19 @@ export interface components {
         /** @enum {string} */
         PaperType: "homework" | "exam" | "practice";
         /** @enum {string} */
-        AssignmentKind: "homework" | "in_class" | "correction" | "wrong_redo" | "consolidation";
+        AssignmentKind: "homework" | "in_class" | "correction" | "wrong_redo" | "consolidation" | "review";
         /** @enum {string} */
         AttemptStatus: "in_progress" | "submitted" | "graded";
         /** @enum {string} */
         WrongStatus: "open" | "cleared";
+        /** @enum {string} */
+        ErrorCause: "reading" | "concept" | "calculation" | "method";
+        /** @enum {string} */
+        ReviewCardKind: "wrong_question" | "kp_flashcard";
+        /** @enum {string} */
+        FlashcardRating: "again" | "hard" | "good" | "easy";
+        /** @enum {string} */
+        EdgeRelation: "parent_child" | "prerequisite" | "related";
         /** @enum {string} */
         GraphType: "curriculum_knowledge" | "problem_solving_ability" | "problem_solving_strategy";
         Me: {
@@ -4632,6 +5606,27 @@ export interface components {
             subject: string;
             nodeCount: number;
         };
+        KpSideItem: {
+            no: null | number;
+            kind: string;
+            title?: null | string;
+            body: string;
+        };
+        KpNodeMeta: {
+            stars?: null | number;
+            freq?: null | string;
+            tags?: string[];
+            imageSummary?: null | string;
+            aiIntuition?: null | string;
+            quickCheck?: null | {
+                q: string;
+                a: string;
+            };
+            pedagogicalKind?: null | string;
+            pedagogicalNote?: null | string;
+            sides?: components["schemas"]["KpSideItem"][];
+            bookPages?: number[];
+        };
         KpNode: {
             id: number;
             graphId: number;
@@ -4648,6 +5643,23 @@ export interface components {
             summary: null | string;
             /** @description 教材正文 */
             content: null | string;
+            meta?: components["schemas"]["KpNodeMeta"];
+        };
+        KpEdge: {
+            id: number;
+            graphId: number;
+            fromNodeId: number;
+            fromCode: string;
+            fromName: string;
+            fromSubject: string;
+            toNodeId: number;
+            toCode: string;
+            toName: string;
+            toSubject: string;
+            relation: components["schemas"]["EdgeRelation"];
+            confidence: null | number;
+            rationale: null | string;
+            crossSubject: boolean;
         };
         RubricStep: {
             step: number;
@@ -4882,6 +5894,7 @@ export interface components {
             status: "pending" | "graded";
             aiScore: null | number;
             finalScore: null | number;
+            errorCause?: null | components["schemas"]["ErrorCause"];
         };
         SubmitAnswerResult: {
             /** @description 客观题 true 即时判分;主观题 false 入预批队列 */
@@ -4910,6 +5923,7 @@ export interface components {
             aiErrorTags: string[];
             finalScore: null | number;
             comment: null | string;
+            errorCause?: null | components["schemas"]["ErrorCause"];
         };
         WrongBookItem: {
             id: number;
@@ -4929,6 +5943,39 @@ export interface components {
             analysisBriefLatex?: string;
             /** @description 详细解析(可选) */
             analysisDetailLatex?: string;
+            errorCause?: null | components["schemas"]["ErrorCause"];
+            errorCauseBy?: null | ("student" | "teacher");
+            nextReviewAt?: null | string;
+        };
+        ReviewCard: {
+            id: number;
+            cardKey: string;
+            cardKind: components["schemas"]["ReviewCardKind"];
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+            subject: string;
+            questionId: null | number;
+            frontText: string;
+            backText: string;
+            state: number;
+            /** Format: date-time */
+            due: string;
+            stability: number;
+            difficulty: number;
+            reps: number;
+            lapses: number;
+            scheduledDays: number;
+        };
+        TodayFlashcards: {
+            dueCount: number;
+            cards: components["schemas"]["ReviewCard"][];
+        };
+        RateFlashcardResult: {
+            card: components["schemas"]["ReviewCard"];
+            scheduledDays: number;
+            /** Format: date-time */
+            nextDue: string;
         };
         MasteryItem: {
             nodeId: number;
@@ -4986,6 +6033,11 @@ export interface components {
              * @enum {string}
              */
             courseware: "real" | "mock";
+            /**
+             * @description 同源双模课与讲题讲解剧本生成(Stage 3 C-3)
+             * @enum {string}
+             */
+            lecture: "real" | "mock";
         };
         AiTestResult: {
             ok: boolean;
@@ -5035,6 +6087,261 @@ export interface components {
             pages: components["schemas"]["CoursewareJobPage"][];
             /** @description 成品资源 id(未落库时缺省或 null) */
             resourceId?: null | number;
+        };
+        /** @enum {string} */
+        SlideTemplateCode: "hook_prereq" | "formula_anatomy" | "split_live_lab" | "derivation_chain" | "misconception_duel" | "problem_3color" | "active_checkpoint" | "four_quadrant_summary";
+        /** @enum {string} */
+        SlideSkin: "academic" | "chalk" | "paper";
+        /** @enum {string} */
+        SlideGuideStyle: "circle" | "laser" | "accent_bar";
+        /** @enum {string} */
+        DualContentStatus: "draft" | "published";
+        SlideBlock: {
+            id: string;
+            revealAtBeat: number;
+            label?: string;
+            bodyLatex: string;
+            noteLatex?: string;
+            /** @enum {string} */
+            tone?: "primary" | "green" | "orange" | "red" | "violet";
+            marks?: {
+                text: string;
+                /** @enum {string} */
+                kind: "key" | "data" | "hidden";
+            }[];
+        };
+        SlideAnimEmbed: {
+            templateId: string;
+            title: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            stepByBeat?: (string | number)[];
+        };
+        SlideCheckpoint: {
+            stemLatex: string;
+            options: {
+                label: string;
+                contentLatex: string;
+            }[];
+            correctLabel: string;
+            explanationLatex: string;
+        };
+        BoardBeatCard: {
+            id: string;
+            /** @enum {string} */
+            kind: "heading" | "formula" | "points" | "mistake" | "summary";
+            label: string;
+            bodyLatex: string;
+            circleSnippet?: null | string;
+        };
+        UnifiedLessonBeat: {
+            seq: number;
+            narration: string;
+            speechText?: string;
+            focusBlockId?: null | string;
+            guideStyle?: components["schemas"]["SlideGuideStyle"];
+            boardCard: components["schemas"]["BoardBeatCard"];
+        };
+        UnifiedLessonSlide: {
+            seq: number;
+            template: components["schemas"]["SlideTemplateCode"];
+            title: string;
+            subtitle?: null | string;
+            boardColumnTitle: string;
+            prereqChips?: {
+                nodeId?: number;
+                code: string;
+                name: string;
+                crossSubject?: boolean;
+            }[];
+            formulaHeroLatex?: null | string;
+            blocks: components["schemas"]["SlideBlock"][];
+            anim?: null | components["schemas"]["SlideAnimEmbed"];
+            checkpoint?: null | components["schemas"]["SlideCheckpoint"];
+            beats: components["schemas"]["UnifiedLessonBeat"][];
+        };
+        UnifiedLessonScript: {
+            /** @enum {integer} */
+            version: 1;
+            /** @enum {string} */
+            kind: "kp_lesson" | "question_explainer";
+            title: string;
+            subject: string;
+            kpCode?: null | string;
+            kpName?: null | string;
+            questionId?: null | number;
+            defaultSkin: components["schemas"]["SlideSkin"];
+            slides: components["schemas"]["UnifiedLessonSlide"][];
+        };
+        KpLesson: {
+            id: number;
+            kpNodeId: number;
+            version: number;
+            status: components["schemas"]["DualContentStatus"];
+            title: string;
+            defaultSkin: components["schemas"]["SlideSkin"];
+            script: components["schemas"]["UnifiedLessonScript"];
+            publishedAt: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        QuestionExplainer: {
+            id: number;
+            questionId: number;
+            version: number;
+            status: components["schemas"]["DualContentStatus"];
+            script: components["schemas"]["UnifiedLessonScript"];
+            publishedAt: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StudentKpCatalogItem: {
+            nodeId: number;
+            code: string;
+            name: string;
+            subject: string;
+            grade: null | string;
+            chapter: null | string;
+            section: null | string;
+            category: null | string;
+            stars: null | number;
+            hasPublishedLesson: boolean;
+            mastery: null | number;
+        };
+        StudentKpHub: {
+            node: components["schemas"]["KpNode"];
+            lesson: null | components["schemas"]["KpLesson"];
+            prereqs: {
+                nodeId: number;
+                code: string;
+                name: string;
+                subject: string;
+                crossSubject: boolean;
+                mastery: null | number;
+            }[];
+            nextNodes: {
+                nodeId: number;
+                code: string;
+                name: string;
+                subject: string;
+            }[];
+            examples: components["schemas"]["AttemptQuestionView"][];
+            mastery: null | number;
+        };
+        /** @enum {string} */
+        DiagnosisStatus: "in_progress" | "completed";
+        /** @enum {string} */
+        MasteryBand: "mastered" | "partial" | "weak" | "gap";
+        DiagnosisScope: {
+            subject: string;
+            grade?: null | string;
+            chapter?: null | string;
+            maxQuestions: number;
+            candidateNodeCount: number;
+        };
+        DiagnosisStepRecord: {
+            step: number;
+            questionId: number;
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+            isCorrect: boolean;
+            timeSpentSec: null | number;
+        };
+        DiagnosisNodeState: {
+            nodeId: number;
+            code: string;
+            name: string;
+            chapter: null | string;
+            prob: number;
+            band: components["schemas"]["MasteryBand"];
+            testedDirect: boolean;
+        };
+        DiagnosisRootGap: {
+            rootNodeId: number;
+            rootCode: string;
+            rootName: string;
+            prob: number;
+            affectedNodes: {
+                nodeId: number;
+                code: string;
+                name: string;
+            }[];
+            reason: string;
+        };
+        DiagnosisPathItem: {
+            seq: number;
+            nodeId: number;
+            code: string;
+            name: string;
+            prob: number;
+            hasDualLesson: boolean;
+        };
+        DiagnosisSessionSummary: {
+            id: number;
+            studentId: number;
+            subject: string;
+            status: components["schemas"]["DiagnosisStatus"];
+            answeredCount: number;
+            correctCount: number;
+            maxQuestions: number;
+            rootGapCount: number;
+            /** Format: date-time */
+            startedAt: string;
+            completedAt: null | string;
+        };
+        DiagnosisQuestionView: components["schemas"]["AttemptQuestionView"] & {
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+        };
+        DiagnosisNextState: {
+            sessionId: number;
+            status: components["schemas"]["DiagnosisStatus"];
+            subject: string;
+            answeredCount: number;
+            maxQuestions: number;
+            estimatedMasteryAvg: number;
+            currentQuestion: null | components["schemas"]["DiagnosisQuestionView"];
+            lastFeedback?: null | {
+                questionId: number;
+                isCorrect: boolean;
+                correctAnswer: components["schemas"]["QuestionAnswer"];
+                analysisLatex: null | string;
+            };
+        };
+        DiagnosisReport: {
+            sessionId: number;
+            studentId: number;
+            studentName: string;
+            subject: string;
+            status: components["schemas"]["DiagnosisStatus"];
+            scope: components["schemas"]["DiagnosisScope"];
+            answeredCount: number;
+            correctCount: number;
+            totalDurationSec: number;
+            overallScore: number;
+            /** Format: date-time */
+            startedAt: string;
+            completedAt: null | string;
+            nodes: components["schemas"]["DiagnosisNodeState"][];
+            rootGaps: components["schemas"]["DiagnosisRootGap"][];
+            recommendedPath: components["schemas"]["DiagnosisPathItem"][];
+            history: components["schemas"]["DiagnosisStepRecord"][];
+        };
+        /** @enum {string} */
+        HandoutKind: "lesson_student_blank" | "lesson_teacher_key" | "diagnosis_report" | "student_wrong_booklet";
+        /** @enum {string} */
+        HandoutPaperSize: "A4" | "B5";
+        HandoutPdfResult: {
+            downloadUrl: string;
+            ossKey: string;
+            filename: string;
+            pageCount: number;
+            kind: components["schemas"]["HandoutKind"];
+            paperSize: components["schemas"]["HandoutPaperSize"];
+            qrAnchorCode: string;
         };
         /** @description AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
         AiDiagnosis: {

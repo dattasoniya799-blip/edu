@@ -11,6 +11,10 @@ import { HomeworkListPage } from './pages/homework/HomeworkListPage';
 import { WrongBookPage } from './pages/wrong/WrongBookPage';
 import { ReportPage } from './pages/report/ReportPage';
 import { ClassroomPage } from './pages/classroom/ClassroomPage';
+import { KpCatalogPage } from './pages/kp/KpCatalogPage';
+import { KpHubPage } from './pages/kp/KpHubPage';
+import { DiagnosisPage } from './pages/diagnosis/DiagnosisPage';
+import { DiagnosisReportPage } from './pages/diagnosis/DiagnosisReportPage';
 
 export function App() {
   return (
@@ -22,6 +26,10 @@ export function App() {
           <Route path="/classroom/:sessionId" element={<ClassroomPage />} />
           <Route element={<Shell />}>
             <Route index element={<TodayPage />} />
+            <Route path="/kp" element={<KpCatalogPage />} />
+            <Route path="/kp/:nodeId" element={<KpHubPage />} />
+            <Route path="/diagnosis" element={<DiagnosisPage />} />
+            <Route path="/diagnosis/:sessionId/report" element={<DiagnosisReportPage />} />
             <Route path="/courses" element={<CoursePage />} />
             <Route path="/homework" element={<HomeworkListPage />} />
             <Route path="/homework/:assignmentId" element={<HomeworkPage />} />

@@ -1,9 +1,11 @@
 /**
  * 交卷结果 / 看解析(展示组件):得分汇总 + 逐题判定 + 正确答案与解析(TexText)
  */
-import { AnalysisView, QuestionFigures, Tag, TexText } from '@jingyun/ui';
+import { useState } from 'react';
+import { AnalysisView, Button, QuestionFigures, Tag, TexText } from '@jingyun/ui';
 import type { AnswerResponse, AssignmentDto, QuestionAnswer } from '@jingyun/contracts';
 import { resolveFigureSrc } from '../../api';
+import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
 import { TYPE_LABEL } from './QuestionPanel';
 import type { AttemptWithQuestions } from './types';
 
@@ -25,6 +27,8 @@ function formatCorrectAnswer(a: QuestionAnswer): string {
 }
 
 export function ResultView({ attempt, assignment }: { attempt: AttemptWithQuestions; assignment: AssignmentDto | null }) {
+  const [explainerQid, setExplainerQid] = useState<number | null>(null);
+  const allowExplainer = attempt.status !== 'in_progress';
   const graded = attempt.status === 'graded';
   const total = assignment?.totalScore ?? attempt.questions.reduce((s, q) => s + q.score, 0);
   const byQid = new Map(attempt.answers.map((a) => [a.questionId, a]));
@@ -99,9 +103,22 @@ export function ResultView({ attempt, assignment }: { attempt: AttemptWithQuesti
               detail={q.analysisDetailLatex}
               extra={<QuestionFigures figures={q.figures} target="analysis" resolveSrc={resolveFigureSrc} />}
             />
+            {allowExplainer && (
+              <div className="mt-3 flex justify-end">
+                <Button className="min-h-touch" onClick={() => setExplainerQid(q.questionId)}>
+                  🎬 看讲解
+                </Button>
+              </div>
+            )}
           </div>
         );
       })}
+      {explainerQid != null && (
+        <QuestionExplainerModal
+          questionId={explainerQid}
+          onClose={() => setExplainerQid(null)}
+        />
+      )}
     </div>
   );
 }

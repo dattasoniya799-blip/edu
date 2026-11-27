@@ -15,6 +15,7 @@ import {
   nodesInChapter,
   resolveGraphForSubject,
 } from '../kpTree';
+import { graphLabel } from '../transform';
 
 /** 库里现状:数学 3 张(教材/能力/策略)+ 物理、化学各 1 张教材 */
 const g = (id: number, subject: string, graphType: KpGraphDto['graphType']): KpGraphDto =>
@@ -171,5 +172,28 @@ describe('组卷按知识点筛题的级联目录', () => {
     const nodes = [node(1, 'a', { chapter: '第一章' }), node(2, 'b', { chapter: '第二章' })];
     expect(nodesInChapter(nodes, '第一章').map((n) => n.id)).toEqual([1]);
     expect(nodesInChapter(nodes, '').map((n) => n.id)).toEqual([1, 2]);
+  });
+});
+
+describe('《53》统一主干(kb53)在题库选择器中默认优先选中且标识清晰', () => {
+  const gWithCode = (id: number, subject: string, code: string): KpGraphDto =>
+    ({ id, code, graphType: 'curriculum_knowledge', subject, nodeCount: 0 });
+  const mixed = [
+    gWithCode(1, '数学', 'pep-math-junior'),
+    gWithCode(4, '数学', 'math_junior_kb53_v2'),
+    gWithCode(5, '物理', 'physics_junior_pep_v1'),
+    gWithCode(6, '物理', 'physics_junior_kb53_v2'),
+  ];
+
+  it('resolveGraphForSubject / curriculumGraphForSubject 优先选中 kb53 图谱', () => {
+    expect(resolveGraphForSubject(mixed, '数学', null)).toBe(4);
+    expect(resolveGraphForSubject(mixed, '物理', 4)).toBe(6);
+    expect(curriculumGraphForSubject(mixed, '数学')?.id).toBe(4);
+    expect(curriculumGraphForSubject(mixed, '物理')?.id).toBe(6);
+  });
+
+  it('graphLabel 为 kb53 显示「《53知识清单》统一主干」,旧图谱保留可识别后缀', () => {
+    expect(graphLabel(mixed[1])).toContain('《53知识清单》统一主干');
+    expect(graphLabel(mixed[0])).toContain('旧版');
   });
 });

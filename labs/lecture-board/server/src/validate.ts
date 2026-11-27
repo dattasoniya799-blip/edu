@@ -21,12 +21,8 @@ import type {
   Step,
   Subject
 } from '../../shared/schema'
-import { builtTemplateKinds } from './assets/animation'
+import { libraryActionKnown, loadAnimLibrary } from './assets/anim-library'
 import { enforceAnimationFlow, enforceNarrationAnchors } from './board-discipline'
-
-function htmlTemplateKinds(): string[] {
-  return builtTemplateKinds().map((k) => k.id)
-}
 import { normalizeSpokenText } from './spoken-text'
 import { numbersIn, speechMissingNumbers, texHasLatexMarkup, texToSpeech } from './tex-to-speech'
 import { ANIMATION_TEMPLATES, type BoardTemplateInfo } from './templates'
@@ -297,13 +293,24 @@ export function normalizeBoardScript(input: unknown, ctx: NormalizeContext = {})
       warnings.push(`动画 ${id} 的 purpose「${purposeText}」超过 ${PURPOSE_MAX} 字,建议再精简`)
     }
     const anim: Animation = { id, kind, purpose: purposeText || '演示这一步', status: 'pending' }
-    const templateKind = str(item.templateKind)
-    if (kind === 'html' && templateKind) {
-      const known = htmlTemplateKinds()
-      if (known.length && !known.includes(templateKind)) {
-        warnings.push(`动画 ${id} 的 templateKind「${templateKind}」不在 anim-templates 已构建种类里,已清空(将从零生成)`)
+    const libraryId = str(item.library)
+    if (kind === 'html' && libraryId) {
+      // 动画库:模板要存在,参数要过模板自己的 check;不过 → 修复轮,salvage 时退回现场生成
+      const lib = loadAnimLibrary()
+      const problem = !lib
+        ? null
+        : !lib.byId.has(libraryId)
+          ? `动画 ${id} 的 library「${libraryId}」不在动画库里;只能从「动画库候选」里选,没有合适的就不填 library`
+          : lib.check(libraryId, obj(item.params))
+      const message = problem && lib?.byId.has(libraryId) ? `动画 ${id}(动画库 ${libraryId})的 params 不合法:${problem}` : problem
+      if (!lib) {
+        warnings.push(`动画 ${id} 填了 library「${libraryId}」,但找不到动画库(labs/anim-library),将现场生成`)
+      } else if (message) {
+        if (ctx.salvage) warnings.push(`已本地修复:${message};已改为现场生成`)
+        else errors.push(message)
       } else {
-        anim.templateKind = templateKind
+        anim.library = libraryId
+        anim.params = obj(item.params)
       }
     }
     if (kind === 'template') {
@@ -846,6 +853,14 @@ function validateAnimAction(action: Record<string, unknown>, anim: Animation, c:
   if (anim.kind !== 'template') {
     if (type !== 'do' || !str(action.name)) {
       c.errors.push(`${where}:html 动画 ${anim.id} 的动作只接受 {"type":"do","name":"…","params":{…}},现在是 ${JSON.stringify(action).slice(0, 60)}`)
+      return false
+    }
+    const libTpl = anim.library ? loadAnimLibrary()?.byId.get(anim.library) : undefined
+    if (libTpl && !libraryActionKnown(libTpl, str(action.name))) {
+      // 名字写错 = 这一下动画白发;按引用断裂处理:正常轮报错进修复轮,salvage 时删掉这一项
+      c.refFail(
+        `${where}:动画 ${anim.id} 来自动画库 ${libTpl.id},动作名只能是 step1~step${libTpl.steps.length}(${libTpl.steps.join(' / ')})或 play,现在是「${str(action.name)}」`
+      )
       return false
     }
     return true

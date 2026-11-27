@@ -3,9 +3,12 @@
  * 统一响应包 {code,message,data};未带合法 Bearer → 401 {code:4011}
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
-import type { FeatureStage, MeDto } from '@jingyun/contracts';
+import type {
+  AnswerResponse, ErrorCause, FeatureStage, FlashcardRating, GenerateHandoutReq, MeDto,
+} from '@jingyun/contracts';
 import * as D from './data';
 import * as F from './features';
+import * as K from './kp-dual-data';
 import * as S from './student-store';
 
 // 通配任意 origin:浏览器 Service Worker 与 node(冒烟脚本)都能匹配
@@ -285,9 +288,78 @@ export const handlers = [
   })),
   http.post(`${BASE}/student/wrong-book/:id/redo`, authed(({ params }) => fromStore(() => S.redoOne(Number(params.id))))),
   http.post(`${BASE}/student/wrong-book/redo-all`, authed(() => fromStore(() => S.redoAll()))),
+  http.put(`${BASE}/student/wrong-book/cause`, authed(async ({ request }) => {
+    const body = (await request.json()) as { questionId: number; cause: ErrorCause };
+    return fromStore(() => {
+      S.updateWrongCause(Number(body.questionId), body.cause);
+      return null;
+    });
+  })),
+  http.get(`${BASE}/student/flashcards/today`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const limitParam = url.searchParams.get('limit');
+    const subject = url.searchParams.get('subject') ?? undefined;
+    return ok(S.todayFlashcards(limitParam ? Number(limitParam) : undefined, subject));
+  })),
+  http.post(`${BASE}/student/flashcards/:id/rate`, authed(async ({ params, request }) => {
+    const body = (await request.json()) as { rating: FlashcardRating };
+    return fromStore(() => S.rateFlashcard(Number(params.id), body.rating));
+  })),
+  http.post(`${BASE}/student/flashcards/review-assignment`, authed(async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { subject?: string };
+    return fromStore(() => S.createReviewAssignment(body?.subject));
+  })),
   http.get(`${BASE}/student/report`, authed(() => ok(S.reportView()))),
+  http.get(`${BASE}/student/kp/catalog`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const subject = url.searchParams.get('subject')?.trim() ?? '';
+    const keyword = url.searchParams.get('keyword')?.trim().toLowerCase() ?? '';
+    const subjects = [...new Set(K.kpCatalogItems.map((it) => it.subject))];
+    let items = K.kpCatalogItems;
+    if (subject) items = items.filter((it) => it.subject === subject);
+    if (keyword) {
+      items = items.filter(
+        (it) =>
+          it.name.toLowerCase().includes(keyword) ||
+          it.code.toLowerCase().includes(keyword) ||
+          (it.chapter ?? '').toLowerCase().includes(keyword),
+      );
+    }
+    return ok({ subjects, items });
+  })),
+  http.get(`${BASE}/student/kp/:nodeId/hub`, authed(({ params }) => {
+    const hub = K.getKpHubMock(Number(params.nodeId));
+    return hub ? ok(hub) : err(404, 4040, '知识点不存在');
+  })),
+  http.get(`${BASE}/student/questions/:questionId/explainer`, authed((info) => {
+    const me = currentUser(info.request)!;
+    const qid = Number(info.params.questionId);
+    if (me.role === 'student' && !S.canViewExplainer(qid)) {
+      return err(403, 4030, '该题尚未交卷或不在错题本中，暂不可查看讲解');
+    }
+    return ok({ explainer: K.getQuestionExplainerMock(qid) });
+  })),
   http.get(`${BASE}/student/resources/:id/view`, authed(({ params }) =>
     ok({ url: `https://oss.example.com/view/${params.id}?sig=mock`, expiresAt: new Date(Date.now() + 10 * 60e3).toISOString() }))),
+
+  // ================= Stage 4: Graph-CAT 图谱二分诊断 & 纸质讲义 PDF =================
+  http.get(`${BASE}/student/diagnosis/sessions`, authed(() => ok(S.listDiagnosisSessions()))),
+  http.post(`${BASE}/student/diagnosis/sessions`, authed(async ({ request }) => {
+    const body = (await request.json()) as { subject: string; grade?: string; chapter?: string; maxQuestions?: number };
+    return fromStore(() => S.startDiagnosisSession(body));
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/state`, authed(({ params }) =>
+    fromStore(() => S.getDiagnosisState(Number(params.id))))),
+  http.post(`${BASE}/student/diagnosis/sessions/:id/answer`, authed(async ({ params, request }) => {
+    const body = (await request.json()) as { questionId: number; response: AnswerResponse; timeSpentSec?: number };
+    return fromStore(() => S.submitDiagnosisAnswer(Number(params.id), body));
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/report`, authed(({ params }) =>
+    fromStore(() => S.getDiagnosisReport(Number(params.id))))),
+  http.post(`${BASE}/handouts/pdf`, authed(async ({ request }) => {
+    const body = (await request.json()) as GenerateHandoutReq;
+    return fromStore(() => S.generateHandoutPdf(body));
+  })),
 
   // ================= 学情(教师) =================
   http.get(`${BASE}/analytics/courses/:id/mastery`, authed(() => ok(D.courseMasteryHeat))),
@@ -296,12 +368,24 @@ export const handlers = [
     ok({ mastery: D.mastery, wrongOpenCount: S.listWrongBook('open').length, attempts30d: 6 }))),
 
   // ================= AI =================
-  http.post(`${BASE}/ai/qa`, authed(() => {
-    const body = [
-      'event: delta\ndata: {"text":"我们先回忆一下:平移只改 "}\n\n',
-      'event: delta\ndata: {"text":"$b$,方向口诀是「上加下减」。你觉得本题应该加还是减?"}\n\n',
-      'event: done\ndata: {"requestId":"mock-req-1"}\n\n',
-    ].join('');
+  http.post(`${BASE}/ai/qa`, authed(async ({ request }) => {
+    const req = (await request.json().catch(() => ({}))) as {
+      kpNodeId?: number;
+      slideSeq?: number;
+      beatSeq?: number;
+      message?: string;
+    };
+    const body = req.kpNodeId != null
+      ? [
+          `event: delta\ndata: ${JSON.stringify({ text: `收到你在第 ${req.slideSeq ?? 1} 页（第 ${req.beatSeq ?? 1} 拍）的提问！` })}\n\n`,
+          `event: delta\ndata: ${JSON.stringify({ text: '我们先抓住这一步的关键条件：想一想公式里哪个量保持不变？' })}\n\n`,
+          'event: done\ndata: {"requestId":"mock-kp-req-1"}\n\n',
+        ].join('')
+      : [
+          'event: delta\ndata: {"text":"我们先回忆一下:平移只改 "}\n\n',
+          'event: delta\ndata: {"text":"$b$,方向口诀是「上加下减」。你觉得本题应该加还是减?"}\n\n',
+          'event: done\ndata: {"requestId":"mock-req-1"}\n\n',
+        ].join('');
     return new HttpResponse(body, { headers: { 'Content-Type': 'text/event-stream' } });
   })),
   http.get(`${BASE}/ai/health`, authed(() => ok(D.aiHealth))),

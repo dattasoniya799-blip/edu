@@ -1,8 +1,0 @@
-[
- {"zk_code":"PHY-ZK-14-01-K01","name":"能量的转化和转移","need":"yes","reason_type":"需要","cognitive":"变换","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"切换电灯、摩擦生热、烧水、碰撞等情境，对比能量形式是否改变；不变的是总量，变的是做功导致转化、热传递导致转移。"},
- {"zk_code":"PHY-ZK-14-01-K02","name":"能量守恒定律","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"总量不变、机械能守恒有条件是14.1-K01能量流向动画的结论表述。"},
- {"zk_code":"PHY-ZK-14-02-K01","name":"热机","need":"no","reason_type":"已被同节其他点覆盖","cognitive":null,"kind_id":null,"kind_name":null,"notes":"化学能→内能→机械能的工作过程由汽油机和柴油机(14.2-K02)四冲程动画具体呈现。"},
- {"zk_code":"PHY-ZK-14-02-K02","name":"汽油机和柴油机","need":"yes","reason_type":"需要","cognitive":"模拟","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"逐步播放吸气压缩做功排气，观察气门通断、活塞方向及只有做功冲程内能变机械能；切换汽油机点燃与柴油机压燃对比。"},
- {"zk_code":"PHY-ZK-14-03-K01","name":"燃料的热值","need":"no","reason_type":"纯计算","cognitive":null,"kind_id":null,"kind_name":null,"notes":"热值是燃料特性，Q=qm是代入计算，与形状质量是否烧完无关属于定义记忆。"},
- {"zk_code":"PHY-ZK-14-03-K02","name":"热机的效率","need":"yes","reason_type":"需要","cognitive":"分解","kind_id":"energy-transfer","kind_name":"能量转化与守恒","notes":"调整未完全燃烧、废气带走、散热和摩擦损耗，观察有用功在扇形能量流向中的占比变化；不变的是η=W有用/Q放且恒小于1。"}
-]
