@@ -547,3 +547,135 @@ export interface StudentKpHubDto {
   examples: AttemptQuestionView[];
   mastery: number | null;
 }
+
+// ---------- 图谱二分自适应诊断(C-4)与出版级纸质讲义 PDF(C-5)(Stage 4,2026-11-26 批准) ----------
+export type DiagnosisStatus = 'in_progress' | 'completed';
+export type MasteryBand = 'mastered' | 'partial' | 'weak' | 'gap';
+
+export interface DiagnosisScopeDto {
+  subject: string;
+  grade?: string | null;
+  chapter?: string | null;
+  maxQuestions: number;
+  candidateNodeCount: number;
+}
+
+export interface DiagnosisStepRecordDto {
+  step: number;
+  questionId: number;
+  kpNodeId: number;
+  kpCode: string;
+  kpName: string;
+  isCorrect: boolean;
+  timeSpentSec: number | null;
+}
+
+export interface DiagnosisNodeStateDto {
+  nodeId: number;
+  code: string;
+  name: string;
+  chapter: string | null;
+  prob: number; // 0..100 整数后验掌握概率
+  band: MasteryBand;
+  testedDirect: boolean;
+}
+
+export interface DiagnosisRootGapDto {
+  rootNodeId: number;
+  rootCode: string;
+  rootName: string;
+  prob: number;
+  affectedNodes: { nodeId: number; code: string; name: string }[];
+  reason: string;
+}
+
+export interface DiagnosisPathItemDto {
+  seq: number;
+  nodeId: number;
+  code: string;
+  name: string;
+  prob: number;
+  hasDualLesson: boolean;
+}
+
+export interface DiagnosisSessionSummaryDto {
+  id: number;
+  studentId: number;
+  subject: string;
+  status: DiagnosisStatus;
+  answeredCount: number;
+  correctCount: number;
+  maxQuestions: number;
+  rootGapCount: number;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface DiagnosisQuestionView extends AttemptQuestionView {
+  kpNodeId: number;
+  kpCode: string;
+  kpName: string;
+}
+
+export interface DiagnosisNextStateDto {
+  sessionId: number;
+  status: DiagnosisStatus;
+  subject: string;
+  answeredCount: number;
+  maxQuestions: number;
+  estimatedMasteryAvg: number;
+  currentQuestion: DiagnosisQuestionView | null;
+  lastFeedback?: {
+    questionId: number;
+    isCorrect: boolean;
+    correctAnswer: QuestionAnswer;
+    analysisLatex: string | null;
+  } | null;
+}
+
+export interface DiagnosisReportDto {
+  sessionId: number;
+  studentId: number;
+  studentName: string;
+  subject: string;
+  status: DiagnosisStatus;
+  scope: DiagnosisScopeDto;
+  answeredCount: number;
+  correctCount: number;
+  totalDurationSec: number;
+  overallScore: number;
+  startedAt: string;
+  completedAt: string | null;
+  nodes: DiagnosisNodeStateDto[];
+  rootGaps: DiagnosisRootGapDto[];
+  recommendedPath: DiagnosisPathItemDto[];
+  history: DiagnosisStepRecordDto[];
+}
+
+export type HandoutKind =
+  | 'lesson_student_blank'
+  | 'lesson_teacher_key'
+  | 'diagnosis_report'
+  | 'student_wrong_booklet';
+
+export type HandoutPaperSize = 'A4' | 'B5';
+
+export interface GenerateHandoutReq {
+  kind: HandoutKind;
+  kpNodeIds?: number[];
+  paperId?: number;
+  diagnosisSessionId?: number;
+  studentId?: number;
+  subject?: string;
+  paperSize?: HandoutPaperSize;
+}
+
+export interface HandoutPdfResultDto {
+  downloadUrl: string;
+  ossKey: string;
+  filename: string;
+  pageCount: number;
+  kind: HandoutKind;
+  paperSize: HandoutPaperSize;
+  qrAnchorCode: string;
+}

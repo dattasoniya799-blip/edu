@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import type { AssignmentBriefDto, PaperDto, QuestionType } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
+import { HandoutExportModal } from '../../components/HandoutExportModal';
 import { PageHead } from '../Shell';
 import {
   PAPER_TABS,
@@ -49,6 +50,7 @@ export function PaperLibraryPage() {
   const [detailCache, setDetailCache] = useState<Record<number, PaperDto>>({});
   const [detailLoadingId, setDetailLoadingId] = useState<number | null>(null);
   const [detailErrorId, setDetailErrorId] = useState<number | null>(null);
+  const [handoutPaper, setHandoutPaper] = useState<PaperDto | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -204,6 +206,13 @@ export function PaperLibraryPage() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setHandoutPaper(p)}
+                      title="导出学生空白作答讲义或教师红字解析详案 PDF"
+                    >
+                      🖨 导出讲义 PDF
+                    </Button>
                     {p.status !== 'published' && (
                       <Button variant="primary" disabled={publishingId === p.id} onClick={() => void publish(p)} title="草稿转正:发布后才能挂到讲次或布置作业">
                         {publishingId === p.id ? '发布中…' : '发布'}
@@ -261,6 +270,16 @@ export function PaperLibraryPage() {
           })}
         </div>
       )}
+
+      <HandoutExportModal
+        open={handoutPaper != null}
+        target={handoutPaper ? {
+          title: handoutPaper.name,
+          paperId: handoutPaper.id,
+          subject: handoutPaper.subject ?? undefined,
+        } : null}
+        onClose={() => setHandoutPaper(null)}
+      />
     </div>
   );
 }

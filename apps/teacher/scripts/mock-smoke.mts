@@ -263,6 +263,50 @@ try {
   const pending3 = await api.get('/grading/pending');
   assert(pending3.data.length === 0, '出分后待复核列表清空');
 
+  // ===== Stage 4 C-4 & C-5:出版级双版讲义 PDF 导出 & 学生 Graph-CAT 自适应诊断报告 =====
+  const kpBlankPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_student_blank', kpNodeIds: [402], subject: '数学', paperSize: 'A4' },
+  });
+  assert(kpBlankPdf.data.kind === 'lesson_student_blank' && kpBlankPdf.data.paperSize === 'A4'
+    && kpBlankPdf.data.pageCount >= 2 && kpBlankPdf.data.qrAnchorCode.startsWith('JY-')
+    && kpBlankPdf.data.downloadUrl.startsWith('https://'),
+    '导出知识点 402 学生课堂挖空版讲义 PDF (A4)');
+
+  const kpKeyPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_teacher_key', kpNodeIds: [402], subject: '数学', paperSize: 'B5' },
+  });
+  assert(kpKeyPdf.data.kind === 'lesson_teacher_key' && kpKeyPdf.data.paperSize === 'B5'
+    && kpKeyPdf.data.pageCount >= kpBlankPdf.data.pageCount && kpKeyPdf.data.filename.includes('教师红字详案'),
+    '导出知识点 402 教师红字批注详案版讲义 PDF (B5)');
+
+  const paperPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'lesson_student_blank', paperId: 1, paperSize: 'A4' },
+  });
+  assert(paperPdf.data.kind === 'lesson_student_blank' && paperPdf.data.filename.includes('第4讲'),
+    '按 paperId 导出试卷讲义 PDF');
+
+  const stuDiagSessions = await api.get('/diagnosis/students/{studentId}/sessions', { params: { studentId: 6 } });
+  assert(stuDiagSessions.data.length >= 1 && stuDiagSessions.data[0].rootGapCount > 0,
+    '教师查询学生 6 的 Graph-CAT 自适应诊断记录');
+  const stuDiagReport = await api.get('/student/diagnosis/sessions/{id}/report', {
+    params: { id: stuDiagSessions.data[0].id },
+  });
+  assert(stuDiagReport.data.rootGaps.length > 0 && stuDiagReport.data.nodes.length >= 4
+    && stuDiagReport.data.recommendedPath.length > 0,
+    '读取学生诊断报告(含根源前置断点链、四级分布与推荐补弱路径)');
+
+  const diagReportPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'diagnosis_report', diagnosisSessionId: stuDiagReport.data.sessionId, paperSize: 'A4' },
+  });
+  assert(diagReportPdf.data.kind === 'diagnosis_report' && diagReportPdf.data.qrAnchorCode.includes('DR-'),
+    '导出学生 Graph-CAT 诊断报告 PDF');
+
+  const wrongBookletPdf = await api.post('/handouts/pdf', {
+    body: { kind: 'student_wrong_booklet', studentId: 6, subject: '数学', paperSize: 'A4' },
+  });
+  assert(wrongBookletPdf.data.kind === 'student_wrong_booklet' && wrongBookletPdf.data.filename.includes('吴佳怡'),
+    '导出学生专属错题周清册 PDF');
+
   // 学生学号 + 密码登录
   const sLogin = await api.post('/auth/student/login', {
     body: { studentNo: 'S-0001', password: 'Student@123' },

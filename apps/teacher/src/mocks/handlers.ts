@@ -8,7 +8,7 @@ import type {
   CoursewareStyleInput, ErrorCause, FeatureStage, KpContentPackDto,
   LessonSegmentDto, MeDto, PaperDto, PaperType,
   QuestionAnswer, QuestionDto, QuestionOptionDto, QuestionType, RubricStep,
-  SlideSkin, UnifiedLessonScriptDto,
+  SlideSkin, UnifiedLessonScriptDto, GenerateHandoutReq, HandoutKind,
 } from '@jingyun/contracts';
 import { ERROR_CODES } from '@jingyun/contracts';
 import { LIMITS as CW_LIMITS } from '../pages/courseware/lib/outline';
@@ -823,5 +823,41 @@ export const handlers = [
     const q = D.questions.find((x) => x.id === questionId);
     if (!q) return err(404, 4040, '题目不存在');
     return ok({ explainer: D.questionExplainers[questionId] ?? null });
+  })),
+
+  // ============ 图谱二分自适应诊断(C-4)与出版级讲义 PDF(C-5)(Stage 4) ============
+  http.get(`${BASE}/diagnosis/students/:studentId/sessions`, authed(({ params }) => {
+    const studentId = Number(params.studentId);
+    const stu = D.students.find((s) => s.id === studentId);
+    if (!stu) return err(404, 4040, '学生不存在');
+    return ok(D.diagnosisSessionsByStudent[studentId] ?? []);
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/report`, authed(({ params }) => {
+    const sessionId = Number(params.id);
+    const report = D.diagnosisReportsById[sessionId];
+    if (!report) return err(404, 4040, '诊断报告不存在');
+    return ok(report);
+  })),
+  http.post(`${BASE}/handouts/pdf`, authed(async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as GenerateHandoutReq;
+    const validKinds: HandoutKind[] = [
+      'lesson_student_blank',
+      'lesson_teacher_key',
+      'diagnosis_report',
+      'student_wrong_booklet',
+    ];
+    if (!body?.kind || !validKinds.includes(body.kind)) {
+      return err(400, 4000, '讲义导出类型 kind 非法');
+    }
+    if (body.paperId != null && !D.papers.some((p) => p.id === body.paperId)) {
+      return err(404, 4040, '试卷不存在');
+    }
+    if (body.diagnosisSessionId != null && !D.diagnosisReportsById[body.diagnosisSessionId]) {
+      return err(404, 4040, '诊断报告不存在');
+    }
+    if (body.studentId != null && !D.students.some((s) => s.id === body.studentId)) {
+      return err(404, 4040, '学生不存在');
+    }
+    return ok(D.buildHandoutPdfMock(body));
   })),
 ];

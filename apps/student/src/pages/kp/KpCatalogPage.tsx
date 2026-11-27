@@ -104,6 +104,23 @@ export function KpCatalogPage() {
         </div>
       </div>
 
+      {/* 🧭 Graph-CAT 极速知识摸底入口 */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4">
+        <div className="min-w-0 flex-1">
+          <div className="text-[14.5px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
+          <p className="mt-0.5 text-xs text-ink-2">
+            不确定从哪一讲开始学？做 8~12 题图谱二分诊断，直接定位前置断点并跳转双模精讲课
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          className="min-h-touch shrink-0 !border-violet !bg-violet"
+          onClick={() => navigate('/diagnosis')}
+        >
+          进入知识摸底
+        </Button>
+      </div>
+
       {/* 学科切换 */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-ink-3">学科</span>

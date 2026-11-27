@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { KpContentPackDto, KpEdgeDto, KpGraphDto, KpNodeDto, PaperDto, ResourceDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } from '@jingyun/ui';
 import { api } from '../../api';
+import { HandoutExportModal } from '../../components/HandoutExportModal';
 import { PageHead } from '../Shell';
 import { paperQuestions } from '../paper/lib/paperLibrary';
 import { KpDualLessonPanel } from './components/KpDualLessonPanel';
@@ -115,6 +116,7 @@ export function KnowledgePage() {
   const [busy, setBusy] = useState(false);
   /** 挂载弹窗:讲解课件 / 随堂练卷 */
   const [mount, setMount] = useState<'lecture' | 'practice' | null>(null);
+  const [handoutOpen, setHandoutOpen] = useState(false);
 
   const resourceById = useMemo(() => new Map(resources.map((r) => [r.id, r])), [resources]);
   const paperById = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
@@ -386,7 +388,16 @@ export function KnowledgePage() {
                   {dirty && <Tag tone="orange">未保存</Tag>}
                 </span>
               )}
-              extra={<Button variant="primary" onClick={save} disabled={busy || !dirty || packLoading}>保存内容包</Button>}
+              extra={(
+                <div className="flex flex-wrap items-center gap-2">
+                  {(selectedNode.level == null || selectedNode.level >= 3) && (
+                    <Button variant="secondary" onClick={() => setHandoutOpen(true)}>
+                      🖨 导出纸质讲义 PDF
+                    </Button>
+                  )}
+                  <Button variant="primary" onClick={save} disabled={busy || !dirty || packLoading}>保存内容包</Button>
+                </div>
+              )}
             >
               {(selectedNode.meta?.tags?.length || selectedNode.meta?.bookPages?.length || selectedNode.meta?.pedagogicalNote) && (
                 <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
@@ -604,6 +615,16 @@ export function KnowledgePage() {
           </div>
         )}
       </Modal>
+      {/* 出版级讲义 PDF 导出弹窗 */}
+      <HandoutExportModal
+        open={handoutOpen && selectedNode != null}
+        target={selectedNode ? {
+          title: selectedNode.name,
+          kpNodeIds: [selectedNode.id],
+          subject: activeGraph?.subject ?? (subject || undefined),
+        } : null}
+        onClose={() => setHandoutOpen(false)}
+      />
     </div>
   );
 }

@@ -5084,6 +5084,314 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/student/diagnosis/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 学生本人最近自适应知识诊断记录列表 [student] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisSessionSummary"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        /** 发起图谱二分自适应知识诊断(Graph-CAT 抽选首道高信息量枢纽母题) [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        subject: string;
+                        grade?: string;
+                        chapter?: string;
+                        maxQuestions?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取进行中的自适应诊断会话当前题与进度(断点续测) [student] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        questionId: number;
+                        response: components["schemas"]["AnswerResponseBody"];
+                        timeSpentSec?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisNextState"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/student/diagnosis/sessions/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取自适应知识诊断星图与根源前置断点报告(学生仅限本人,跨生/跨租户 404) [student/teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["idPath"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisReport"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnosis/students/{studentId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 教师/管理员查看指定学生的自适应诊断记录列表(跨租户 404) [teacher/admin] */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["DiagnosisSessionSummary"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/handouts/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生仅限导出本人报告与错题本,跨生/跨租户 404) [teacher/student] */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kind: components["schemas"]["HandoutKind"];
+                        kpNodeIds?: number[];
+                        paperId?: number;
+                        diagnosisSessionId?: number;
+                        studentId?: number;
+                        subject?: string;
+                        paperSize?: components["schemas"]["HandoutPaperSize"];
+                    };
+                };
+            };
+            responses: {
+                /** @description ok */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: number;
+                            message: string;
+                            data: components["schemas"]["HandoutPdfResult"];
+                        };
+                    };
+                };
+                default: components["responses"]["Err"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5920,6 +6228,120 @@ export interface components {
             }[];
             examples: components["schemas"]["AttemptQuestionView"][];
             mastery: null | number;
+        };
+        /** @enum {string} */
+        DiagnosisStatus: "in_progress" | "completed";
+        /** @enum {string} */
+        MasteryBand: "mastered" | "partial" | "weak" | "gap";
+        DiagnosisScope: {
+            subject: string;
+            grade?: null | string;
+            chapter?: null | string;
+            maxQuestions: number;
+            candidateNodeCount: number;
+        };
+        DiagnosisStepRecord: {
+            step: number;
+            questionId: number;
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+            isCorrect: boolean;
+            timeSpentSec: null | number;
+        };
+        DiagnosisNodeState: {
+            nodeId: number;
+            code: string;
+            name: string;
+            chapter: null | string;
+            prob: number;
+            band: components["schemas"]["MasteryBand"];
+            testedDirect: boolean;
+        };
+        DiagnosisRootGap: {
+            rootNodeId: number;
+            rootCode: string;
+            rootName: string;
+            prob: number;
+            affectedNodes: {
+                nodeId: number;
+                code: string;
+                name: string;
+            }[];
+            reason: string;
+        };
+        DiagnosisPathItem: {
+            seq: number;
+            nodeId: number;
+            code: string;
+            name: string;
+            prob: number;
+            hasDualLesson: boolean;
+        };
+        DiagnosisSessionSummary: {
+            id: number;
+            studentId: number;
+            subject: string;
+            status: components["schemas"]["DiagnosisStatus"];
+            answeredCount: number;
+            correctCount: number;
+            maxQuestions: number;
+            rootGapCount: number;
+            /** Format: date-time */
+            startedAt: string;
+            completedAt: null | string;
+        };
+        DiagnosisQuestionView: components["schemas"]["AttemptQuestionView"] & {
+            kpNodeId: number;
+            kpCode: string;
+            kpName: string;
+        };
+        DiagnosisNextState: {
+            sessionId: number;
+            status: components["schemas"]["DiagnosisStatus"];
+            subject: string;
+            answeredCount: number;
+            maxQuestions: number;
+            estimatedMasteryAvg: number;
+            currentQuestion: null | components["schemas"]["DiagnosisQuestionView"];
+            lastFeedback?: null | {
+                questionId: number;
+                isCorrect: boolean;
+                correctAnswer: components["schemas"]["QuestionAnswer"];
+                analysisLatex: null | string;
+            };
+        };
+        DiagnosisReport: {
+            sessionId: number;
+            studentId: number;
+            studentName: string;
+            subject: string;
+            status: components["schemas"]["DiagnosisStatus"];
+            scope: components["schemas"]["DiagnosisScope"];
+            answeredCount: number;
+            correctCount: number;
+            totalDurationSec: number;
+            overallScore: number;
+            /** Format: date-time */
+            startedAt: string;
+            completedAt: null | string;
+            nodes: components["schemas"]["DiagnosisNodeState"][];
+            rootGaps: components["schemas"]["DiagnosisRootGap"][];
+            recommendedPath: components["schemas"]["DiagnosisPathItem"][];
+            history: components["schemas"]["DiagnosisStepRecord"][];
+        };
+        /** @enum {string} */
+        HandoutKind: "lesson_student_blank" | "lesson_teacher_key" | "diagnosis_report" | "student_wrong_booklet";
+        /** @enum {string} */
+        HandoutPaperSize: "A4" | "B5";
+        HandoutPdfResult: {
+            downloadUrl: string;
+            ossKey: string;
+            filename: string;
+            pageCount: number;
+            kind: components["schemas"]["HandoutKind"];
+            paperSize: components["schemas"]["HandoutPaperSize"];
+            qrAnchorCode: string;
         };
         /** @description AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表 */
         AiDiagnosis: {

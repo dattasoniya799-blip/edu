@@ -24,8 +24,10 @@ import { maskSensitive } from './common/logging/mask';
 import { ContextMiddleware } from './common/middleware/context.middleware';
 import { CourseModule } from './course/course.module';
 import { CoursewareModule } from './courseware/courseware.module';
+import { DiagnosisModule } from './diagnosis/diagnosis.module';
 import { FeaturesModule } from './features/features.module';
 import { FlashcardModule } from './flashcard/flashcard.module';
+import { HandoutModule } from './handout/handout.module';
 import { KnowledgeModule } from './knowledge/knowledge.module';
 import { KpModule } from './kp/kp.module';
 import { LectureModule } from './lecture/lecture.module';
@@ -94,6 +96,8 @@ import { UploadModule } from './upload/upload.module';
     AnalyticsModule,
     StudentMiscModule,
     LectureModule,
+    DiagnosisModule,
+    HandoutModule,
   ],
   controllers: [AppController],
   providers: [

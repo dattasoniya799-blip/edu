@@ -95,6 +95,21 @@ export function TodayPage() {
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-4">
         <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4 shadow-card">
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
+              <p className="mt-1 text-xs leading-5 text-ink-2">
+                沿《53》前置知识图谱二分探测，快速锁定根源薄弱断点并生成专属提分双模课处方
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              className="min-h-touch shrink-0 !border-violet !bg-violet"
+              onClick={() => navigate('/diagnosis')}
+            >
+              开始摸底
+            </Button>
+          </div>
           <FlashcardDeckCard onReviewCreated={(a) => navigate(`/homework/${a.id}`)} />
           <Card title="学习任务">
             {!data ? (

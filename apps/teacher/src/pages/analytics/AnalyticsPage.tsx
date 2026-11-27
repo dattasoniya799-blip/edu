@@ -10,11 +10,13 @@
  */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import type { DiagnosisSessionSummaryDto, HandoutPdfResultDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
 import { api, type GetData, type PostData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
 import { PageHead } from '../Shell';
 import { fmtDateTime } from '../course/lib/format';
+import { HandoutResultBanner, StudentDiagnosisPanel } from './components/StudentDiagnosisPanel';
 
 /** 报文形状一律从客户端签名推导,不本地重声明(契约一改这里立刻编译报错) */
 type AttentionItem = GetData<'/analytics/courses/{id}/attention'>[number];
@@ -50,6 +52,14 @@ export function AnalyticsPage() {
   const [report, setReport] = useState<StudentReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
 
+  // Graph-CAT 自适应诊断记录 & 错题周清册 PDF
+  const [diagSessions, setDiagSessions] = useState<DiagnosisSessionSummaryDto[]>([]);
+  const [diagLoading, setDiagLoading] = useState(false);
+  const [diagError, setDiagError] = useState(false);
+  const [diagReload, setDiagReload] = useState(0);
+  const [exportingWrongBooklet, setExportingWrongBooklet] = useState(false);
+  const [wrongBookletPdf, setWrongBookletPdf] = useState<HandoutPdfResultDto | null>(null);
+
   // AI 诊断
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [diagnosing, setDiagnosing] = useState(false);
@@ -80,18 +90,54 @@ export function AnalyticsPage() {
       .finally(() => setLoading(false));
   }, [courseId, reload]);
 
-  // 选中学生 → 拉 30 天报告
+  // 选中学生 → 并行拉 30 天报告 & Graph-CAT 自适应诊断记录
   useEffect(() => {
-    if (!selected) { setReport(null); return; }
+    if (!selected) {
+      setReport(null);
+      setDiagSessions([]);
+      setWrongBookletPdf(null);
+      return;
+    }
     let alive = true;
     setReportLoading(true);
+    setDiagLoading(true);
+    setDiagError(false);
     setDiagnosis(null);
+    setWrongBookletPdf(null);
+
     api.get('/analytics/students/{id}', { params: { id: selected.studentId } })
       .then((r) => { if (alive) setReport(r.data); })
       .catch(() => { if (alive) setReport(null); })
       .finally(() => { if (alive) setReportLoading(false); });
+
+    api.get('/diagnosis/students/{studentId}/sessions', { params: { studentId: selected.studentId } })
+      .then((r) => { if (alive) setDiagSessions(r.data); })
+      .catch(() => { if (alive) { setDiagSessions([]); setDiagError(true); } })
+      .finally(() => { if (alive) setDiagLoading(false); });
+
     return () => { alive = false; };
-  }, [selected]);
+  }, [selected, diagReload]);
+
+  const exportWrongBooklet = async () => {
+    if (!selected) return;
+    setExportingWrongBooklet(true);
+    try {
+      const r = await api.post('/handouts/pdf', {
+        body: {
+          kind: 'student_wrong_booklet',
+          studentId: selected.studentId,
+          ...(course?.subject ? { subject: course.subject } : {}),
+          paperSize: 'A4',
+        },
+      });
+      setWrongBookletPdf(r.data);
+      toast(`已生成 ${selected.name} 的专属错题周清册 PDF`, { variant: 'success' });
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : '错题周清册 PDF 导出失败', { variant: 'error' });
+    } finally {
+      setExportingWrongBooklet(false);
+    }
+  };
 
   const runDiagnose = async () => {
     if (!selected) return;
@@ -206,10 +252,30 @@ export function AnalyticsPage() {
               <div className="flex flex-col gap-4">
                 <Card
                   title={<span>{selected.name} · 近 30 天</span>}
-                  extra={diagnosisEnabled
-                    ? <Button variant="primary" onClick={runDiagnose} disabled={diagnosing || reportLoading}>{diagnosing ? 'AI 诊断中…' : '✦ AI 诊断'}</Button>
-                    : undefined}
+                  extra={(
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        loading={exportingWrongBooklet}
+                        disabled={exportingWrongBooklet}
+                        onClick={() => void exportWrongBooklet()}
+                        title="按该生当前未消化错题生成「一人一卷」纸质周清册"
+                      >
+                        🖨 导出该生专属错题周清册 PDF
+                      </Button>
+                      {diagnosisEnabled && (
+                        <Button variant="primary" onClick={runDiagnose} disabled={diagnosing || reportLoading}>
+                          {diagnosing ? 'AI 诊断中…' : '✦ AI 诊断'}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 >
+                  {wrongBookletPdf && (
+                    <div className="mb-4">
+                      <HandoutResultBanner result={wrongBookletPdf} label="专属错题周清册 PDF 已就绪" />
+                    </div>
+                  )}
                   {reportLoading ? (
                     <Skeleton lines={3} className="h-24 w-full" />
                   ) : !report ? (
@@ -261,6 +327,15 @@ export function AnalyticsPage() {
                     )}
                   </Card>
                 )}
+
+                <StudentDiagnosisPanel
+                  studentId={selected.studentId}
+                  studentName={selected.name}
+                  sessions={diagSessions}
+                  sessionsLoading={diagLoading}
+                  sessionsError={diagError}
+                  onRetrySessions={() => setDiagReload((n) => n + 1)}
+                />
               </div>
             )}
           </div>

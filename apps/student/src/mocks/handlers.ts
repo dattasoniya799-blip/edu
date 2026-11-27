@@ -3,7 +3,9 @@
  * 统一响应包 {code,message,data};未带合法 Bearer → 401 {code:4011}
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
-import type { ErrorCause, FeatureStage, FlashcardRating, MeDto } from '@jingyun/contracts';
+import type {
+  AnswerResponse, ErrorCause, FeatureStage, FlashcardRating, GenerateHandoutReq, MeDto,
+} from '@jingyun/contracts';
 import * as D from './data';
 import * as F from './features';
 import * as K from './kp-dual-data';
@@ -339,6 +341,25 @@ export const handlers = [
   })),
   http.get(`${BASE}/student/resources/:id/view`, authed(({ params }) =>
     ok({ url: `https://oss.example.com/view/${params.id}?sig=mock`, expiresAt: new Date(Date.now() + 10 * 60e3).toISOString() }))),
+
+  // ================= Stage 4: Graph-CAT 图谱二分诊断 & 纸质讲义 PDF =================
+  http.get(`${BASE}/student/diagnosis/sessions`, authed(() => ok(S.listDiagnosisSessions()))),
+  http.post(`${BASE}/student/diagnosis/sessions`, authed(async ({ request }) => {
+    const body = (await request.json()) as { subject: string; grade?: string; chapter?: string; maxQuestions?: number };
+    return fromStore(() => S.startDiagnosisSession(body));
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/state`, authed(({ params }) =>
+    fromStore(() => S.getDiagnosisState(Number(params.id))))),
+  http.post(`${BASE}/student/diagnosis/sessions/:id/answer`, authed(async ({ params, request }) => {
+    const body = (await request.json()) as { questionId: number; response: AnswerResponse; timeSpentSec?: number };
+    return fromStore(() => S.submitDiagnosisAnswer(Number(params.id), body));
+  })),
+  http.get(`${BASE}/student/diagnosis/sessions/:id/report`, authed(({ params }) =>
+    fromStore(() => S.getDiagnosisReport(Number(params.id))))),
+  http.post(`${BASE}/handouts/pdf`, authed(async ({ request }) => {
+    const body = (await request.json()) as GenerateHandoutReq;
+    return fromStore(() => S.generateHandoutPdf(body));
+  })),
 
   // ================= 学情(教师) =================
   http.get(`${BASE}/analytics/courses/:id/mastery`, authed(() => ok(D.courseMasteryHeat))),

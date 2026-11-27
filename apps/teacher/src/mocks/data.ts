@@ -12,6 +12,8 @@ import type {
   AiDiagnosisDto, CoursewareStyleInput,
   KpLessonDto, QuestionExplainerDto, SlideSkin, StudentKpHubDto, UnifiedLessonScriptDto,
   AttemptQuestionView,
+  DiagnosisReportDto, DiagnosisSessionSummaryDto, GenerateHandoutReq,
+  HandoutKind, HandoutPaperSize, HandoutPdfResultDto,
 } from '@jingyun/contracts';
 // 界面/资源 mock 的配色取设计令牌(禁止裸写十六进制)。这里直指 design-tokens 模块而非包入口:
 // 包入口是 export * 汇总,tsx(test:mock 冒烟脚本)无法链接其运行时命名导出,只有类型导入可用。
@@ -1684,5 +1686,553 @@ export function buildStudentKpHubMock(node: KpNodeDto, preview: boolean): Studen
     nextNodes,
     examples,
     mastery: mastery.find((m) => m.nodeId === node.id)?.mastery ?? 76,
+  };
+}
+
+// ============ 图谱二分自适应诊断(C-4)与出版级纸质讲义 PDF(C-5)(Stage 4) ============
+
+export const diagnosisReportsById: Record<number, DiagnosisReportDto> = {
+  9001: {
+    sessionId: 9001,
+    studentId: 6,
+    studentName: '吴佳怡',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 6,
+    },
+    answeredCount: 6,
+    correctCount: 3,
+    totalDurationSec: 510,
+    overallScore: 54,
+    startedAt: '2026-06-10T09:10:00.000Z',
+    completedAt: '2026-06-10T09:18:30.000Z',
+    nodes: [
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 28,
+        band: 'gap',
+        testedDirect: true,
+      },
+      {
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        chapter: '第十二章 一次函数',
+        prob: 42,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 46,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 403,
+        code: 'MATH-KB-12-02-F01',
+        name: '待定系数法求一次函数解析式',
+        chapter: '第十二章 一次函数',
+        prob: 65,
+        band: 'partial',
+        testedDirect: true,
+      },
+      {
+        nodeId: 101,
+        code: 'PEP-19-1',
+        name: '一次函数的概念',
+        chapter: '第十九章 一次函数',
+        prob: 84,
+        band: 'mastered',
+        testedDirect: false,
+      },
+      {
+        nodeId: 106,
+        code: 'PEP-19-6',
+        name: '函数增减性',
+        chapter: '第十九章 一次函数',
+        prob: 72,
+        band: 'partial',
+        testedDirect: false,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 401,
+        rootCode: 'MATH-KB-11-01-K01',
+        rootName: '平面直角坐标系与点的坐标',
+        prob: 28,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+          { nodeId: 403, code: 'MATH-KB-12-02-F01', name: '待定系数法求一次函数解析式' },
+        ],
+        reason: '象限符号与点到坐标轴距离概念混淆，导致在描点画图和代入坐标求解解析式时连环出错。',
+      },
+      {
+        rootNodeId: 404,
+        rootCode: 'MATH-KB-12-01-K01',
+        rootName: '正比例函数与正比例关系',
+        prob: 42,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+        ],
+        reason: '正比例系数 k 的正负与增减性对应关系不稳，向一次函数迁移时容易忽略截距 b 的平移影响。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        prob: 28,
+        hasDualLesson: Boolean(kpLessons[401]),
+      },
+      {
+        seq: 2,
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        prob: 42,
+        hasDualLesson: Boolean(kpLessons[404]),
+      },
+      {
+        seq: 3,
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        prob: 46,
+        hasDualLesson: true,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 1,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: false,
+        timeSpentSec: 95,
+      },
+      {
+        step: 2,
+        questionId: 2,
+        kpNodeId: 401,
+        kpCode: 'MATH-KB-11-01-K01',
+        kpName: '平面直角坐标系与点的坐标',
+        isCorrect: false,
+        timeSpentSec: 88,
+      },
+      {
+        step: 3,
+        questionId: 3,
+        kpNodeId: 404,
+        kpCode: 'MATH-KB-12-01-K01',
+        kpName: '正比例函数与正比例关系',
+        isCorrect: false,
+        timeSpentSec: 82,
+      },
+      {
+        step: 4,
+        questionId: 5,
+        kpNodeId: 403,
+        kpCode: 'MATH-KB-12-02-F01',
+        kpName: '待定系数法求一次函数解析式',
+        isCorrect: true,
+        timeSpentSec: 90,
+      },
+      {
+        step: 5,
+        questionId: 6,
+        kpNodeId: 101,
+        kpCode: 'PEP-19-1',
+        kpName: '一次函数的概念',
+        isCorrect: true,
+        timeSpentSec: 70,
+      },
+      {
+        step: 6,
+        questionId: 7,
+        kpNodeId: 106,
+        kpCode: 'PEP-19-6',
+        kpName: '函数增减性',
+        isCorrect: true,
+        timeSpentSec: 85,
+      },
+    ],
+  },
+  9002: {
+    sessionId: 9002,
+    studentId: 6,
+    studentName: '吴佳怡',
+    subject: '物理',
+    status: 'completed',
+    scope: {
+      subject: '物理',
+      grade: '八年级',
+      chapter: '第一章 机械运动',
+      maxQuestions: 8,
+      candidateNodeCount: 2,
+    },
+    answeredCount: 5,
+    correctCount: 4,
+    totalDurationSec: 380,
+    overallScore: 79,
+    startedAt: '2026-06-05T14:00:00.000Z',
+    completedAt: '2026-06-05T14:06:20.000Z',
+    nodes: [
+      {
+        nodeId: 501,
+        code: 'PHY-KB-01-01-K01',
+        name: '机械运动与 $s-t$ 图象',
+        chapter: '第一章 机械运动',
+        prob: 68,
+        band: 'partial',
+        testedDirect: true,
+      },
+      {
+        nodeId: 502,
+        code: 'PHY-KB-17-01-K01',
+        name: '欧姆定律与 $I-U$ 图象',
+        chapter: '第十七章 欧姆定律',
+        prob: 88,
+        band: 'mastered',
+        testedDirect: true,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 402,
+        rootCode: 'MATH-KB-12-02-K01',
+        rootName: '一次函数及其图象与性质',
+        prob: 46,
+        affectedNodes: [
+          { nodeId: 501, code: 'PHY-KB-01-01-K01', name: '机械运动与 $s-t$ 图象' },
+        ],
+        reason: '数学一次函数斜率意义未吃透，跨学科迁移到物理 s-t 图象判断速度大小时受阻。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 501,
+        code: 'PHY-KB-01-01-K01',
+        name: '机械运动与 $s-t$ 图象',
+        prob: 68,
+        hasDualLesson: false,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 10,
+        kpNodeId: 501,
+        kpCode: 'PHY-KB-01-01-K01',
+        kpName: '机械运动与 $s-t$ 图象',
+        isCorrect: false,
+        timeSpentSec: 90,
+      },
+    ],
+  },
+  9003: {
+    sessionId: 9003,
+    studentId: 9,
+    studentName: '刘思琪',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 4,
+    },
+    answeredCount: 7,
+    correctCount: 4,
+    totalDurationSec: 585,
+    overallScore: 62,
+    startedAt: '2026-06-09T11:00:00.000Z',
+    completedAt: '2026-06-09T11:09:45.000Z',
+    nodes: [
+      {
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        chapter: '第十二章 一次函数',
+        prob: 34,
+        band: 'gap',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 48,
+        band: 'weak',
+        testedDirect: true,
+      },
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 85,
+        band: 'mastered',
+        testedDirect: true,
+      },
+      {
+        nodeId: 403,
+        code: 'MATH-KB-12-02-F01',
+        name: '待定系数法求一次函数解析式',
+        chapter: '第十二章 一次函数',
+        prob: 70,
+        band: 'partial',
+        testedDirect: false,
+      },
+    ],
+    rootGaps: [
+      {
+        rootNodeId: 404,
+        rootCode: 'MATH-KB-12-01-K01',
+        rootName: '正比例函数与正比例关系',
+        prob: 34,
+        affectedNodes: [
+          { nodeId: 402, code: 'MATH-KB-12-02-K01', name: '一次函数及其图象与性质' },
+        ],
+        reason: '对直线过原点与截距 b 的变化规律理解偏弱，导致图象平移题目频频丢分。',
+      },
+    ],
+    recommendedPath: [
+      {
+        seq: 1,
+        nodeId: 404,
+        code: 'MATH-KB-12-01-K01',
+        name: '正比例函数与正比例关系',
+        prob: 34,
+        hasDualLesson: false,
+      },
+      {
+        seq: 2,
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        prob: 48,
+        hasDualLesson: true,
+      },
+    ],
+    history: [
+      {
+        step: 1,
+        questionId: 11,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: false,
+        timeSpentSec: 92,
+      },
+      {
+        step: 2,
+        questionId: 12,
+        kpNodeId: 404,
+        kpCode: 'MATH-KB-12-01-K01',
+        kpName: '正比例函数与正比例关系',
+        isCorrect: false,
+        timeSpentSec: 84,
+      },
+      {
+        step: 3,
+        questionId: 13,
+        kpNodeId: 401,
+        kpCode: 'MATH-KB-11-01-K01',
+        kpName: '平面直角坐标系与点的坐标',
+        isCorrect: true,
+        timeSpentSec: 65,
+      },
+    ],
+  },
+  9004: {
+    sessionId: 9004,
+    studentId: 4,
+    studentName: '林小满',
+    subject: '数学',
+    status: 'completed',
+    scope: {
+      subject: '数学',
+      grade: '八年级',
+      chapter: '第十二章 一次函数',
+      maxQuestions: 8,
+      candidateNodeCount: 4,
+    },
+    answeredCount: 6,
+    correctCount: 5,
+    totalDurationSec: 340,
+    overallScore: 86,
+    startedAt: '2026-06-08T15:00:00.000Z',
+    completedAt: '2026-06-08T15:05:40.000Z',
+    nodes: [
+      {
+        nodeId: 401,
+        code: 'MATH-KB-11-01-K01',
+        name: '平面直角坐标系与点的坐标',
+        chapter: '第十一章 平面直角坐标系',
+        prob: 92,
+        band: 'mastered',
+        testedDirect: true,
+      },
+      {
+        nodeId: 402,
+        code: 'MATH-KB-12-02-K01',
+        name: '一次函数及其图象与性质',
+        chapter: '第十二章 一次函数',
+        prob: 84,
+        band: 'mastered',
+        testedDirect: true,
+      },
+    ],
+    rootGaps: [],
+    recommendedPath: [],
+    history: [
+      {
+        step: 1,
+        questionId: 1,
+        kpNodeId: 402,
+        kpCode: 'MATH-KB-12-02-K01',
+        kpName: '一次函数及其图象与性质',
+        isCorrect: true,
+        timeSpentSec: 55,
+      },
+    ],
+  },
+};
+
+export const diagnosisSessionsByStudent: Record<number, DiagnosisSessionSummaryDto[]> = {
+  6: [
+    {
+      id: 9001,
+      studentId: 6,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 6,
+      correctCount: 3,
+      maxQuestions: 8,
+      rootGapCount: 2,
+      startedAt: '2026-06-10T09:10:00.000Z',
+      completedAt: '2026-06-10T09:18:30.000Z',
+    },
+    {
+      id: 9002,
+      studentId: 6,
+      subject: '物理',
+      status: 'completed',
+      answeredCount: 5,
+      correctCount: 4,
+      maxQuestions: 8,
+      rootGapCount: 1,
+      startedAt: '2026-06-05T14:00:00.000Z',
+      completedAt: '2026-06-05T14:06:20.000Z',
+    },
+  ],
+  9: [
+    {
+      id: 9003,
+      studentId: 9,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 7,
+      correctCount: 4,
+      maxQuestions: 8,
+      rootGapCount: 1,
+      startedAt: '2026-06-09T11:00:00.000Z',
+      completedAt: '2026-06-09T11:09:45.000Z',
+    },
+  ],
+  4: [
+    {
+      id: 9004,
+      studentId: 4,
+      subject: '数学',
+      status: 'completed',
+      answeredCount: 6,
+      correctCount: 5,
+      maxQuestions: 8,
+      rootGapCount: 0,
+      startedAt: '2026-06-08T15:00:00.000Z',
+      completedAt: '2026-06-08T15:05:40.000Z',
+    },
+  ],
+};
+
+const HANDOUT_KIND_PREFIX: Record<HandoutKind, string> = {
+  lesson_student_blank: '学生课堂挖空讲义',
+  lesson_teacher_key: '教师红字详案讲义',
+  diagnosis_report: 'GraphCAT诊断报告',
+  student_wrong_booklet: '专属错题周清册',
+};
+
+export function buildHandoutPdfMock(req: GenerateHandoutReq): HandoutPdfResultDto {
+  const paperSize: HandoutPaperSize = req.paperSize === 'B5' ? 'B5' : 'A4';
+  const kind = req.kind;
+  const prefix = HANDOUT_KIND_PREFIX[kind];
+
+  let subjectTitle = req.subject ? `${req.subject}-` : '';
+  let label = '通用讲义';
+  let pageCount = 3;
+  let codeSuffix = '0';
+
+  if (kind === 'diagnosis_report') {
+    const report = req.diagnosisSessionId != null ? diagnosisReportsById[req.diagnosisSessionId] : undefined;
+    const stuName = report?.studentName ?? students.find((s) => s.id === req.studentId)?.name ?? '学生';
+    subjectTitle = report?.subject ? `${report.subject}-` : subjectTitle;
+    label = `${stuName}-会话${req.diagnosisSessionId ?? 0}`;
+    pageCount = 4;
+    codeSuffix = `DR-${req.diagnosisSessionId ?? 0}`;
+  } else if (kind === 'student_wrong_booklet') {
+    const stu = students.find((s) => s.id === req.studentId);
+    label = stu ? stu.name : `学生${req.studentId ?? 0}`;
+    pageCount = 3;
+    codeSuffix = `WB-${req.studentId ?? 0}`;
+  } else if (req.paperId != null) {
+    const paper = papers.find((p) => p.id === req.paperId);
+    label = paper ? paper.name : `试卷${req.paperId}`;
+    subjectTitle = paper?.subject ? `${paper.subject}-` : subjectTitle;
+    const qCount = paper?.questions.length ?? 4;
+    pageCount = kind === 'lesson_teacher_key' ? Math.max(3, qCount + 1) : Math.max(2, Math.ceil(qCount / 2) + 1);
+    codeSuffix = `P-${req.paperId}-${kind === 'lesson_teacher_key' ? 'KEY' : 'STU'}`;
+  } else if (req.kpNodeIds && req.kpNodeIds.length > 0) {
+    const firstNode = kpNodes.find((n) => n.id === req.kpNodeIds![0]);
+    label = firstNode
+      ? req.kpNodeIds.length > 1
+        ? `${firstNode.name}等${req.kpNodeIds.length}个知识点`
+        : firstNode.name
+      : `知识点${req.kpNodeIds.join('_')}`;
+    pageCount = kind === 'lesson_teacher_key' ? Math.max(3, req.kpNodeIds.length * 3) : Math.max(2, req.kpNodeIds.length * 2);
+    codeSuffix = `KP-${req.kpNodeIds[0]}-${kind === 'lesson_teacher_key' ? 'KEY' : 'STU'}`;
+  }
+
+  const safeLabel = label.replace(/[\s/\\:*?"<>|]+/g, '-');
+  const filename = `${prefix}-${subjectTitle}${safeLabel}-${paperSize}.pdf`;
+  const ossKey = `handouts/2026/06/${kind}-${paperSize}-${codeSuffix}.pdf`;
+  const qrAnchorCode = `JY-${codeSuffix}-${paperSize}`;
+  return {
+    downloadUrl: `https://oss.example.com/${ossKey}?sig=mock&filename=${encodeURIComponent(filename)}`,
+    ossKey,
+    filename,
+    pageCount,
+    kind,
+    paperSize,
+    qrAnchorCode,
   };
 }

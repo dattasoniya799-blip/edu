@@ -904,6 +904,153 @@ components:
               subject: { type: string }
         examples: { type: array, items: { $ref: '#/components/schemas/AttemptQuestionView' } }
         mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+    # ---- Stage 4 C-4 & C-5:Graph-CAT 自适应诊断与 Typst 纸质讲义 PDF ----
+    DiagnosisStatus:
+      type: string
+      enum: [in_progress, completed]
+    MasteryBand:
+      type: string
+      enum: [mastered, partial, weak, gap]
+    DiagnosisScope:
+      type: object
+      required: [subject, maxQuestions, candidateNodeCount]
+      properties:
+        subject: { type: string }
+        grade: { oneOf: [{ type: 'null' }, { type: string }] }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        maxQuestions: { type: integer }
+        candidateNodeCount: { type: integer }
+    DiagnosisStepRecord:
+      type: object
+      required: [step, questionId, kpNodeId, kpCode, kpName, isCorrect, timeSpentSec]
+      properties:
+        step: { type: integer }
+        questionId: { type: integer }
+        kpNodeId: { type: integer }
+        kpCode: { type: string }
+        kpName: { type: string }
+        isCorrect: { type: boolean }
+        timeSpentSec: { oneOf: [{ type: 'null' }, { type: integer }] }
+    DiagnosisNodeState:
+      type: object
+      required: [nodeId, code, name, chapter, prob, band, testedDirect]
+      properties:
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        chapter: { oneOf: [{ type: 'null' }, { type: string }] }
+        prob: { type: integer }
+        band: { $ref: '#/components/schemas/MasteryBand' }
+        testedDirect: { type: boolean }
+    DiagnosisRootGap:
+      type: object
+      required: [rootNodeId, rootCode, rootName, prob, affectedNodes, reason]
+      properties:
+        rootNodeId: { type: integer }
+        rootCode: { type: string }
+        rootName: { type: string }
+        prob: { type: integer }
+        affectedNodes:
+          type: array
+          items:
+            type: object
+            required: [nodeId, code, name]
+            properties:
+              nodeId: { type: integer }
+              code: { type: string }
+              name: { type: string }
+        reason: { type: string }
+    DiagnosisPathItem:
+      type: object
+      required: [seq, nodeId, code, name, prob, hasDualLesson]
+      properties:
+        seq: { type: integer }
+        nodeId: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        prob: { type: integer }
+        hasDualLesson: { type: boolean }
+    DiagnosisSessionSummary:
+      type: object
+      required: [id, studentId, subject, status, answeredCount, correctCount, maxQuestions, rootGapCount, startedAt, completedAt]
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        subject: { type: string }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        answeredCount: { type: integer }
+        correctCount: { type: integer }
+        maxQuestions: { type: integer }
+        rootGapCount: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+    DiagnosisQuestionView:
+      allOf:
+        - { $ref: '#/components/schemas/AttemptQuestionView' }
+        - type: object
+          required: [kpNodeId, kpCode, kpName]
+          properties:
+            kpNodeId: { type: integer }
+            kpCode: { type: string }
+            kpName: { type: string }
+    DiagnosisNextState:
+      type: object
+      required: [sessionId, status, subject, answeredCount, maxQuestions, estimatedMasteryAvg, currentQuestion]
+      properties:
+        sessionId: { type: integer }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        subject: { type: string }
+        answeredCount: { type: integer }
+        maxQuestions: { type: integer }
+        estimatedMasteryAvg: { type: integer }
+        currentQuestion: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DiagnosisQuestionView' }] }
+        lastFeedback:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [questionId, isCorrect, correctAnswer, analysisLatex]
+              properties:
+                questionId: { type: integer }
+                isCorrect: { type: boolean }
+                correctAnswer: { $ref: '#/components/schemas/QuestionAnswer' }
+                analysisLatex: { oneOf: [{ type: 'null' }, { type: string }] }
+    DiagnosisReport:
+      type: object
+      required: [sessionId, studentId, studentName, subject, status, scope, answeredCount, correctCount, totalDurationSec, overallScore, startedAt, completedAt, nodes, rootGaps, recommendedPath, history]
+      properties:
+        sessionId: { type: integer }
+        studentId: { type: integer }
+        studentName: { type: string }
+        subject: { type: string }
+        status: { $ref: '#/components/schemas/DiagnosisStatus' }
+        scope: { $ref: '#/components/schemas/DiagnosisScope' }
+        answeredCount: { type: integer }
+        correctCount: { type: integer }
+        totalDurationSec: { type: integer }
+        overallScore: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        nodes: { type: array, items: { $ref: '#/components/schemas/DiagnosisNodeState' } }
+        rootGaps: { type: array, items: { $ref: '#/components/schemas/DiagnosisRootGap' } }
+        recommendedPath: { type: array, items: { $ref: '#/components/schemas/DiagnosisPathItem' } }
+        history: { type: array, items: { $ref: '#/components/schemas/DiagnosisStepRecord' } }
+    HandoutKind:
+      type: string
+      enum: [lesson_student_blank, lesson_teacher_key, diagnosis_report, student_wrong_booklet]
+    HandoutPaperSize:
+      type: string
+      enum: [A4, B5]
+    HandoutPdfResult:
+      type: object
+      required: [downloadUrl, ossKey, filename, pageCount, kind, paperSize, qrAnchorCode]
+      properties:
+        downloadUrl: { type: string }
+        ossKey: { type: string }
+        filename: { type: string }
+        pageCount: { type: integer }
+        kind: { $ref: '#/components/schemas/HandoutKind' }
+        paperSize: { $ref: '#/components/schemas/HandoutPaperSize' }
+        qrAnchorCode: { type: string }
     AiDiagnosis:
       type: object
       description: AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表
@@ -1807,4 +1954,54 @@ paths:
       parameters: [{name: questionId, in: path, required: true, schema: {type: integer}}]
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [explainer], properties: {explainer: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/QuestionExplainer'}]}} }}}}}}
+        default: {$ref: '#/components/responses/Err'}
+
+  # ================= 图谱二分自适应诊断(C-4)与出版级讲义 PDF(C-5)(Stage 4) =================
+  /student/diagnosis/sessions:
+    get:
+      summary: 学生本人最近自适应知识诊断记录列表 [student]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/DiagnosisSessionSummary'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+    post:
+      summary: 发起图谱二分自适应知识诊断(Graph-CAT 抽选首道高信息量枢纽母题) [student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [subject], properties: {subject: {type: string}, grade: {type: string}, chapter: {type: string}, maxQuestions: {type: integer, minimum: 5, maximum: 20}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/state:
+    get:
+      summary: 读取进行中的自适应诊断会话当前题与进度(断点续测) [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/answer:
+    post:
+      summary: 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId, response], properties: {questionId: {type: integer}, response: {$ref: '#/components/schemas/AnswerResponseBody'}, timeSpentSec: {type: integer, minimum: 0}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/diagnosis/sessions/{id}/report:
+    get:
+      summary: 读取自适应知识诊断星图与根源前置断点报告(学生仅限本人,跨生/跨租户 404) [student/teacher/admin]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisReport'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /diagnosis/students/{studentId}/sessions:
+    get:
+      summary: 教师/管理员查看指定学生的自适应诊断记录列表(跨租户 404) [teacher/admin]
+      parameters: [{name: studentId, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/DiagnosisSessionSummary'}}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /handouts/pdf:
+    post:
+      summary: Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生仅限导出本人报告与错题本,跨生/跨租户 404) [teacher/student]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [kind], properties: {kind: {$ref: '#/components/schemas/HandoutKind'}, kpNodeIds: {type: array, items: {type: integer}}, paperId: {type: integer}, diagnosisSessionId: {type: integer}, studentId: {type: integer}, subject: {type: string}, paperSize: {$ref: '#/components/schemas/HandoutPaperSize'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/HandoutPdfResult'}}}}}}
         default: {$ref: '#/components/responses/Err'}

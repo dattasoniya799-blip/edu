@@ -166,6 +166,7 @@ model User {
   wrongBook    WrongBookEntry[]
   mastery      MasterySnapshot[]
   reviewCards  ReviewCard[]
+  diagnosisSessions DiagnosisSession[]
   featureAccess FeatureAccess[] // E1:beta 白名单成员
   @@unique([orgId, teacherNo])
   @@unique([orgId, studentNo])
@@ -782,4 +783,24 @@ model QuestionExplainer {
   @@unique([orgId, questionId, version])
   @@index([orgId, questionId, status])
   @@map("question_explainers")
+}
+
+// ---------------- 图谱二分自适应知识诊断(Stage 4 C-4,迁移 0009) ----------------
+model DiagnosisSession {
+  id              BigInt    @id @default(autoincrement())
+  orgId           BigInt    @map("org_id")
+  studentId       BigInt    @map("student_id")
+  subject         String    @db.VarChar(16)
+  scopeConfig     Json      @default("{}") @map("scope_config")
+  status          String    @default("in_progress") @db.VarChar(16) // in_progress | completed
+  maxQuestions    Int       @default(12) @map("max_questions")
+  history         Json      @default("[]")
+  posterior       Json      @default("{}")
+  rootGaps        Json      @default("[]") @map("root_gaps")
+  recommendedPath Json      @default("[]") @map("recommended_path")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  student         User      @relation(fields: [studentId], references: [id])
+  @@index([orgId, studentId, startedAt])
+  @@map("diagnosis_sessions")
 }

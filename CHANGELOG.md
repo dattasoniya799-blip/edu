@@ -38,6 +38,13 @@
 >
 > **A1 已交付**:后端骨架/认证/多租户/RBAC 见 `apps/server/README.md`(e2e 18/18)。
 
+## 2026-11-26 · Stage 4 `Graph-CAT` 图谱二分自适应诊断 + `Typst` 出版级纸质讲义与二维码错题册 PDF(`task/stage4-cat-typst`)
+
+- **契约与数据库(C-4 + C-5,经用户批准)**:新增迁移 `0009_diagnosis_sessions`(36 张表);OpenAPI 升至 105 路径 / 126 操作;接入 `@myriaddreamin/typst-ts-node-compiler` 与 `qrcode`。
+- **C-4 `Graph-CAT` 自适应知识诊断(`DiagnosisModule`)**:基于《53》先修边 DAG 实现 `GraphCatEngine`(二元香农熵 × 拓扑二分杠杆率选中枢母题,在线 BKT + 先修边上下游双向概率传播,自动收敛停机,四级掌握分档与根源前置断点链溯源 `rootGaps`,拓扑排序补弱路径关联双模课);提供 6 个学生与教师诊断接口,跨学生/跨租户严格 404。
+- **C-5 `Typst` 出版级纸质讲义与错题册 PDF(`HandoutModule`)**:实现 LaTeX/化学方程式(`\ce{}`)到 Typst 公式安全转译与双保险编译回退,每页自带四角光学定位锚点与专属二维码 SVG;支持四大模板(`lesson_student_blank` 学生挖空笔记版、`lesson_teacher_key` 教师红字批注详案、`diagnosis_report` 诊断星图处方单、`student_wrong_booklet` 一人一卷错题周清册含独立答案附录)及 `A4/B5` 幅面。
+- **双端闭环落地**:学生端上线 `/diagnosis` 极速摸底与 `/diagnosis/:sessionId/report` 根源断点星图报告(支持直跳双模精讲课与导出诊断报告 PDF)、错题本支持导出专属错题周清册 PDF;教师端在知识库与试卷库支持导出双版讲义 PDF,学情分析页支持查看学生 Graph-CAT 断点报告并一键打印诊断单与错题周清册。
+
 ## 2026-11-26 · Stage 3 同源双模课堂(`HTML 动态 PPT ⇄ AI 演算白板`)与讲题讲解闭环(`task/stage3-dual-classroom`)
 
 - **八大动态 PPT 母版与播放器(`@jingyun/ui`)**:新增共享 `<DualModeLessonPlayer />`,内置 `T1`–`T8` 八套 K12 数理化专属母版(`hook_prereq` / `formula_anatomy` / `split_live_lab` / `derivation_chain` / `misconception_duel` / `problem_3color` / `active_checkpoint` / `four_quadrant_summary`)、三套自选皮肤(`清爽学院蓝/沉浸黑板风/暖纸讲义风` 经 `slideSkins` 令牌注入,零裸色值)、**历史块 100% 清晰不压暗 + 圈住/激光笔/色条焦点引导**、内置可交互参数实验滑块,以及与手绘分列演算白板、双模分屏的同节拍无损切换。

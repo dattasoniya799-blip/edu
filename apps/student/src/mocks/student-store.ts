@@ -12,12 +12,21 @@
  *   correctAnswer/analysisLatex 仅在 status != 'in_progress'(已判/交卷后)下发,作答中为 null(防作弊)。
  */
 import type {
-  AnswerResponse, AssignmentDto, AttemptDto, AttemptStatus, ErrorCause,
-  FlashcardRating, QuestionDto, RateFlashcardResultDto, ReviewCardDto, TodayFlashcardsDto,
+  AnswerResponse, AssignmentDto, AttemptDto, AttemptStatus,
+  DiagnosisNextStateDto, DiagnosisReportDto, DiagnosisSessionSummaryDto, DiagnosisStepRecordDto,
+  ErrorCause, FlashcardRating, GenerateHandoutReq, HandoutPdfResultDto,
+  QuestionDto, RateFlashcardResultDto, ReviewCardDto, TodayFlashcardsDto,
 } from '@jingyun/contracts';
 // 错题项视图含 subject(FIX3 问题5,WrongBookItem 契约暂无,mock 先行)
 import type { WrongBookItemView } from './data';
 import { CLASS_SESSION_ID } from './class-data';
+import {
+  DIAGNOSIS_BANKS,
+  buildDiagnosisReportFromHistory,
+  buildMockPdfDataUrl,
+  seededDiagnosisSessions,
+  type MockDiagQuestion,
+} from './diagnosis-data';
 import type { AttemptQuestionView, AttemptWithQuestions } from '../pages/homework/types';
 import * as D from './data';
 
@@ -41,26 +50,54 @@ interface StoredAttempt {
   answers: StoredAnswer[];
 }
 interface PaperRef { id: number; name: string; questions: { questionId: number; score: number }[] }
+interface StoredDiagnosisSession {
+  id: number;
+  studentId: number;
+  studentName: string;
+  subject: string;
+  status: 'in_progress' | 'completed';
+  maxQuestions: number;
+  startedAt: string;
+  completedAt: string | null;
+  history: DiagnosisStepRecordDto[];
+  lastFeedback: DiagnosisNextStateDto['lastFeedback'];
+}
 interface State {
   attempts: StoredAttempt[];
   wrongBook: WrongBookItemView[];
   reviewCards: ReviewCardDto[];
+  diagnosisSessions: StoredDiagnosisSession[];
   /** redo / redo-all / review 动态生成的作业与卷面 */
   extraAssignments: AssignmentDto[];
   extraPapers: PaperRef[];
   nextAttemptId: number; nextAssignmentId: number; nextPaperId: number; nextWrongId: number;
+  nextDiagnosisSessionId: number;
 }
 
 const KEY = 'jingyun-student-mock-state-v3';
 
 function seedState(): State {
+  const seededDiag = seededDiagnosisSessions(D.ME_STUDENT.id, D.ME_STUDENT.name);
   return {
     attempts: [{ ...D.attempt, answers: D.attempt.answers.map((a) => ({ ...a })) }],
     wrongBook: D.wrongBook.map((w) => ({ ...w, errorTags: [...w.errorTags] })),
     reviewCards: D.reviewCards.map((c) => ({ ...c })),
+    diagnosisSessions: seededDiag.map((s) => ({
+      id: s.summary.id,
+      studentId: s.summary.studentId,
+      studentName: s.report.studentName,
+      subject: s.summary.subject,
+      status: s.summary.status,
+      maxQuestions: s.summary.maxQuestions,
+      startedAt: s.summary.startedAt,
+      completedAt: s.summary.completedAt,
+      history: s.report.history.map((h) => ({ ...h })),
+      lastFeedback: null,
+    })),
     extraAssignments: [],
     extraPapers: [],
     nextAttemptId: 2, nextAssignmentId: 700, nextPaperId: 700, nextWrongId: D.wrongBook.length + 1,
+    nextDiagnosisSessionId: 902,
   };
 }
 
@@ -75,6 +112,8 @@ function load(): State {
       ...seed,
       ...parsed,
       reviewCards: parsed.reviewCards ?? seed.reviewCards,
+      diagnosisSessions: parsed.diagnosisSessions ?? seed.diagnosisSessions,
+      nextDiagnosisSessionId: parsed.nextDiagnosisSessionId ?? seed.nextDiagnosisSessionId,
     };
   } catch {
     return seedState();
@@ -561,4 +600,229 @@ export function canViewExplainer(questionId: number): boolean {
   return state.attempts.some(
     (at) => at.status !== 'in_progress' && at.answers.some((a) => a.questionId === questionId),
   );
+}
+
+// ---------- Graph-CAT 图谱二分自适应诊断 & 纸质讲义 PDF (Stage 4) ----------
+function toPublicDiagQuestion(q: MockDiagQuestion, seq: number): DiagnosisNextStateDto['currentQuestion'] {
+  return {
+    seq,
+    questionId: q.questionId,
+    score: q.score,
+    type: q.type,
+    stemLatex: q.stemLatex,
+    figures: q.figures,
+    options: q.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+    correctAnswer: null,
+    analysisLatex: null,
+    kpNodeId: q.kpNodeId,
+    kpCode: q.kpCode,
+    kpName: q.kpName,
+  };
+}
+
+function judgeMockDiagQuestion(q: MockDiagQuestion, r: AnswerResponse): boolean {
+  const ans = q.expectedAnswer;
+  if (q.type === 'single' && 'choice' in r && 'choice' in ans) {
+    return r.choice === ans.choice;
+  }
+  if (q.type === 'multi' && 'choices' in r && 'choices' in ans) {
+    return [...r.choices].sort().join(',') === [...ans.choices].sort().join(',');
+  }
+  if (q.type === 'blank' && 'texts' in r && 'texts' in ans) {
+    return ans.texts.length === r.texts.length
+      && ans.texts.every((t, i) => normalizeBlank(t) === normalizeBlank(r.texts[i] ?? ''));
+  }
+  if ('text' in r) return r.text.trim().length > 0;
+  return false;
+}
+
+function buildNextState(sess: StoredDiagnosisSession): DiagnosisNextStateDto {
+  const bank = DIAGNOSIS_BANKS[sess.subject] ?? DIAGNOSIS_BANKS['数学'];
+  const report = buildDiagnosisReportFromHistory({
+    sessionId: sess.id,
+    studentId: sess.studentId,
+    studentName: sess.studentName,
+    subject: sess.subject,
+    maxQuestions: sess.maxQuestions,
+    startedAt: sess.startedAt,
+    completedAt: sess.completedAt,
+    status: sess.status,
+    history: sess.history,
+  });
+
+  if (sess.status === 'completed') {
+    return {
+      sessionId: sess.id,
+      status: 'completed',
+      subject: sess.subject,
+      answeredCount: sess.history.length,
+      maxQuestions: sess.maxQuestions,
+      estimatedMasteryAvg: report.overallScore,
+      currentQuestion: null,
+      lastFeedback: sess.lastFeedback,
+    };
+  }
+
+  const nextQ = bank.questions[sess.history.length] ?? null;
+  return {
+    sessionId: sess.id,
+    status: 'in_progress',
+    subject: sess.subject,
+    answeredCount: sess.history.length,
+    maxQuestions: sess.maxQuestions,
+    estimatedMasteryAvg: sess.history.length === 0 ? 55 : report.overallScore,
+    currentQuestion: nextQ ? toPublicDiagQuestion(nextQ, sess.history.length + 1) : null,
+    lastFeedback: sess.lastFeedback,
+  };
+}
+
+/** GET /student/diagnosis/sessions */
+export function listDiagnosisSessions(): DiagnosisSessionSummaryDto[] {
+  return [...state.diagnosisSessions]
+    .sort((a, b) => b.id - a.id)
+    .map((s) => {
+      const report = buildDiagnosisReportFromHistory({
+        sessionId: s.id,
+        studentId: s.studentId,
+        studentName: s.studentName,
+        subject: s.subject,
+        maxQuestions: s.maxQuestions,
+        startedAt: s.startedAt,
+        completedAt: s.completedAt,
+        status: s.status,
+        history: s.history,
+      });
+      return {
+        id: s.id,
+        studentId: s.studentId,
+        subject: s.subject,
+        status: s.status,
+        answeredCount: s.history.length,
+        correctCount: s.history.filter((h) => h.isCorrect).length,
+        maxQuestions: s.maxQuestions,
+        rootGapCount: s.status === 'completed' ? report.rootGaps.length : 0,
+        startedAt: s.startedAt,
+        completedAt: s.completedAt,
+      };
+    });
+}
+
+/** POST /student/diagnosis/sessions */
+export function startDiagnosisSession(body: {
+  subject: string;
+  grade?: string;
+  chapter?: string;
+  maxQuestions?: number;
+}): DiagnosisNextStateDto {
+  const subject = DIAGNOSIS_BANKS[body.subject] ? body.subject : '数学';
+  const maxQuestions = body.maxQuestions && body.maxQuestions > 0 ? body.maxQuestions : 8;
+  const created: StoredDiagnosisSession = {
+    id: state.nextDiagnosisSessionId++,
+    studentId: D.ME_STUDENT.id,
+    studentName: D.ME_STUDENT.name,
+    subject,
+    status: 'in_progress',
+    maxQuestions,
+    startedAt: new Date().toISOString(),
+    completedAt: null,
+    history: [],
+    lastFeedback: null,
+  };
+  state.diagnosisSessions.push(created);
+  save();
+  return buildNextState(created);
+}
+
+/** GET /student/diagnosis/sessions/:id/state */
+export function getDiagnosisState(id: number): DiagnosisNextStateDto {
+  const sess = state.diagnosisSessions.find((s) => s.id === id);
+  if (!sess) throw new StoreError(4040, '诊断会话不存在');
+  return buildNextState(sess);
+}
+
+/** POST /student/diagnosis/sessions/:id/answer */
+export function submitDiagnosisAnswer(
+  id: number,
+  body: { questionId: number; response: AnswerResponse; timeSpentSec?: number },
+): DiagnosisNextStateDto {
+  const sess = state.diagnosisSessions.find((s) => s.id === id);
+  if (!sess) throw new StoreError(4040, '诊断会话不存在');
+  if (sess.status !== 'in_progress') throw new StoreError(4502, '该诊断会话已收敛结束');
+  const bank = DIAGNOSIS_BANKS[sess.subject] ?? DIAGNOSIS_BANKS['数学'];
+  const currentQ = bank.questions[sess.history.length];
+  if (!currentQ || currentQ.questionId !== body.questionId) {
+    throw new StoreError(4000, '作答题目与当前诊断节点不匹配');
+  }
+
+  const isCorrect = judgeMockDiagQuestion(currentQ, body.response);
+  sess.history.push({
+    step: sess.history.length + 1,
+    questionId: currentQ.questionId,
+    kpNodeId: currentQ.kpNodeId,
+    kpCode: currentQ.kpCode,
+    kpName: currentQ.kpName,
+    isCorrect,
+    timeSpentSec: body.timeSpentSec ?? 16,
+  });
+  sess.lastFeedback = {
+    questionId: currentQ.questionId,
+    isCorrect,
+    correctAnswer: currentQ.expectedAnswer,
+    analysisLatex: currentQ.explainLatex,
+  };
+
+  // 3 步自适应收敛演进：第 3 题或达到题量上限自动收敛结束
+  if (sess.history.length >= bank.questions.length || sess.history.length >= sess.maxQuestions) {
+    sess.status = 'completed';
+    sess.completedAt = new Date().toISOString();
+  }
+  save();
+  return buildNextState(sess);
+}
+
+/** GET /student/diagnosis/sessions/:id/report */
+export function getDiagnosisReport(id: number): DiagnosisReportDto {
+  const sess = state.diagnosisSessions.find((s) => s.id === id);
+  if (!sess) throw new StoreError(4040, '诊断报告不存在');
+  return buildDiagnosisReportFromHistory({
+    sessionId: sess.id,
+    studentId: sess.studentId,
+    studentName: sess.studentName,
+    subject: sess.subject,
+    maxQuestions: sess.maxQuestions,
+    startedAt: sess.startedAt,
+    completedAt: sess.completedAt,
+    status: sess.status,
+    history: sess.history,
+  });
+}
+
+/** POST /handouts/pdf */
+export function generateHandoutPdf(body: GenerateHandoutReq): HandoutPdfResultDto {
+  const paperSize = body.paperSize === 'B5' ? 'B5' : 'A4';
+  if (body.kind === 'diagnosis_report') {
+    const sess = state.diagnosisSessions.find((s) => s.id === body.diagnosisSessionId);
+    if (!sess) throw new StoreError(4040, '诊断会话不存在');
+    const filename = `鲸云Graph-CAT断点诊断报告-${sess.subject}-${sess.id}-${paperSize}.pdf`;
+    return {
+      downloadUrl: buildMockPdfDataUrl(`Jingyun Graph-CAT Diagnosis Report #${sess.id}`),
+      ossKey: `handouts/diagnosis/${sess.id}-${paperSize}.pdf`,
+      filename,
+      pageCount: 4,
+      kind: 'diagnosis_report',
+      paperSize,
+      qrAnchorCode: `JY-DIAG-${sess.id}-${paperSize}`,
+    };
+  }
+  const subj = body.subject?.trim() || '全学科';
+  const filename = `鲸云专属错题周清册-${subj}-${paperSize}.pdf`;
+  return {
+    downloadUrl: buildMockPdfDataUrl(`Jingyun Wrong Booklet ${subj} ${paperSize}`),
+    ossKey: `handouts/wrong-book/${D.ME_STUDENT.id}-${paperSize}.pdf`,
+    filename,
+    pageCount: Math.max(2, Math.ceil(state.wrongBook.filter((w) => w.status === 'open').length / 2)),
+    kind: body.kind,
+    paperSize,
+    qrAnchorCode: `JY-WB-${D.ME_STUDENT.id}-${paperSize}`,
+  };
 }
