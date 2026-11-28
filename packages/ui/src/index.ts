@@ -51,6 +51,13 @@ export {
   type FigureSrcResolver,
 } from './oss';
 export { MockBadge, type MockBadgeProps } from './MockBadge';
+export { ChangePasswordModal, type ChangePasswordModalProps } from './ChangePasswordModal';
+export {
+  createTokenStore,
+  createAutoRefreshFetch,
+  purgeStaleMockWorker,
+  type PortalTokenStore,
+} from './portal-runtime';
 export {
   DualModeLessonPlayer,
   SLIDE_TEMPLATE_LABELS,

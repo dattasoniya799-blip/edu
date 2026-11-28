@@ -9,7 +9,7 @@ import { clearAccountDisabled, markAccountDisabled, markPasswordReset } from '..
 import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import { TeacherInputDto, TeacherListQueryDto } from './admin.dto';
-import { num, profileField } from './helpers';
+import { num, profileField } from '../common/helpers';
 
 type UserRow = {
   id: bigint;

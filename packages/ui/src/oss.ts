@@ -33,6 +33,11 @@ function isLoadable(ossKey: string): boolean {
   return /^(https?:|data:|blob:)/.test(ossKey);
 }
 
+/** 默认解析:ossKey 本身就是可直接加载的 URL(http/https/data/blob)才取,否则占位 */
+export function defaultResolveSrc(ossKey: string): string | null {
+  return isLoadable(ossKey) ? ossKey : null;
+}
+
 /** mock 下没有真实对象存储:生成一张占位 SVG(data URL),让插图「真实可见」而非占位框 */
 function mockPlaceholder(ossKey: string): string {
   const name = (ossKey.split('/').pop() ?? ossKey).slice(0, 28);

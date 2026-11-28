@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AssignmentKind, CourseDto, LessonDto, MasteryItemDto } from '@jingyun/contracts';
-import { daysAgoUtc, dec, iso, num, round2, utcDayStart } from '../admin/helpers';
+import { daysAgoUtc, dec, iso, num, round2, utcDayStart } from '../common/helpers';
 import { latestOpenSessions } from '../common/session-lookup';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { AssignmentService } from '../assignment/assignment.service';

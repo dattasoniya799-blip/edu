@@ -11,7 +11,7 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import { num } from '../src/admin/helpers';
+import { num } from '../src/common/helpers';
 import { loadAiConfigJson } from '../src/ai/config-loader';
 import { MOCK_ECHO_TAIL_PREFIX, MOCK_ECHO_TAIL_TRIGGER, MOCK_META_LEAK_TRIGGER } from '../src/ai/llm/providers/mock.provider';
 import { createApp, raw } from './fixtures/setup';

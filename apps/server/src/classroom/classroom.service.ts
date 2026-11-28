@@ -20,7 +20,7 @@ import type {
   SessionStatus,
   UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
-import { dec, num } from '../admin/helpers';
+import { dec, num } from '../common/helpers';
 import { QaService } from '../ai/features/qa.service';
 import { AssignmentService } from '../assignment/assignment.service';
 import { AttemptService } from '../attempt/attempt.service';

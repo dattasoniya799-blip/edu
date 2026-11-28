@@ -24,7 +24,7 @@ import type {
   StudentKpHubDto,
   UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
-import { iso, num } from '../admin/helpers';
+import { iso, num } from '../common/helpers';
 import { normalizeBlank } from '../attempt/attempt.service';
 import type { JwtUser } from '../auth/auth.service';
 import { FEATURE_DUAL_CLASSROOM } from '../features/feature-catalog';

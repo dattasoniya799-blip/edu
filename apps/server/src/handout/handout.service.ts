@@ -29,7 +29,7 @@ import { existsSync } from 'fs';
 import { readdir, readFile, stat, unlink } from 'fs/promises';
 import type Redis from 'ioredis';
 import { basename, join, resolve, sep } from 'path';
-import { num } from '../admin/helpers';
+import { num } from '../common/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { getJwtSecret } from '../common/env-assert';
 import { getInFlightHomeworkQuestionIds } from '../lecture/in-flight-homework.util';

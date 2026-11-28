@@ -2,7 +2,7 @@ import { HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/commo
 import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
 import type { KpNodeMetaDto, RubricStep, UnifiedLessonScriptDto } from '@jingyun/contracts';
-import { num } from '../../admin/helpers';
+import { num } from '../../common/helpers';
 import type { JwtUser } from '../../auth/auth.service';
 import { getInFlightHomeworkQuestionIds } from '../../lecture/in-flight-homework.util';
 import { PrismaService } from '../../prisma/prisma.service';

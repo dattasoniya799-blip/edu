@@ -2,10 +2,10 @@
  * 学生端外壳(平板横屏 1180×820):顶部 logo + 胶囊 Tab(激活 = primary 实底白字)
  * 触控目标 ≥ 44px;按 MVP 裁剪:无学分/连续天数(激励体系延后)
  */
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { NavLink, Navigate, Outlet } from 'react-router-dom';
-import { Button, Modal, useToast } from '@jingyun/ui';
-import { api, errorMessage } from '../api';
+import { ChangePasswordModal, useToast } from '@jingyun/ui';
+import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { Stage } from '../Stage';
 
@@ -22,63 +22,9 @@ export function Shell() {
   const { me, ready, logout } = useAuth();
   const { toast } = useToast();
   const [pwdOpen, setPwdOpen] = useState(false);
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwdError, setPwdError] = useState<string | null>(null);
-  const [pwdSaving, setPwdSaving] = useState(false);
 
   if (!ready) return <Stage><div className="flex flex-1 items-center justify-center text-ink-3">加载中…</div></Stage>;
   if (!me) return <Navigate to="/login" replace />;
-
-  const openPwdModal = () => {
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPwdError(null);
-    setPwdOpen(true);
-  };
-
-  const closePwdModal = () => {
-    if (pwdSaving) return;
-    setPwdOpen(false);
-    setPwdError(null);
-  };
-
-  const submitPassword = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (pwdSaving) return;
-    if (!oldPassword) {
-      setPwdError('请输入原密码');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPwdError('新密码至少需要 8 位字符');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwdError('两次输入的新密码不一致');
-      return;
-    }
-    if (newPassword === oldPassword) {
-      setPwdError('新密码不能与原密码相同');
-      return;
-    }
-    setPwdSaving(true);
-    setPwdError(null);
-    try {
-      await api.put('/me/password', { body: { oldPassword, newPassword } });
-      setPwdOpen(false);
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      toast('密码修改成功', { variant: 'success' });
-    } catch (err) {
-      setPwdError(errorMessage(err, '修改密码失败,请检查原密码是否正确'));
-    } finally {
-      setPwdSaving(false);
-    }
-  };
 
   return (
     <Stage>
@@ -108,7 +54,7 @@ export function Shell() {
             {me.name.slice(-1)}
           </div>
           {me.name}
-          <button type="button" className="min-h-touch px-2 text-xs text-ink-3 hover:text-primary" onClick={openPwdModal}>
+          <button type="button" className="min-h-touch px-2 text-xs text-ink-3 hover:text-primary" onClick={() => setPwdOpen(true)}>
             修改密码
           </button>
           <button type="button" className="min-h-touch px-2 text-xs text-ink-3 hover:text-primary" onClick={logout}>
@@ -120,69 +66,17 @@ export function Shell() {
         <Outlet />
       </div>
 
-      <Modal
+      <ChangePasswordModal
         open={pwdOpen}
-        title="修改密码"
-        onClose={closePwdModal}
-        footer={
-          <>
-            <Button className="min-h-touch" disabled={pwdSaving} onClick={closePwdModal}>取消</Button>
-            <Button
-              variant="primary"
-              className="min-h-touch"
-              loading={pwdSaving}
-              disabled={pwdSaving || !oldPassword || !newPassword || !confirmPassword}
-              onClick={() => void submitPassword()}
-            >
-              确认修改
-            </Button>
-          </>
-        }
-      >
-        <form className="flex flex-col gap-3.5" onSubmit={(e) => void submitPassword(e)}>
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-ink" htmlFor="stu-old-pwd">原密码</label>
-            <input
-              id="stu-old-pwd"
-              type="password"
-              value={oldPassword}
-              onChange={(e) => { setOldPassword(e.target.value); setPwdError(null); }}
-              placeholder="请输入当前密码"
-              autoComplete="current-password"
-              className="min-h-touch w-full rounded-[10px] border-[1.5px] border-line bg-card px-3.5 text-sm text-ink outline-none transition-colors focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-ink" htmlFor="stu-new-pwd">新密码</label>
-            <input
-              id="stu-new-pwd"
-              type="password"
-              value={newPassword}
-              onChange={(e) => { setNewPassword(e.target.value); setPwdError(null); }}
-              placeholder="至少 8 位字符"
-              autoComplete="new-password"
-              className="min-h-touch w-full rounded-[10px] border-[1.5px] border-line bg-card px-3.5 text-sm text-ink outline-none transition-colors focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-ink" htmlFor="stu-confirm-pwd">确认新密码</label>
-            <input
-              id="stu-confirm-pwd"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => { setConfirmPassword(e.target.value); setPwdError(null); }}
-              placeholder="请再次输入新密码"
-              autoComplete="new-password"
-              className="min-h-touch w-full rounded-[10px] border-[1.5px] border-line bg-card px-3.5 text-sm text-ink outline-none transition-colors focus:border-primary"
-            />
-          </div>
-          {pwdError && (
-            <div role="alert" className="rounded-[9px] bg-red-soft px-3.5 py-2 text-xs text-red">
-              {pwdError}
-            </div>
-          )}
-        </form>
-      </Modal>
+        onClose={() => setPwdOpen(false)}
+        touchFriendly
+        onSubmitPassword={(oldPassword, newPassword) => api.put('/me/password', { body: { oldPassword, newPassword } })}
+        onSuccess={() => {
+          setPwdOpen(false);
+          toast('密码已修改,请使用新密码重新登录', { variant: 'success' });
+          logout();
+        }}
+      />
     </Stage>
   );
 }

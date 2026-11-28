@@ -1,24 +1,49 @@
-import { defineConfig, loadEnv } from 'vite';
-import react from '@vitejs/plugin-react';
+import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// VITE_USE_MOCK=false 时,/api 代理到 A1 后端(默认 http://localhost:3000,可用 VITE_API_TARGET 覆盖,如 :3200)
+const stripProdMockSw = (useMock: boolean): Plugin => ({
+  name: 'jingyun-strip-prod-mock-sw',
+  apply: 'build',
+  closeBundle() {
+    if (useMock) return;
+    try {
+      unlinkSync(path.resolve(__dirname, 'dist/mockServiceWorker.js'));
+    } catch {
+      /* ignore if already absent */
+    }
+  },
+});
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, '');
+  const useMock = env.VITE_USE_MOCK === 'true';
   return {
-    // 生产可通过 VITE_BASE 指定子路径部署(如 /admin/),使三端能同托管在 80 端口下不同路径,
-    // 规避国内网络对 8081/8082 等非标准端口的拦截。默认 '/'(独立域名/端口时不受影响)。
     base: process.env.VITE_BASE || '/',
-    plugins: [react()],
+    plugins: [react(), stripProdMockSw(useMock)],
     resolve: {
       alias: {
         '@jingyun/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
         '@jingyun/ui': path.resolve(__dirname, '../../packages/ui/src/index.ts'),
       },
       dedupe: ['react', 'react-dom'],
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('/node_modules/katex/')) return 'vendor-katex';
+            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router')) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       port: 5173,

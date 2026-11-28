@@ -7,8 +7,7 @@
  * 解析按 resolveSrc 自身的缓存语义复用(见 oss.ts resolveOssUrlAsync 的 ossKey 缓存)。
  */
 import { useEffect, useRef, useState } from 'react';
-import { defaultResolveSrc } from './QuestionFigure';
-import { evictViewUrlCacheKey, type FigureSrcResolver } from './oss';
+import { defaultResolveSrc, evictViewUrlCacheKey, type FigureSrcResolver } from './oss';
 
 function isThenable(v: unknown): v is Promise<string | null> {
   return !!v && typeof (v as { then?: unknown }).then === 'function';

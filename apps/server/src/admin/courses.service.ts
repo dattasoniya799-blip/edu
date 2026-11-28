@@ -7,7 +7,7 @@ import { CourseInputDto, CourseListQueryDto } from './admin.dto';
 
 /** 单课程在册人数上限(2026-09-02 走查 D-6 拍板:不按班型限人,统一 ≤ 100) */
 export const COURSE_ROSTER_MAX = 100;
-import { dec, iso, num, round2, utcDayStart } from './helpers';
+import { dec, iso, num, round2, utcDayStart } from '../common/helpers';
 
 export interface RosterItem {
   studentId: number;

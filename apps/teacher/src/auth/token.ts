@@ -1,12 +1,5 @@
-/** token 存内存 + localStorage(任务卡 B1 要求) */
-const KEY = 'jingyun.teacher.token';
+/** token 存内存 + localStorage(同步保存 refreshToken 供 401 单飞静默续期) */
+import { createTokenStore } from '@jingyun/ui';
 
-let token: string | null = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-
-export const getToken = (): string | null => token;
-
-export function setToken(t: string | null): void {
-  token = t;
-  if (t) localStorage.setItem(KEY, t);
-  else localStorage.removeItem(KEY);
-}
+export const tokenStore = createTokenStore('jingyun.teacher.token', 'jingyun.teacher.refresh_token');
+export const { getToken, setToken, getRefreshToken, setRefreshToken, clearTokens } = tokenStore;

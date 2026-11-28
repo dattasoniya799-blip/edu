@@ -7,7 +7,7 @@ import type {
   GradingItemDto,
   RubricStep,
 } from '@jingyun/contracts';
-import { dec, num, round1 } from '../admin/helpers';
+import { dec, num, round1 } from '../common/helpers';
 import {
   AssignmentAnchor,
   ownedAssignmentIds,
