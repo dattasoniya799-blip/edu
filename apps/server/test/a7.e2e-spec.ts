@@ -13,7 +13,7 @@
 import { INestApplication } from '@nestjs/common';
 import Redis from 'ioredis';
 import request from 'supertest';
-import { num, periodOf, round4 } from '../src/admin/helpers';
+import { num, periodOf, round4 } from '../src/common/helpers';
 import { CompanionService } from '../src/ai/features/companion.service';
 import { DiagnosisService } from '../src/ai/features/diagnosis.service';
 import { LlmPreGradeGateway, PRE_GRADE_OUTPUT_SCHEMA } from '../src/ai/features/pre-grading.gateway';

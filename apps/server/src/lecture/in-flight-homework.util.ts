@@ -1,5 +1,5 @@
 import type { QuestionFigure } from '@jingyun/contracts';
-import { num } from '../admin/helpers';
+import { num } from '../common/helpers';
 import type { PrismaService } from '../prisma/prisma.service';
 
 async function collectProtectedQuestionIds(

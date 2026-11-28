@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CourseDto } from '@jingyun/contracts';
-import { dec, iso, num, round2, utcDayStart } from '../admin/helpers';
+import { dec, iso, num, round2, utcDayStart } from '../common/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 

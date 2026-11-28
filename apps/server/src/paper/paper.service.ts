@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PageResp, PaperDto } from '@jingyun/contracts';
-import { num } from '../admin/helpers';
+import { num } from '../common/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_PAPER_ASSIGNED } from '../course/business.exception';
 import { PrismaService } from '../prisma/prisma.service';

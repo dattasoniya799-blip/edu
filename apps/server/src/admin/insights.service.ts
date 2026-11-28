@@ -6,7 +6,7 @@ import type { JwtUser } from '../auth/auth.service';
 import { AuthService } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiQuotaInputDto, PageQueryDto, SettingsInputDto } from './admin.dto';
-import { dayKey, daysAgoUtc, dec, iso, num, periodOf, round2, round4, utcDayStart, utcMonthStart } from './helpers';
+import { dayKey, daysAgoUtc, dec, iso, num, periodOf, round2, round4, utcDayStart, utcMonthStart } from '../common/helpers';
 
 const FEATURE_LABELS: Record<string, string> = {
   class_companion: '课堂伴学',

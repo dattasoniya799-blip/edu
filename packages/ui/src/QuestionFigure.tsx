@@ -8,14 +8,10 @@
  */
 import type { QuestionFigure } from '@jingyun/contracts';
 import { OssImage } from './OssImage';
-import type { FigureSrcResolver } from './oss';
+import { defaultResolveSrc, type FigureSrcResolver } from './oss';
 
+export { defaultResolveSrc };
 export type FigureTarget = NonNullable<QuestionFigure['anchor']>['target'];
-
-/** 默认解析:ossKey 本身就是可直接加载的 URL(http/https/data/blob)才取,否则占位 */
-export function defaultResolveSrc(ossKey: string): string | null {
-  return /^(https?:|data:|blob:)/.test(ossKey) ? ossKey : null;
-}
 
 /** 取归属于某锚点的插图(按 position 升序);ref 省略=不限,传入则精确匹配(选项 label / rubric step) */
 export function selectFigures(

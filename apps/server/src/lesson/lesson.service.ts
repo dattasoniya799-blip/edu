@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { LessonDto, LessonSegmentDto } from '@jingyun/contracts';
-import { iso, num } from '../admin/helpers';
+import { iso, num } from '../common/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { latestOpenSessions } from '../common/session-lookup';
 import { BizException, ERR_LESSON_CHECKLIST } from '../course/business.exception';

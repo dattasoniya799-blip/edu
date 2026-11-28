@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import { StudentInputDto, StudentListQueryDto } from './admin.dto';
 import { COURSE_ROSTER_MAX } from './courses.service';
-import { daysAgoUtc, num, profileField } from './helpers';
+import { daysAgoUtc, num, profileField } from '../common/helpers';
 
 @Injectable()
 export class StudentsService {

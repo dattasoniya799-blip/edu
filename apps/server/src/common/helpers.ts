@@ -1,4 +1,4 @@
-/** A2 · 纯工具函数:BigInt/Decimal/Date → API 视图类型;UTC 时间窗口 */
+/** 跨模块纯工具函数:BigInt/Decimal/Date → API 视图类型;UTC 时间窗口 */
 
 /** BigInt → number(API 契约里 id 一律 number) */
 export const num = (v: bigint | number): number => Number(v);

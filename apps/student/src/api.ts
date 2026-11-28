@@ -8,8 +8,8 @@
  *      （`ReadableStream` 增量解码无法走仅解析 JSON 响应体的 `createClient`，但请求体严格复用契约 `AiQaRequestDto`）。
  */
 import { ApiError, createClient, ERROR_CODES, type AiQaRequestDto } from '@jingyun/contracts';
-import { resolveOssUrlAsync, type FigureSrcResolver } from '@jingyun/ui';
-import { clearTokens, getRefreshToken, getToken, setRefreshToken, setToken } from './auth/token';
+import { createAutoRefreshFetch, resolveOssUrlAsync, type FigureSrcResolver } from '@jingyun/ui';
+import { getToken, tokenStore } from './auth/token';
 
 let unauthorizedHandler: () => void = () => {};
 
@@ -18,61 +18,10 @@ export function setUnauthorizedHandler(fn: () => void): void {
   unauthorizedHandler = fn;
 }
 
-const rawRefreshClient = createClient({
-  fetchImpl: (...args: Parameters<typeof fetch>) => fetch(...args),
+const fetchWithAutoRefresh = createAutoRefreshFetch({
+  store: tokenStore,
+  onUnauthorized: () => unauthorizedHandler(),
 });
-
-let refreshInFlight: Promise<string | null> | null = null;
-
-function isRefreshBypassPath(url: string): boolean {
-  return /\/api\/v1\/auth(?:\/|$|\?)/.test(url) || /\/api\/v1\/me\/password(?:\/|$|\?)/.test(url);
-}
-
-/**
- * 单飞刷新 accessToken:并发 401 共享同一个 POST /api/v1/auth/refresh Promise,
- * 成功后回写新 accessToken/refreshToken;失败返回 null 由调用方统一清态跳登录。
- */
-async function tryRefreshAccessToken(): Promise<string | null> {
-  if (refreshInFlight) return refreshInFlight;
-  const rt = getRefreshToken();
-  if (!rt) return null;
-  refreshInFlight = (async () => {
-    try {
-      const r = await rawRefreshClient.post('/auth/refresh', { body: { refreshToken: rt } });
-      if (!r.data?.accessToken) return null;
-      setToken(r.data.accessToken);
-      if (r.data.refreshToken) setRefreshToken(r.data.refreshToken);
-      return r.data.accessToken;
-    } catch {
-      return null;
-    } finally {
-      refreshInFlight = null;
-    }
-  })();
-  return refreshInFlight;
-}
-
-async function fetchWithAutoRefresh(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-  const res = await fetch(input, init);
-  if (res.status !== 401 || isRefreshBypassPath(url)) return res;
-
-  const nextToken = await tryRefreshAccessToken();
-  if (!nextToken) {
-    clearTokens();
-    unauthorizedHandler();
-    return res;
-  }
-
-  const nextHeaders = new Headers(init?.headers);
-  nextHeaders.set('Authorization', `Bearer ${nextToken}`);
-  const retried = await fetch(input, { ...init, headers: nextHeaders });
-  if (retried.status === 401) {
-    clearTokens();
-    unauthorizedHandler();
-  }
-  return retried;
-}
 
 export const api = createClient({
   getToken,

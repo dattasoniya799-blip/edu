@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { round1 } from '../../admin/helpers';
+import { round1 } from '../../common/helpers';
 import type {
   AiGateway,
   PreGradeContext,

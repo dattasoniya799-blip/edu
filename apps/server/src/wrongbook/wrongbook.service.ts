@@ -7,7 +7,7 @@ import type {
   WrongBookItemDto,
 } from '@jingyun/contracts';
 import { createEmptyCard, fsrs, Rating, State, type Card } from 'ts-fsrs';
-import { dec, iso, num } from '../admin/helpers';
+import { dec, iso, num } from '../common/helpers';
 import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_WRONG_NOT_REDOABLE } from '../grading/business.exception';

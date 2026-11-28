@@ -1,4 +1,4 @@
-import { num } from '../admin/helpers';
+import { num } from './helpers';
 import type { TenantClient } from '../prisma/prisma.service';
 
 /**

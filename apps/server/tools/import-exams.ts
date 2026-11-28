@@ -23,7 +23,7 @@
  *   - POST /questions 存为草稿,需再 POST /questions/{id}/publish 入库(published)。
  * 幂等: 登录后分页拉取全库题目建 stemLatex 全等索引,命中即跳过(命中 draft 则补发布)。
  *   历史教训: 旧版用 keyword=<题干前18字> contains 检索去重,LaTeX 题干检索不可靠,
- *   重跑会大量漏判重复造成重复入库——全等索引才是可靠幂等。配套 cleanup-exam-dups.ts 清历史重复。
+ *   重跑会大量漏判重复造成重复入库——全等索引才是可靠幂等。
  */
 import * as fs from 'fs';
 import * as path from 'path';

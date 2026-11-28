@@ -9,7 +9,7 @@ import type {
   QuestionOptionDto,
   QuestionType,
 } from '@jingyun/contracts';
-import { dec, iso, num, round1 } from '../admin/helpers';
+import { dec, iso, num, round1 } from '../common/helpers';
 import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';
 import { FeatureGateService } from '../features/feature-gate.service';
