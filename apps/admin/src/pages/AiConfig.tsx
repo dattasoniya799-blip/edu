@@ -32,8 +32,8 @@ function validateConfig(form: ConfigForm): Record<string, string> {
   const errs: Record<string, string> = {};
   if (!form.baseUrl.trim()) errs.baseUrl = '请填写 Base URL';
   if (!form.model.trim()) errs.model = '请填写模型名';
-  if (!Number.isInteger(form.concurrency) || form.concurrency < 1 || form.concurrency > 100)
-    errs.concurrency = '并发上限须为 1–100 的整数';
+  if (!Number.isInteger(form.concurrency) || form.concurrency < 1 || form.concurrency > 64)
+    errs.concurrency = '并发上限须为 1–64 的整数';
   return errs;
 }
 
@@ -184,9 +184,9 @@ export function AiConfig() {
                     onChange={(e) => setForm((f) => ({ ...f, apiKey: e.target.value }))}
                   />
                 </Field>
-                <Field label="全局并发上限(1–100)" error={errors.concurrency}>
+                <Field label="全局并发上限(1–64)" error={errors.concurrency}>
                   <TextInput
-                    type="number" min={1} max={100}
+                    type="number" min={1} max={64}
                     value={form.concurrency}
                     onChange={(e) => setForm((f) => ({ ...f, concurrency: Number(e.target.value) }))}
                   />

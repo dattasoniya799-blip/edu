@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { PageResp, PaperDto } from '@jingyun/contracts';
 import { num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
@@ -63,11 +64,36 @@ export class PaperService {
   async list(q: PaperListQueryDto): Promise<PageResp<PaperDto>> {
     const page = q.page ?? 1;
     const size = q.size ?? 20;
-    const where = {
+
+    // 排除系统/学生自发衍生的单人练习卷(wrong_redo / review / 自动生成的「订正 · ...」卷及学生账号创建的卷)，
+    // 防止错题重练卷、记忆复考卷、自动订正卷淹没教师组卷库。
+    const studentCreators = await this.prisma.client.user.findMany({
+      where: { role: 'student' },
+      select: { id: true },
+    });
+    const studentCreatorIds = studentCreators.map((u) => u.id);
+    const systemGeneratedExclusions: Prisma.PaperWhereInput[] = [
+      { assignments: { some: { kind: { in: ['wrong_redo', 'review'] } } } },
+      {
+        name: { startsWith: '订正 · ' },
+        assignments: {
+          some: { kind: 'correction' },
+          none: { kind: { in: ['homework', 'in_class', 'consolidation'] } },
+        },
+        segments: { none: {} },
+        contentPacks: { none: {} },
+      },
+      ...(studentCreatorIds.length > 0 ? [{ creatorId: { in: studentCreatorIds } }] : []),
+    ];
+
+    const where: Prisma.PaperWhereInput = {
+      NOT: systemGeneratedExclusions,
       ...(q.type ? { type: q.type } : {}),
       ...(q.status ? { status: q.status } : {}),
       // kpNodeId:卷内任一题带该知识点标注
-      ...(q.kpNodeId != null ? { questions: { some: { question: { tags: { some: { nodeId: BigInt(q.kpNodeId) } } } } } } : {}),
+      ...(q.kpNodeId != null
+        ? { questions: { some: { question: { tags: { some: { nodeId: BigInt(q.kpNodeId) } } } } } }
+        : {}),
     };
     if (q.subject) {
       // 学科是聚合值(众数),不能直接 where;先按「卷内含该学科题」缩小候选,再在内存按聚合结果精确过滤后分页。

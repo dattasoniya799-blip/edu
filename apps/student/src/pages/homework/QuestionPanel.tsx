@@ -4,7 +4,7 @@
  */
 import { useId, useState, type ChangeEvent } from 'react';
 import type { AnswerResponse } from '@jingyun/contracts';
-import { MathInput, QuestionFigures, Tag, TexText } from '@jingyun/ui';
+import { MathInput, OssImage, QuestionFigures, Tag, TexText } from '@jingyun/ui';
 import { resolveFigureSrc } from '../../api';
 import type { ItemState } from './machine';
 import type { AttemptQuestionView } from './types';
@@ -34,7 +34,9 @@ export interface QuestionPanelProps {
 }
 
 export function QuestionPanel({ q, item, draft, onDraft, redoKind, onUploadPhoto, preGrade = false }: QuestionPanelProps) {
-  const locked = item.response != null;
+  // 客观已判分题目确认后锁定(防揭晓答案后改选);解答题与待批改公式填空(!judged)在交卷前允许重传清晰照片或修订公式
+  const unjudged = q.type === 'solution' || (item.feedback != null && !item.feedback.judged);
+  const locked = item.response != null && !unjudged;
   return (
     <div className="rounded-lg border border-line bg-card p-5 shadow-card">
       <div className="mb-3 flex items-center gap-1.5">
@@ -124,7 +126,11 @@ function BlankInputs({ q, item, draft, onDraft, locked }: QuestionPanelProps & {
   const blanks = Math.max(1, (q.stemLatex.match(/_{3,}|＿{2,}/g) ?? []).length);
   const texts = locked
     ? item.response && 'texts' in item.response ? item.response.texts : []
-    : draft && 'texts' in draft ? draft.texts : [];
+    : draft && 'texts' in draft
+      ? draft.texts
+      : item.response && 'texts' in item.response
+        ? item.response.texts
+        : [];
   const setBlank = (i: number, v: string) => {
     const next = Array.from({ length: blanks }, (_, j) => (j === i ? v : texts[j] ?? ''));
     onDraft(next.some((t) => t.trim() !== '') ? { texts: next } : null);
@@ -148,14 +154,15 @@ function BlankInputs({ q, item, draft, onDraft, locked }: QuestionPanelProps & {
   );
 }
 
-// ---------------- 解答题:拍照真上传(sts+PUT 经注入回调;纸上作答 → 拍照上传兜底) ----------------
+// ---------------- 解答题:拍照真上传(sts+PUT 经注入回调;纸上作答 → 拍照/相册上传兜底) ----------------
 function SolutionPad({ item, draft, onDraft, locked, onUploadPhoto, preGrade }: Pick<QuestionPanelProps, 'item' | 'draft' | 'onDraft' | 'onUploadPhoto'> & { locked: boolean; preGrade: boolean }) {
   const inputId = useId();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const photoKey = locked
-    ? item.response && 'photoOssKey' in item.response ? item.response.photoOssKey : null
-    : draft && 'photoOssKey' in draft ? draft.photoOssKey : null;
+  const draftPhotoKey = draft && 'photoOssKey' in draft ? draft.photoOssKey : null;
+  const savedPhotoKey = item.response && 'photoOssKey' in item.response ? item.response.photoOssKey : null;
+  const photoKey = locked ? savedPhotoKey : (draftPhotoKey ?? savedPhotoKey);
+  const hasSavedResponse = item.response != null;
 
   // 真上传:sts 取凭证 → PUT 文件字节 → 拿真实 ossKey 写草稿;失败提示且不落假 key。
   const handlePick = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -185,7 +192,6 @@ function SolutionPad({ item, draft, onDraft, locked, onUploadPhoto, preGrade }: 
             id={inputId}
             type="file"
             accept="image/*"
-            capture="environment"
             className="hidden"
             disabled={uploading || !onUploadPhoto}
             onChange={handlePick}
@@ -199,10 +205,10 @@ function SolutionPad({ item, draft, onDraft, locked, onUploadPhoto, preGrade }: 
           >
             <span className="text-xl text-ink-3" aria-hidden>{uploading ? '⏳' : '📷'}</span>
             <span className="text-[13px] text-ink-2">
-              {uploading ? '上传中…' : photoKey ? '重新拍摄' : '拍摄纸质作答并上传'}
+              {uploading ? '上传中…' : photoKey ? '重新上传照片' : '拍摄纸质作答并上传'}
             </span>
             <span className="text-xs text-ink-3">
-              在纸上写完整过程 → 拍照,{preGrade ? 'AI 预批后由老师复核给分' : '由老师批改给分'}
+              在纸上写完整过程 → 拍照或从相册选图,{preGrade ? 'AI 预批后由老师复核给分' : '由老师批改给分'}
             </span>
           </label>
         </>
@@ -213,10 +219,26 @@ function SolutionPad({ item, draft, onDraft, locked, onUploadPhoto, preGrade }: 
         </div>
       )}
       {photoKey && !uploading && (
-        <div className="mt-3 flex min-h-touch items-center gap-2 rounded-md border border-line bg-card px-3.5 text-[13px] text-ink-2">
-          <span aria-hidden>🖼</span>
-          <span className="truncate">已上传作答照片:{photoKey.split('/').pop()}</span>
-          {locked && <Tag tone="violet" className="ml-auto shrink-0">{preGrade ? '待 AI 预批' : '待老师批改'}</Tag>}
+        <div className="mt-3 flex flex-col gap-2.5 rounded-md border border-line bg-card p-3.5 text-[13px] text-ink-2">
+          <div className="flex min-h-touch items-center gap-2">
+            <span aria-hidden>🖼</span>
+            <span className="truncate">
+              {draftPhotoKey && hasSavedResponse ? '待确认新照片:' : '已上传作答照片:'}
+              {photoKey.split('/').pop()}
+            </span>
+            {hasSavedResponse && !draftPhotoKey && (
+              <Tag tone="violet" className="ml-auto shrink-0">{preGrade ? '待 AI 预批' : '待老师批改'}</Tag>
+            )}
+          </div>
+          <div>
+            <OssImage
+              ossKey={photoKey}
+              alt="作答照片预览"
+              resolveSrc={resolveFigureSrc}
+              className="max-h-40 rounded-md border border-line object-contain"
+              compact
+            />
+          </div>
         </div>
       )}
     </div>

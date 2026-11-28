@@ -1,11 +1,18 @@
 /**
  * 知识点双模自学中心（/kp/:nodeId）
  * - 顶部：若 hub.lesson 存在，挂载 <DualModeLessonPlayer />，支持三模切换、三套皮肤与「✋ 举手问小启」SSE 流式追问
- * - 下方：《53》精华导读（aiIntuition / imageSummary / sides / quickCheck）、前置与后续胶囊、原书典例自测卡片
+ * - 下方：《53》精华导读（aiIntuition / imageSummary / sides / quickCheck）、前置与后续胶囊、原书典例真实自测卡片
+ * - 防作弊：学生端 hub.examples 默认不下发标准答案与解析；提交自测后调用 POST /student/kp/{nodeId}/examples/{questionId}/check 揭晓
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { AttemptQuestionView, QuestionAnswer, StudentKpHubDto } from '@jingyun/contracts';
+import {
+  ApiError,
+  type AnswerResponse,
+  type AttemptQuestionView,
+  type QuestionAnswer,
+  type StudentKpHubDto,
+} from '@jingyun/contracts';
 import {
   AnalysisView,
   Button,
@@ -17,8 +24,17 @@ import {
   Tag,
   TexText,
 } from '@jingyun/ui';
-import { api, errorMessage, resolveFigureSrc } from '../../api';
+import { api, errorMessage, resolveFigureSrc, type PostData } from '../../api';
 import { AiHandUpDrawer, type AiHandUpContext } from '../../components/AiHandUpDrawer';
+
+type ExampleCheckResult = PostData<'/student/kp/{nodeId}/examples/{questionId}/check'>;
+
+const TYPE_LABEL: Record<string, string> = {
+  single: '单选题',
+  multi: '多选题',
+  blank: '填空题',
+  solution: '解答题',
+};
 
 function formatCorrectAnswer(a: QuestionAnswer): string {
   if ('choice' in a) return a.choice;
@@ -27,14 +43,94 @@ function formatCorrectAnswer(a: QuestionAnswer): string {
   return a.referenceLatex;
 }
 
-function ExampleSelfCheckCard({ q }: { q: AttemptQuestionView }) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [showAnswer, setShowAnswer] = useState(false);
+function ExampleSelfCheckCard({ nodeId, q }: { nodeId: number; q: AttemptQuestionView }) {
+  const blankCount = useMemo(
+    () => Math.max(1, (q.stemLatex.match(/_{3,}|＿{2,}/g) ?? []).length),
+    [q.stemLatex],
+  );
+
+  const [pickedSingle, setPickedSingle] = useState<string | null>(null);
+  const [pickedMulti, setPickedMulti] = useState<string[]>([]);
+  const [blankTexts, setBlankTexts] = useState<string[]>(() => Array.from({ length: blankCount }, () => ''));
+  const [solutionText, setSolutionText] = useState('');
+
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<ExampleCheckResult | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [dirtyAfterCheck, setDirtyAfterCheck] = useState(false);
+
+  const buildResponse = (): AnswerResponse | undefined => {
+    if (q.type === 'single') return pickedSingle ? { choice: pickedSingle } : undefined;
+    if (q.type === 'multi') return pickedMulti.length > 0 ? { choices: pickedMulti } : undefined;
+    if (q.type === 'blank') {
+      return blankTexts.some((t) => t.trim() !== '') ? { texts: blankTexts } : undefined;
+    }
+    return solutionText.trim() !== '' ? { text: solutionText.trim() } : undefined;
+  };
+
+  const markDirty = () => {
+    if (checkResult != null) setDirtyAfterCheck(true);
+    setCheckError(null);
+  };
+
+  const handleSubmitOrToggle = async () => {
+    if (checking) return;
+    if (checkResult != null && !dirtyAfterCheck) {
+      setExpanded((v) => !v);
+      return;
+    }
+    setChecking(true);
+    setCheckError(null);
+    try {
+      const response = buildResponse();
+      const res = await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
+        params: { nodeId, questionId: q.questionId },
+        body: response ? { response } : {},
+      });
+      setCheckResult(res.data);
+      setDirtyAfterCheck(false);
+      setExpanded(true);
+    } catch (e) {
+      if (e instanceof ApiError && e.httpStatus === 403) {
+        setCheckError('该题在当前待交作业中，交卷出分后可查看解析');
+      } else {
+        setCheckError(errorMessage(e, '核对答案与解析失败，请稍后重试'));
+      }
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const revealedAnswer = checkResult?.correctAnswer ?? q.correctAnswer ?? null;
+  const rightChoices: string[] = useMemo(() => {
+    if (!expanded || !revealedAnswer || dirtyAfterCheck) return [];
+    if ('choice' in revealedAnswer) return [revealedAnswer.choice];
+    if ('choices' in revealedAnswer) return revealedAnswer.choices;
+    return [];
+  }, [expanded, revealedAnswer, dirtyAfterCheck]);
+
+  const chosenLabels = q.type === 'multi' ? pickedMulti : pickedSingle ? [pickedSingle] : [];
+  const analysisFigures = useMemo(() => {
+    const extra = checkResult?.analysisFigures ?? [];
+    if (extra.length > 0) return extra;
+    return q.figures;
+  }, [checkResult, q.figures]);
+
+  const buttonLabel = (() => {
+    if (checkResult != null && !dirtyAfterCheck) {
+      return expanded ? '收起答案与解析' : '查看答案与解析';
+    }
+    if (dirtyAfterCheck) return '重新提交自测';
+    if (q.type === 'solution') return '核对思路与解析';
+    return '提交自测 / 查看解析';
+  })();
 
   return (
     <div className="rounded-lg border border-line bg-card p-4 shadow-card">
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <Tag tone="primary">典例 {q.seq}</Tag>
+        <Tag tone="gray">{TYPE_LABEL[q.type] ?? q.type}</Tag>
         <span className="text-xs text-ink-3">原书经典例题自测</span>
       </div>
 
@@ -43,13 +139,14 @@ function ExampleSelfCheckCard({ q }: { q: AttemptQuestionView }) {
       </div>
       <QuestionFigures figures={q.figures} target="stem" resolveSrc={resolveFigureSrc} />
 
-      {q.options.length > 0 && (
+      {/* 单选 / 多选作答区 */}
+      {(q.type === 'single' || q.type === 'multi') && q.options.length > 0 && (
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {q.options.map((o) => {
-            const isPicked = picked === o.label;
-            const correctChoice = q.correctAnswer && 'choice' in q.correctAnswer ? q.correctAnswer.choice : null;
-            const isRight = showAnswer && correctChoice === o.label;
-            const isWrongPicked = showAnswer && isPicked && correctChoice != null && correctChoice !== o.label;
+            const isPicked = chosenLabels.includes(o.label);
+            const showJudgedStyle = expanded && rightChoices.length > 0 && !dirtyAfterCheck;
+            const isRight = showJudgedStyle && rightChoices.includes(o.label);
+            const isWrongPicked = showJudgedStyle && isPicked && !rightChoices.includes(o.label);
             const cls = isRight
               ? 'border-green bg-green-soft'
               : isWrongPicked
@@ -61,44 +158,145 @@ function ExampleSelfCheckCard({ q }: { q: AttemptQuestionView }) {
               <button
                 key={o.label}
                 type="button"
-                onClick={() => setPicked(o.label)}
+                aria-pressed={isPicked}
                 className={`min-h-touch flex items-center gap-2.5 rounded-[10px] border-[1.5px] px-3.5 py-2 text-left text-[13.5px] transition-all ${cls}`}
+                onClick={() => {
+                  markDirty();
+                  if (q.type === 'single') {
+                    setPickedSingle(o.label);
+                  } else {
+                    setPickedMulti((prev) =>
+                      prev.includes(o.label)
+                        ? prev.filter((x) => x !== o.label)
+                        : [...prev, o.label].sort(),
+                    );
+                  }
+                }}
               >
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill border border-line bg-card text-xs font-bold">
                   {o.label}
                 </span>
-                <TexText src={o.contentLatex} />
+                <span className="min-w-0 flex-1">
+                  <TexText src={o.contentLatex} />
+                  <QuestionFigures
+                    figures={q.figures}
+                    target="option"
+                    anchorRef={o.label}
+                    compact
+                    resolveSrc={resolveFigureSrc}
+                  />
+                </span>
               </button>
             );
           })}
         </div>
       )}
 
+      {/* 填空题作答区 */}
+      {q.type === 'blank' && (
+        <div className="mt-3 flex flex-col gap-2.5">
+          {Array.from({ length: blankCount }, (_, i) => (
+            <div key={i} className="flex items-center gap-2.5">
+              {blankCount > 1 && (
+                <span className="shrink-0 text-xs font-semibold text-ink-3">第 {i + 1} 空</span>
+              )}
+              <input
+                type="text"
+                aria-label={blankCount > 1 ? `典例 ${q.seq} 第 ${i + 1} 空` : `典例 ${q.seq} 填空答案`}
+                value={blankTexts[i] ?? ''}
+                placeholder="输入你的自测答案…"
+                onChange={(e) => {
+                  markDirty();
+                  const val = e.target.value;
+                  setBlankTexts((prev) =>
+                    Array.from({ length: blankCount }, (_, j) => (j === i ? val : prev[j] ?? '')),
+                  );
+                }}
+                className="min-h-touch w-full max-w-[360px] rounded-[10px] border-[1.5px] border-line bg-card px-3.5 text-[13.5px] text-ink outline-none transition-all focus:border-primary"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 解答题独立思考区 */}
+      {q.type === 'solution' && (
+        <div className="mt-3 flex flex-col gap-2">
+          <p className="text-xs text-ink-2">
+            建议先在草稿本独立推演关键步骤，或写下简要切入思路后再点击「核对思路与解析」对照评分要点：
+          </p>
+          <input
+            type="text"
+            aria-label={`典例 ${q.seq} 思路自测`}
+            value={solutionText}
+            placeholder="写下你的核心思路或最终结论（选填）…"
+            onChange={(e) => {
+              markDirty();
+              setSolutionText(e.target.value);
+            }}
+            className="min-h-touch w-full rounded-[10px] border-[1.5px] border-line bg-card px-3.5 text-[13.5px] text-ink outline-none transition-all focus:border-primary"
+          />
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
-          variant={showAnswer ? 'secondary' : 'primary'}
+          variant={checkResult != null && !dirtyAfterCheck && expanded ? 'secondary' : 'primary'}
           className="min-h-touch"
-          aria-expanded={showAnswer}
-          onClick={() => setShowAnswer((v) => !v)}
+          loading={checking}
+          aria-expanded={expanded}
+          onClick={() => void handleSubmitOrToggle()}
         >
-          {showAnswer ? '收起答案与解析' : '核对答案与解析'}
+          {buttonLabel}
         </Button>
       </div>
 
-      {showAnswer && (
+      {checkError && (
+        <div
+          role="alert"
+          className="mt-3 rounded-md border border-orange/40 bg-orange-soft/70 px-3.5 py-2.5 text-[13px] font-medium text-orange"
+        >
+          {checkError}
+        </div>
+      )}
+
+      {expanded && checkResult && !dirtyAfterCheck && (
         <div className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3">
-          {q.correctAnswer != null && (
-            <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
-              标准答案：<TexText src={formatCorrectAnswer(q.correctAnswer)} />
+          {checkResult.judged && checkResult.isCorrect === true && (
+            <div className="rounded-md border border-green/40 bg-green-soft px-3.5 py-2 text-[13px] font-bold text-green">
+              ✓ 自测回答正确！
             </div>
           )}
-          {(q.analysisLatex || q.analysisBriefLatex || q.analysisDetailLatex) && (
+          {checkResult.judged && checkResult.isCorrect === false && (
+            <div className="rounded-md border border-red/40 bg-red-soft px-3.5 py-2 text-[13px] font-bold text-red">
+              ✗ 自测回答有误，请对照下方标准答案与解析订正
+            </div>
+          )}
+          {!checkResult.judged && (
+            <div className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-[13px] font-semibold text-primary">
+              请对照下方标准答案与步骤解析进行自评
+            </div>
+          )}
+
+          {revealedAnswer != null && (
+            <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
+              标准答案：<TexText src={formatCorrectAnswer(revealedAnswer)} />
+            </div>
+          )}
+
+          <QuestionFigures figures={analysisFigures} target="reference" resolveSrc={resolveFigureSrc} />
+
+          {((checkResult.analysisLatex ?? q.analysisLatex)
+            || (checkResult.analysisBriefLatex ?? q.analysisBriefLatex)
+            || (checkResult.analysisDetailLatex ?? q.analysisDetailLatex)) && (
             <AnalysisView
-              brief={q.analysisBriefLatex}
-              normal={q.analysisLatex}
-              detail={q.analysisDetailLatex}
+              brief={checkResult.analysisBriefLatex ?? q.analysisBriefLatex}
+              normal={checkResult.analysisLatex ?? q.analysisLatex}
+              detail={checkResult.analysisDetailLatex ?? q.analysisDetailLatex}
             />
           )}
+
+          <QuestionFigures figures={analysisFigures} target="analysis" resolveSrc={resolveFigureSrc} />
         </div>
       )}
     </div>
@@ -163,7 +361,7 @@ export function KpHubPage() {
 
   if (!hub) {
     return (
-      <div className="mx-auto max-w-[1040px] flex flex-col gap-4">
+      <div className="mx-auto flex max-w-[1040px] flex-col gap-4">
         <Skeleton className="h-24" lines={2} />
         <Skeleton className="h-80" lines={4} />
       </div>
@@ -380,7 +578,7 @@ export function KpHubPage() {
           <h3 className="mb-3 text-[16px] font-extrabold text-ink">《53》原书典例自测</h3>
           <div className="flex flex-col gap-3.5">
             {examples.map((ex) => (
-              <ExampleSelfCheckCard key={ex.questionId} q={ex} />
+              <ExampleSelfCheckCard key={ex.questionId} nodeId={node.id} q={ex} />
             ))}
           </div>
         </section>

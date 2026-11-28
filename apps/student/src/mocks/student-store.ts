@@ -29,6 +29,7 @@ import {
 } from './diagnosis-data';
 import type { AttemptQuestionView, AttemptWithQuestions } from '../pages/homework/types';
 import * as D from './data';
+import * as K from './kp-dual-data';
 
 // ---------- 业务错误(handlers 映射为 HTTP 409/404) ----------
 export class StoreError extends Error {
@@ -50,11 +51,17 @@ interface StoredAttempt {
   answers: StoredAnswer[];
 }
 interface PaperRef { id: number; name: string; questions: { questionId: number; score: number }[] }
+interface StoredReviewCard extends ReviewCardDto {
+  /** 本卡最近一次 FSRS 评分时间（配合真实后端 due <= now || lastReview >= 今日零点 口径） */
+  lastReview?: string | null;
+}
 interface StoredDiagnosisSession {
   id: number;
   studentId: number;
   studentName: string;
   subject: string;
+  grade?: string | null;
+  chapter?: string | null;
   status: 'in_progress' | 'completed';
   maxQuestions: number;
   startedAt: string;
@@ -65,7 +72,7 @@ interface StoredDiagnosisSession {
 interface State {
   attempts: StoredAttempt[];
   wrongBook: WrongBookItemView[];
-  reviewCards: ReviewCardDto[];
+  reviewCards: StoredReviewCard[];
   diagnosisSessions: StoredDiagnosisSession[];
   /** redo / redo-all / review 动态生成的作业与卷面 */
   extraAssignments: AssignmentDto[];
@@ -447,16 +454,25 @@ export function updateWrongCause(questionId: number, cause: ErrorCause): void {
 }
 
 // ---------- FSRS 闪卡 ----------
-/** GET /student/flashcards/today */
+function toPublicReviewCard(c: StoredReviewCard): ReviewCardDto {
+  const { lastReview: _lastReview, ...dto } = c;
+  return {
+    ...dto,
+    ...(dto.options ? { options: dto.options.map((o) => ({ ...o })) } : {}),
+    ...(dto.figures ? { figures: dto.figures.map((f) => ({ ...f })) } : {}),
+  };
+}
+
+/** GET /student/flashcards/today（默认 limit = 15，与真实后端一致） */
 export function todayFlashcards(limit?: number, subject?: string): TodayFlashcardsDto {
   const now = Date.now();
   const dueCards = state.reviewCards.filter(
     (c) => new Date(c.due).getTime() <= now && (!subject || c.subject === subject),
   );
-  const max = limit != null && limit > 0 ? limit : 20;
+  const max = limit != null && limit > 0 ? Math.min(50, limit) : 15;
   return {
     dueCount: dueCards.length,
-    cards: dueCards.slice(0, max).map((c) => ({ ...c })),
+    cards: dueCards.slice(0, max).map(toPublicReviewCard),
   };
 }
 
@@ -467,6 +483,7 @@ export function rateFlashcard(id: number, rating: FlashcardRating): RateFlashcar
   if (!VALID_RATINGS.includes(rating)) throw new StoreError(4000, '无效的评分档位');
   const card = state.reviewCards.find((c) => c.id === id);
   if (!card) throw new StoreError(4040, '闪卡不存在');
+  const reviewedAtIso = new Date().toISOString();
   const base = Math.max(1, card.scheduledDays || 1);
   const scheduledDays =
     rating === 'again' ? 0
@@ -486,32 +503,36 @@ export function rateFlashcard(id: number, rating: FlashcardRating): RateFlashcar
   }
   card.scheduledDays = scheduledDays;
   card.due = nextDue;
+  card.lastReview = reviewedAtIso;
   if (card.questionId != null) {
     for (const w of state.wrongBook) {
       if (w.questionId === card.questionId) w.nextReviewAt = nextDue;
     }
   }
   save();
-  return { card: { ...card }, scheduledDays, nextDue };
+  return { card: toPublicReviewCard(card), scheduledDays, nextDue };
 }
 
-/** POST /student/flashcards/review-assignment */
+/**
+ * POST /student/flashcards/review-assignment
+ * 严格对齐真实后端：仅收集 `due <= now || lastReview >= 今日零点` 的错题复考卡，移除“取全部错题卡”假兜底
+ */
 export function createReviewAssignment(subject?: string): AssignmentDto {
   const now = Date.now();
-  const dueWrongCards = state.reviewCards.filter(
-    (c) =>
-      c.cardKind === 'wrong_question'
-      && c.questionId != null
-      && new Date(c.due).getTime() <= now
-      && (!subject || c.subject === subject),
-  );
-  const fallbackCards = dueWrongCards.length > 0
-    ? dueWrongCards
-    : state.reviewCards.filter(
-        (c) => c.cardKind === 'wrong_question' && c.questionId != null && (!subject || c.subject === subject),
-      );
-  const qids = [...new Set(fallbackCards.map((c) => c.questionId!).filter((id) => !!questionById(id)))];
-  if (qids.length === 0) throw new StoreError(4503, '暂无到期的错题复考卡');
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const todayZeroMs = startOfToday.getTime();
+
+  const eligibleCards = state.reviewCards.filter((c) => {
+    if (c.cardKind !== 'wrong_question' || c.questionId == null) return false;
+    if (subject && c.subject !== subject) return false;
+    const isDue = new Date(c.due).getTime() <= now;
+    const reviewedToday = c.lastReview != null && new Date(c.lastReview).getTime() >= todayZeroMs;
+    return isDue || reviewedToday;
+  });
+
+  const qids = [...new Set(eligibleCards.map((c) => c.questionId!).filter((id) => !!questionById(id)))];
+  if (qids.length === 0) throw new StoreError(4503, '暂无今日到期或已复习的错题复考卡');
 
   const name = `今日记忆复考单 · ${qids.length} 题`;
   const paper: PaperRef = {
@@ -602,6 +623,59 @@ export function canViewExplainer(questionId: number): boolean {
   );
 }
 
+/**
+ * POST /student/kp/:nodeId/examples/:questionId/check
+ * 知识点典例自测判分与解析揭晓；若该题正在学生的 in_progress 作业中则返回 403 防作弊
+ */
+export function checkKpExample(
+  nodeId: number,
+  questionId: number,
+  response?: AnswerResponse,
+) {
+  const hub = K.getKpHubMock(nodeId, 'student');
+  if (!hub) throw new StoreError(4040, '知识点不存在');
+  const ex = K.getRawKpExampleMock(nodeId, questionId);
+  if (!ex) throw new StoreError(4040, '典例题目不存在');
+
+  const inActiveHomework = state.attempts.some(
+    (at) => at.status === 'in_progress' && at.answers.some((a) => a.questionId === questionId),
+  );
+  if (inActiveHomework) {
+    throw new StoreError(4030, '该题在当前待交作业中，交卷出分后可查看解析');
+  }
+
+  let judged = false;
+  let isCorrect: boolean | null = null;
+  if (response && ex.type !== 'solution') {
+    const ans = ex.expectedAnswer;
+    if (ex.type === 'single' && 'choice' in response && 'choice' in ans) {
+      judged = true;
+      isCorrect = response.choice === ans.choice;
+    } else if (ex.type === 'multi' && 'choices' in response && 'choices' in ans) {
+      judged = true;
+      isCorrect = [...response.choices].sort().join(',') === [...ans.choices].sort().join(',');
+    } else if (ex.type === 'blank' && 'texts' in response && 'texts' in ans) {
+      judged = true;
+      isCorrect =
+        ans.texts.length === response.texts.length
+        && ans.texts.every((t, i) => normalizeBlank(t) === normalizeBlank(response.texts[i] ?? ''));
+    }
+  }
+
+  return {
+    questionId: ex.questionId,
+    judged,
+    isCorrect,
+    correctAnswer: ex.expectedAnswer,
+    analysisLatex: ex.analysisLatex,
+    analysisBriefLatex: ex.analysisBriefLatex,
+    analysisDetailLatex: ex.analysisDetailLatex,
+    analysisFigures: ex.allFigures.filter(
+      (f) => f.anchor?.target === 'analysis' || f.anchor?.target === 'reference',
+    ),
+  };
+}
+
 // ---------- Graph-CAT 图谱二分自适应诊断 & 纸质讲义 PDF (Stage 4) ----------
 function toPublicDiagQuestion(q: MockDiagQuestion, seq: number): DiagnosisNextStateDto['currentQuestion'] {
   return {
@@ -637,12 +711,14 @@ function judgeMockDiagQuestion(q: MockDiagQuestion, r: AnswerResponse): boolean 
 }
 
 function buildNextState(sess: StoredDiagnosisSession): DiagnosisNextStateDto {
-  const bank = DIAGNOSIS_BANKS[sess.subject] ?? DIAGNOSIS_BANKS['数学'];
+  const bank = DIAGNOSIS_BANKS[sess.subject];
   const report = buildDiagnosisReportFromHistory({
     sessionId: sess.id,
     studentId: sess.studentId,
     studentName: sess.studentName,
     subject: sess.subject,
+    grade: sess.grade,
+    chapter: sess.chapter,
     maxQuestions: sess.maxQuestions,
     startedAt: sess.startedAt,
     completedAt: sess.completedAt,
@@ -686,6 +762,8 @@ export function listDiagnosisSessions(): DiagnosisSessionSummaryDto[] {
         studentId: s.studentId,
         studentName: s.studentName,
         subject: s.subject,
+        grade: s.grade,
+        chapter: s.chapter,
         maxQuestions: s.maxQuestions,
         startedAt: s.startedAt,
         completedAt: s.completedAt,
@@ -707,20 +785,25 @@ export function listDiagnosisSessions(): DiagnosisSessionSummaryDto[] {
     });
 }
 
-/** POST /student/diagnosis/sessions */
+/** POST /student/diagnosis/sessions（默认 maxQuestions = 12；未知学科返回 400） */
 export function startDiagnosisSession(body: {
   subject: string;
   grade?: string;
   chapter?: string;
   maxQuestions?: number;
 }): DiagnosisNextStateDto {
-  const subject = DIAGNOSIS_BANKS[body.subject] ? body.subject : '数学';
-  const maxQuestions = body.maxQuestions && body.maxQuestions > 0 ? body.maxQuestions : 8;
+  const subject = body.subject?.trim() ?? '';
+  if (!DIAGNOSIS_BANKS[subject]) {
+    throw new StoreError(4000, `不支持的诊断学科：${subject || '空'}`);
+  }
+  const maxQuestions = body.maxQuestions != null && body.maxQuestions > 0 ? body.maxQuestions : 12;
   const created: StoredDiagnosisSession = {
     id: state.nextDiagnosisSessionId++,
     studentId: D.ME_STUDENT.id,
     studentName: D.ME_STUDENT.name,
     subject,
+    grade: body.grade?.trim() || null,
+    chapter: body.chapter?.trim() || null,
     status: 'in_progress',
     maxQuestions,
     startedAt: new Date().toISOString(),
@@ -740,21 +823,31 @@ export function getDiagnosisState(id: number): DiagnosisNextStateDto {
   return buildNextState(sess);
 }
 
-/** POST /student/diagnosis/sessions/:id/answer */
+/** POST /student/diagnosis/sessions/:id/answer（支持 skipped: true；防作弊不下发标准答案） */
 export function submitDiagnosisAnswer(
   id: number,
-  body: { questionId: number; response: AnswerResponse; timeSpentSec?: number },
+  body: {
+    questionId: number;
+    response?: AnswerResponse | null;
+    skipped?: boolean;
+    timeSpentSec?: number;
+  },
 ): DiagnosisNextStateDto {
   const sess = state.diagnosisSessions.find((s) => s.id === id);
   if (!sess) throw new StoreError(4040, '诊断会话不存在');
   if (sess.status !== 'in_progress') throw new StoreError(4502, '该诊断会话已收敛结束');
-  const bank = DIAGNOSIS_BANKS[sess.subject] ?? DIAGNOSIS_BANKS['数学'];
+  const bank = DIAGNOSIS_BANKS[sess.subject];
   const currentQ = bank.questions[sess.history.length];
   if (!currentQ || currentQ.questionId !== body.questionId) {
     throw new StoreError(4000, '作答题目与当前诊断节点不匹配');
   }
 
-  const isCorrect = judgeMockDiagQuestion(currentQ, body.response);
+  const skipped = body.skipped === true;
+  if (!skipped && !body.response) {
+    throw new StoreError(4000, '请先填写答案或点击跳过本题');
+  }
+
+  const isCorrect = skipped ? false : judgeMockDiagQuestion(currentQ, body.response!);
   sess.history.push({
     step: sess.history.length + 1,
     questionId: currentQ.questionId,
@@ -762,16 +855,18 @@ export function submitDiagnosisAnswer(
     kpCode: currentQ.kpCode,
     kpName: currentQ.kpName,
     isCorrect,
+    ...(skipped ? { skipped: true } : {}),
     timeSpentSec: body.timeSpentSec ?? 16,
   });
   sess.lastFeedback = {
     questionId: currentQ.questionId,
     isCorrect,
-    correctAnswer: currentQ.expectedAnswer,
-    analysisLatex: currentQ.explainLatex,
+    ...(skipped ? { skipped: true } : {}),
+    correctAnswer: null,
+    analysisLatex: null,
   };
 
-  // 3 步自适应收敛演进：第 3 题或达到题量上限自动收敛结束
+  // 3 步自适应收敛演进：题库探完或达到题量上限自动收敛结束
   if (sess.history.length >= bank.questions.length || sess.history.length >= sess.maxQuestions) {
     sess.status = 'completed';
     sess.completedAt = new Date().toISOString();
@@ -789,6 +884,8 @@ export function getDiagnosisReport(id: number): DiagnosisReportDto {
     studentId: sess.studentId,
     studentName: sess.studentName,
     subject: sess.subject,
+    grade: sess.grade,
+    chapter: sess.chapter,
     maxQuestions: sess.maxQuestions,
     startedAt: sess.startedAt,
     completedAt: sess.completedAt,
@@ -812,6 +909,7 @@ export function generateHandoutPdf(body: GenerateHandoutReq): HandoutPdfResultDt
       kind: 'diagnosis_report',
       paperSize,
       qrAnchorCode: `JY-DIAG-${sess.id}-${paperSize}`,
+      degraded: false,
     };
   }
   const subj = body.subject?.trim() || '全学科';
@@ -824,5 +922,6 @@ export function generateHandoutPdf(body: GenerateHandoutReq): HandoutPdfResultDt
     kind: body.kind,
     paperSize,
     qrAnchorCode: `JY-WB-${D.ME_STUDENT.id}-${paperSize}`,
+    degraded: false,
   };
 }

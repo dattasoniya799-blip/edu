@@ -10,6 +10,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { ToastProvider } from '@jingyun/ui';
 import { handlers } from '../../../mocks/handlers';
@@ -38,6 +39,7 @@ afterEach(() => {
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
+  server.resetHandlers();
 });
 
 async function settle(): Promise<void> {
@@ -128,5 +130,52 @@ describe('KnowledgePage · 《53》统一图谱 meta 与先修关系展示', () 
     });
     await settle();
     expect(host.textContent).toContain('把平面上的位置转化成一对有序实数');
+  });
+
+  it('C-4：/kp/edges 加载失败时展示可重试提示而非静默吞错，重试后恢复脉络卡片', async () => {
+    let failOnce = true;
+    server.use(
+      http.get('*/api/v1/kp/edges', () => {
+        if (failOnce) {
+          failOnce = false;
+          return HttpResponse.json({ code: 5000, message: '网络异常' }, { status: 500 });
+        }
+        return HttpResponse.json({
+          code: 0,
+          message: 'ok',
+          data: [
+            {
+              id: 1,
+              graphId: 4,
+              fromNodeId: 401,
+              fromCode: 'MATH-KB-11-01-K01',
+              fromName: '平面直角坐标系与点的坐标',
+              fromSubject: '数学',
+              toNodeId: 402,
+              toCode: 'MATH-KB-12-02-K01',
+              toName: '一次函数及其图象与性质',
+              toSubject: '数学',
+              relation: 'prerequisite',
+              confidence: 0.95,
+              rationale: '描点画图前置',
+              crossSubject: false,
+            },
+          ],
+        });
+      }),
+    );
+
+    const host = await mountPage();
+    expect(host.querySelector('[data-testid="kp-edges-error"]')?.textContent).toContain(
+      '知识脉络与先修关系加载失败',
+    );
+
+    await act(async () => {
+      buttonByText(host, '重试加载脉络').click();
+    });
+    await settle();
+
+    expect(host.querySelector('[data-testid="kp-edges-error"]')).toBeNull();
+    expect(host.textContent).toContain('后续支撑');
   });
 });

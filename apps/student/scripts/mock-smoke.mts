@@ -3,10 +3,12 @@
  * (浏览器里 msw 走 Service Worker,此脚本验证 handlers/数据/客户端联通逻辑)
  * 运行:npm run test:mock
  */
+import { ApiError, createClient } from '../../../packages/contracts/src/index';
 import { setupServer } from 'msw/node';
-import { createClient } from '../../../packages/contracts/src/index';
 import { handlers } from '../src/mocks/handlers';
+import { resetStore } from '../src/mocks/student-store';
 
+resetStore();
 const server = setupServer(...handlers);
 server.listen({ onUnhandledRequest: 'error' });
 
@@ -61,10 +63,36 @@ try {
   const wrong = await api.get('/student/wrong-book', { query: { page: 1, size: 20 } });
   assert(wrong.data.total === 6, '错题本 6 条(B5 seed 口径)');
 
-  // B5:作业全流程冒烟(开始 → 答题 → 幂等续答 → 交卷)
+  // 知识目录升级 + 典例防作弊与在途作业 403 拦截
+  const cat = await api.get('/student/kp/catalog', { query: { subject: '数学', limit: 300 } });
+  assert(
+    typeof cat.data.total === 'number' && Array.isArray(cat.data.chapters) && cat.data.chapters.length > 0,
+    '/student/kp/catalog 返回 total 与 chapters 章节聚合列表',
+  );
+  const hub201 = await api.get('/student/kp/{nodeId}/hub', { params: { nodeId: 201 } });
+  assert(hub201.data.examples[0]?.correctAnswer === null, '学生端 /hub 典例默认隐藏 correctAnswer 防作弊');
+  const exCheck = await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
+    params: { nodeId: 201, questionId: 901 },
+    body: { response: { choice: 'B' } },
+  });
+  assert(exCheck.data.isCorrect === true && exCheck.data.correctAnswer != null, '提交典例自测后判对并揭晓标准答案');
+
+  // B5:作业全流程冒烟(开始 → 在途题典例 403 防作弊 → 答题 → 幂等续答 → 交卷)
   const started = await api.post('/student/attempts', { body: { assignmentId: 2 } });
   const at = started.data as typeof started.data & { questions: { questionId: number; type: string }[] };
   assert(at.status === 'in_progress' && at.questions.length === 3, '开始订正作答:in_progress,题面 3 题随 attempt 下发');
+
+  let blocked403 = false;
+  try {
+    await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
+      params: { nodeId: 102, questionId: 13 },
+      body: { response: { choice: 'B' } },
+    });
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 403) blocked403 = true;
+  }
+  assert(blocked403, '在途未交卷作业题调用典例 check 返回 403 防作弊');
+
   const r1 = await api.put('/student/attempts/{id}/answers/{qid}', {
     params: { id: at.id, qid: at.questions[0].questionId },
     body: { response: { choice: 'A' } as never },
@@ -77,13 +105,39 @@ try {
   const submitted = await api.post('/student/attempts/{id}/submit', { params: { id: at.id } });
   assert(submitted.data.status === 'submitted', '交卷:含解答题 → submitted 待复核');
 
-  // Stage 4: Graph-CAT 自适应诊断 + 讲义 PDF 导出冒烟
-  const diagStart = await api.post('/student/diagnosis/sessions', { body: { subject: '数学', maxQuestions: 8 } });
-  assert(diagStart.data.status === 'in_progress' && !!diagStart.data.currentQuestion, 'Graph-CAT 发起摸底成功');
+  // FSRS 闪卡闭环:先刷完今日全部闪卡(推远 due) → 再生成今日错题复考单(走 lastReview >= 今日零点)
+  const deck = await api.get('/student/flashcards/today');
+  assert(deck.data.cards.length === 5, '拉取今日待刷闪卡 5 张(含带选项与配图的错题卡)');
+  for (const card of deck.data.cards) {
+    await api.post('/student/flashcards/{id}/rate', {
+      params: { id: card.id },
+      body: { rating: 'good' },
+    });
+  }
+  const reviewAsg = await api.post('/student/flashcards/review-assignment', { body: {} });
+  assert(reviewAsg.data.kind === 'review' && reviewAsg.data.questionCount > 0, '先刷完今日全部闪卡 → 再生成今日错题复考单成功');
+
+  // Stage 4: Graph-CAT 自适应诊断(含未知学科 400、跳过按钮 skipped:true、untested 节点)+ 讲义 PDF 导出冒烟
+  let badSubj400 = false;
+  try {
+    await api.post('/student/diagnosis/sessions', { body: { subject: '历史' } });
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 400) badSubj400 = true;
+  }
+  assert(badSubj400, '未知诊断学科返回 HTTP 400(不再静默降级为数学)');
+
+  const diagStart = await api.post('/student/diagnosis/sessions', {
+    body: { subject: '数学', grade: '初三', chapter: '第二十二章 二次函数' },
+  });
+  assert(
+    diagStart.data.status === 'in_progress' && diagStart.data.maxQuestions === 12 && !!diagStart.data.currentQuestion,
+    'Graph-CAT 发起摸底成功(默认 maxQuestions=12)',
+  );
   const d1 = await api.post('/student/diagnosis/sessions/{id}/answer', {
     params: { id: diagStart.data.sessionId },
-    body: { questionId: diagStart.data.currentQuestion!.questionId, response: { choice: 'A' } },
+    body: { questionId: diagStart.data.currentQuestion!.questionId, skipped: true, timeSpentSec: 8 },
   });
+  assert(d1.data.lastFeedback?.skipped === true && d1.data.lastFeedback.correctAnswer === null, '诊断跳过本题记录 skipped 且不泄题');
   const d2 = await api.post('/student/diagnosis/sessions/{id}/answer', {
     params: { id: diagStart.data.sessionId },
     body: { questionId: d1.data.currentQuestion!.questionId, response: { choices: ['A', 'B'] } },
@@ -94,9 +148,14 @@ try {
   });
   assert(d3.data.status === 'completed', 'Graph-CAT 3步自适应收敛完成');
   const diagReport = await api.get('/student/diagnosis/sessions/{id}/report', { params: { id: diagStart.data.sessionId } });
-  assert(diagReport.data.rootGaps.length > 0 && diagReport.data.recommendedPath.length > 0, '诊断报告含根源断点与提分处方');
+  assert(
+    diagReport.data.rootGaps.length > 0
+    && diagReport.data.recommendedPath.length > 0
+    && diagReport.data.nodes.some((n) => n.band === 'untested'),
+    '诊断报告含根源断点、提分处方与 untested 未测节点区分',
+  );
   const diagPdf = await api.post('/handouts/pdf', { body: { kind: 'diagnosis_report', diagnosisSessionId: diagStart.data.sessionId, paperSize: 'A4' } });
-  assert(diagPdf.data.pageCount > 0 && !!diagPdf.data.qrAnchorCode, '诊断报告 PDF 导出成功');
+  assert(diagPdf.data.pageCount > 0 && typeof diagPdf.data.degraded === 'boolean' && !!diagPdf.data.qrAnchorCode, '诊断报告 PDF 导出成功');
   const wbPdf = await api.post('/handouts/pdf', { body: { kind: 'student_wrong_booklet', paperSize: 'B5' } });
   assert(wbPdf.data.paperSize === 'B5' && !!wbPdf.data.downloadUrl, '错题周清册 PDF 导出成功');
 

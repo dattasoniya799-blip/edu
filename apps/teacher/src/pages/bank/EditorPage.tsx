@@ -14,7 +14,8 @@ import { TagPickerModal } from './components/TagPickerModal';
 import { chaptersOf, curriculumGraphForSubject } from './lib/kpTree';
 import { TEX_SNIPPETS, insertSnippet } from './lib/snippets';
 import {
-  DIFF_LABEL, SUBJECTS, TYPE_LABEL, canPublishQuestion, emptyForm, formToInput, normalizeOptionLatex, questionToForm,
+  DIFF_LABEL, SUBJECTS, TYPE_LABEL, canPublishQuestion, emptyForm, formToInput, normalizeOptionLatex,
+  pruneFiguresForType, pruneFiguresOnOptionClear, pruneFiguresOnRubricRemove, pruneOrphanedFigures, questionToForm,
   type FigureAnchor, type FigureItem, type QuestionForm, type TagPick,
 } from './lib/transform';
 import { validateQuestion, type FieldError } from './lib/validate';
@@ -225,13 +226,60 @@ export function EditorPage() {
       setUploading(false);
     }
   };
-  const removeFigure = (fig: FigureItem) => {
-    // 释放该图的预览 objectURL(若由本组件创建)
-    if (fig.previewUrl && previewUrls.current.has(fig.previewUrl)) {
-      URL.revokeObjectURL(fig.previewUrl);
-      previewUrls.current.delete(fig.previewUrl);
+  const revokeRemovedPreviews = (removed: FigureItem[]) => {
+    for (const fig of removed) {
+      if (fig.previewUrl && previewUrls.current.has(fig.previewUrl)) {
+        URL.revokeObjectURL(fig.previewUrl);
+        previewUrls.current.delete(fig.previewUrl);
+      }
     }
+  };
+
+  const removeFigure = (fig: FigureItem) => {
+    revokeRemovedPreviews([fig]);
     setForm((f) => ({ ...f, figures: f.figures.filter((x) => x !== fig).map((x, j) => ({ ...x, position: j + 1 })) }));
+  };
+
+  const changeType = (nextType: QuestionType) => {
+    setForm((f) => {
+      if (f.type === nextType) return f;
+      const { kept, removed } = pruneFiguresForType(f.figures, nextType);
+      revokeRemovedPreviews(removed);
+      return { ...f, type: nextType, figures: kept };
+    });
+  };
+
+  const updateOptionContent = (label: string, nextValue: string) => {
+    setForm((f) => {
+      let nextFigures = f.figures;
+      if (nextValue.trim() === '') {
+        const { kept, removed } = pruneFiguresOnOptionClear(f.figures, label);
+        revokeRemovedPreviews(removed);
+        nextFigures = kept;
+      }
+      return {
+        ...f,
+        figures: nextFigures,
+        options: f.options.map((x) => (
+          x.label === label
+            ? { ...x, contentLatex: nextValue, ...(nextValue.trim() === '' ? { isCorrect: false } : {}) }
+            : x
+        )),
+      };
+    });
+  };
+
+  const removeRubricStep = (idx: number) => {
+    setForm((f) => {
+      const removedStep = f.rubric[idx]?.step ?? idx + 1;
+      const { kept, removed } = pruneFiguresOnRubricRemove(f.figures, removedStep);
+      revokeRemovedPreviews(removed);
+      return {
+        ...f,
+        figures: kept,
+        rubric: f.rubric.filter((_, j) => j !== idx).map((x, j) => ({ ...x, step: j + 1 })),
+      };
+    });
   };
 
   const toggleCorrect = (label: string) => {
@@ -246,12 +294,14 @@ export function EditorPage() {
   };
 
   const save = async (mode: 'draft' | 'publish') => {
-    const errs = validateQuestion(form, mode);
+    const cleanedForm = pruneOrphanedFigures(form);
+    if (cleanedForm !== form) setForm(cleanedForm);
+    const errs = validateQuestion(cleanedForm, mode);
     setErrors(errs);
     if (errs.length > 0) { toast(errs[0].message); return; }
     setSaving(true);
     try {
-      const body = formToInput(form);
+      const body = formToInput(cleanedForm);
       let qid = editId;
       if (editId == null) {
         const r = await api.post('/questions', { body });
@@ -365,7 +415,7 @@ export function EditorPage() {
         </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-[11.5px] font-semibold text-ink-2">题型</span>
-          <select className={EM_SELECT} value={form.type} onChange={(e) => patch({ type: e.target.value as QuestionType })}>
+          <select className={EM_SELECT} value={form.type} onChange={(e) => changeType(e.target.value as QuestionType)}>
             {(Object.keys(TYPE_LABEL) as QuestionType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
           </select>
         </label>
@@ -492,7 +542,7 @@ export function EditorPage() {
                 <input
                   value={o.contentLatex}
                   aria-label={`选项 ${o.label} 源码`}
-                  onChange={(e) => patch({ options: form.options.map((x) => (x.label === o.label ? { ...x, contentLatex: e.target.value } : x)) })}
+                  onChange={(e) => updateOptionContent(o.label, e.target.value)}
                   placeholder="选项内容(裸 LaTeX 自动按公式渲染)"
                   className="min-w-0 flex-1 rounded-[9px] border-[1.5px] border-line px-3 py-2 font-mono text-[12.5px] focus:border-primary focus:outline-none"
                 />
@@ -585,7 +635,7 @@ export function EditorPage() {
                       <button
                         type="button"
                         className="text-[12px] font-semibold text-red"
-                        onClick={() => patch({ rubric: form.rubric.filter((_, j) => j !== i).map((x, j) => ({ ...x, step: j + 1 })) })}
+                        onClick={() => removeRubricStep(i)}
                       >
                         删除
                       </button>

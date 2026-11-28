@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # =============================================================================
 # 鲸云AI教育平台 · 后端(NestJS + Prisma)生产镜像 —— D3(2026-08-31 迁移至 npm workspaces)
 #
@@ -56,6 +55,7 @@ RUN npx prisma generate && npm run build \
 
 # ---------- 阶段 2:仅生产依赖 ----------
 FROM node:22-slim AS proddeps
+ENV NODE_ENV=production
 WORKDIR /repo
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ ca-certificates openssl \
@@ -68,11 +68,11 @@ COPY apps/student/package.json apps/student/
 COPY labs/playground/package.json labs/playground/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
-# prisma CLI(migrate deploy)与 tsx(npm run init:prod)是 devDependencies;
-# 生产镜像运维需要这两个工具,故 --no-save 追加安装(版本与 package-lock 锁定值一致,
-# 不改动仓库 package.json)。dotenv 已由 @nestjs/config 传递依赖提供。
+# prisma CLI(migrate deploy)、tsx(npm run init:prod)与 dotenv(init:prod 的 dotenv/config)
+# 生产镜像运维需要这三个工具,故设置 NODE_ENV=production 且显式带 --omit=dev --no-save 追加安装
+# (版本与 package-lock 锁定值一致,避免无 --omit=dev 时重新把 451 个 devDependencies 装回生产镜像)。
 RUN npm ci --workspace=apps/server --omit=dev \
-  && npm install --no-save --workspace=apps/server prisma@5.22.0 tsx@4.23.13 \
+  && npm install --no-save --omit=dev --workspace=apps/server prisma@5.22.0 tsx@4.23.13 dotenv@17.4.2 \
   && npm cache clean --force
 COPY apps/server/prisma ./apps/server/prisma
 # 在生产 node_modules 里生成 Prisma Client(与 runtime 同 base 镜像,引擎二进制兼容)
@@ -89,9 +89,10 @@ ENV NODE_ENV=production \
     TZ=Asia/Shanghai \
     ORG_TIMEZONE=Asia/Shanghai
 WORKDIR /app
-# openssl:Prisma 引擎依赖;ca-certificates:出站 HTTPS(LLM 网关等);tzdata:让 TZ=Asia/Shanghai 对 Date 本地方法生效
+# openssl:Prisma 引擎依赖;ca-certificates:出站 HTTPS(LLM 网关等);tzdata:让 TZ=Asia/Shanghai 对 Date 本地方法生效;fonts-noto-cjk:Typst 讲义中文字体
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates openssl tzdata \
+  && apt-get install -y --no-install-recommends ca-certificates openssl tzdata fontconfig fonts-noto-cjk \
+  && fc-cache -fv \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=proddeps --chown=node:node /repo/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/server/dist ./dist

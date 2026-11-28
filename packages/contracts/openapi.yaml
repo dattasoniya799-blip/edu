@@ -564,6 +564,7 @@ components:
         finalScore: { oneOf: [{ type: 'null' }, { type: number }] }
         comment: { oneOf: [{ type: 'null' }, { type: string }] }
         errorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
+        studentErrorCause: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ErrorCause' }] }
     WrongBookItem:
       type: object
       required: [id, questionId, type, stemLatex, analysisLatex, wrongCount, correctRedoCount, errorTags, status, sourceName, createdAt, subject]
@@ -606,6 +607,16 @@ components:
         reps: { type: integer }
         lapses: { type: integer }
         scheduledDays: { type: integer }
+        questionType: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/QuestionType' }] }
+        options:
+          type: array
+          items:
+            type: object
+            required: [label, contentLatex]
+            properties:
+              label: { type: string }
+              contentLatex: { type: string }
+        figures: { type: array, items: { $ref: '#/components/schemas/QuestionFigure' } }
     TodayFlashcards:
       type: object
       required: [dueCount, cards]
@@ -828,6 +839,7 @@ components:
       properties:
         version: { type: integer, enum: [1] }
         kind: { type: string, enum: [kp_lesson, question_explainer] }
+        source: { type: string, enum: [llm, template] }
         title: { type: string }
         subject: { type: string }
         kpCode: { oneOf: [{ type: 'null' }, { type: string }] }
@@ -904,13 +916,32 @@ components:
               subject: { type: string }
         examples: { type: array, items: { $ref: '#/components/schemas/AttemptQuestionView' } }
         mastery: { oneOf: [{ type: 'null' }, { type: integer }] }
+    StudentKpChapterSummary:
+      type: object
+      required: [grade, chapter, count]
+      properties:
+        grade: { oneOf: [{ type: 'null' }, { type: string }] }
+        chapter: { type: string }
+        count: { type: integer }
+    CheckKpExampleResult:
+      type: object
+      required: [questionId, judged, isCorrect, correctAnswer, analysisLatex]
+      properties:
+        questionId: { type: integer }
+        judged: { type: boolean }
+        isCorrect: { oneOf: [{ type: 'null' }, { type: boolean }] }
+        correctAnswer: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/QuestionAnswer' }] }
+        analysisLatex: { oneOf: [{ type: 'null' }, { type: string }] }
+        analysisBriefLatex: { type: string }
+        analysisDetailLatex: { type: string }
+        analysisFigures: { type: array, items: { $ref: '#/components/schemas/QuestionFigure' } }
     # ---- Stage 4 C-4 & C-5:Graph-CAT 自适应诊断与 Typst 纸质讲义 PDF ----
     DiagnosisStatus:
       type: string
       enum: [in_progress, completed]
     MasteryBand:
       type: string
-      enum: [mastered, partial, weak, gap]
+      enum: [mastered, partial, weak, gap, untested]
     DiagnosisScope:
       type: object
       required: [subject, maxQuestions, candidateNodeCount]
@@ -930,6 +961,7 @@ components:
         kpCode: { type: string }
         kpName: { type: string }
         isCorrect: { type: boolean }
+        skipped: { type: boolean }
         timeSpentSec: { oneOf: [{ type: 'null' }, { type: integer }] }
     DiagnosisNodeState:
       type: object
@@ -1008,11 +1040,12 @@ components:
           oneOf:
             - { type: 'null' }
             - type: object
-              required: [questionId, isCorrect, correctAnswer, analysisLatex]
+              required: [questionId, isCorrect]
               properties:
                 questionId: { type: integer }
                 isCorrect: { type: boolean }
-                correctAnswer: { $ref: '#/components/schemas/QuestionAnswer' }
+                skipped: { type: boolean }
+                correctAnswer: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/QuestionAnswer' }] }
                 analysisLatex: { oneOf: [{ type: 'null' }, { type: string }] }
     DiagnosisReport:
       type: object
@@ -1042,7 +1075,7 @@ components:
       enum: [A4, B5]
     HandoutPdfResult:
       type: object
-      required: [downloadUrl, ossKey, filename, pageCount, kind, paperSize, qrAnchorCode]
+      required: [downloadUrl, ossKey, filename, pageCount, kind, paperSize, qrAnchorCode, degraded]
       properties:
         downloadUrl: { type: string }
         ossKey: { type: string }
@@ -1051,6 +1084,8 @@ components:
         kind: { $ref: '#/components/schemas/HandoutKind' }
         paperSize: { $ref: '#/components/schemas/HandoutPaperSize' }
         qrAnchorCode: { type: string }
+        degraded: { type: boolean }
+        degradedQuestionIds: { type: array, items: { type: integer } }
     AiDiagnosis:
       type: object
       description: AI 学情诊断结果:整体诊断文字 + 薄弱知识点列表
@@ -1645,9 +1680,9 @@ paths:
         default: {$ref: '#/components/responses/Err'}
   /grading/answers/{id}/review:
     put:
-      summary: 确认得分与评语(可选标注错因) [teacher]
+      summary: 确认得分与评语(可选标注或显式置空清除错因) [teacher]
       parameters: [{$ref: '#/components/parameters/idPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}, errorCause: {$ref: '#/components/schemas/ErrorCause'}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [finalScore], properties: {finalScore: {type: number}, comment: {type: string}, errorCause: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/ErrorCause'}]} }}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/OkVoid'}}}}
         default: {$ref: '#/components/responses/Err'}
@@ -1899,6 +1934,14 @@ paths:
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
         default: {$ref: '#/components/responses/Err'}
+  /lecture/kp-lessons/{id}:
+    put:
+      summary: 保存知识点双模课草稿微调(支持标题/皮肤/逐页剧本编辑,不立即转正) [teacher]
+      parameters: [{$ref: '#/components/parameters/idPath'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {defaultSkin: {$ref: '#/components/schemas/SlideSkin'}, title: {type: string, maxLength: 128}, script: {$ref: '#/components/schemas/UnifiedLessonScript'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/KpLesson'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
   /lecture/kp-lessons/{id}/publish:
     put:
       summary: 发布知识点同源双模课(支持覆盖默认皮肤与微调剧本) [teacher]
@@ -1932,21 +1975,34 @@ paths:
         default: {$ref: '#/components/responses/Err'}
   /student/kp/catalog:
     get:
-      summary: 学生知识点自学目录(默认拉《53》统一主干图谱,附掌握度与双模课状态) [student]
+      summary: 学生知识点自学目录(默认拉《53》统一主干图谱,支持按年级/章节筛选与章节汇总) [student]
       parameters:
         - {name: subject, in: query, schema: {type: string}}
+        - {name: grade, in: query, schema: {type: string}}
+        - {name: chapter, in: query, schema: {type: string}}
         - {name: keyword, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 200, minimum: 1, maximum: 600}}
       responses:
-        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [subjects, items], properties: {subjects: {type: array, items: {type: string}}, items: {type: array, items: {$ref: '#/components/schemas/StudentKpCatalogItem'}}}}}}}}}
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: object, required: [subjects, items], properties: {subjects: {type: array, items: {type: string}}, total: {type: integer}, chapters: {type: array, items: {$ref: '#/components/schemas/StudentKpChapterSummary'}}, items: {type: array, items: {$ref: '#/components/schemas/StudentKpCatalogItem'}}}}}}}}}
         default: {$ref: '#/components/responses/Err'}
   /student/kp/{nodeId}/hub:
     get:
-      summary: 知识点自学中心聚合(双模课 +《53》导读/侧栏 + 前置/后续链路 + 典例自练;支持教师 preview=true 学生视角预览) [student/teacher]
+      summary: 知识点自学中心聚合(排除在途作业题且学生列表默认不带答案;支持教师 preview=true 预览) [student/teacher]
       parameters:
         - {name: nodeId, in: path, required: true, schema: {type: integer}}
         - {name: preview, in: query, schema: {type: boolean}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/StudentKpHub'}}}}}}
+        default: {$ref: '#/components/responses/Err'}
+  /student/kp/{nodeId}/examples/{questionId}/check:
+    post:
+      summary: 自学页单道典例提交自测或查看解析(严禁查看在途作业题目,防作弊) [student/teacher]
+      parameters:
+        - {name: nodeId, in: path, required: true, schema: {type: integer}}
+        - {name: questionId, in: path, required: true, schema: {type: integer}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {response: {$ref: '#/components/schemas/AnswerResponseBody'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/CheckKpExampleResult'}}}}}}
         default: {$ref: '#/components/responses/Err'}
   /student/questions/{questionId}/explainer:
     get:
@@ -1978,9 +2034,9 @@ paths:
         default: {$ref: '#/components/responses/Err'}
   /student/diagnosis/sessions/{id}/answer:
     post:
-      summary: 提交当前诊断题答案(沿《53》前置边做 BKT+拓扑传播更新,返回下一道最优母题或收敛结束) [student]
+      summary: 提交当前诊断题答案或标记我不会跳过(作答过程不返回标准答案防作弊) [student]
       parameters: [{$ref: '#/components/parameters/idPath'}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId, response], properties: {questionId: {type: integer}, response: {$ref: '#/components/schemas/AnswerResponseBody'}, timeSpentSec: {type: integer, minimum: 0}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [questionId], properties: {questionId: {type: integer}, response: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/AnswerResponseBody'}]}, skipped: {type: boolean}, timeSpentSec: {type: integer, minimum: 0}}}}}}
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {$ref: '#/components/schemas/DiagnosisNextState'}}}}}}
         default: {$ref: '#/components/responses/Err'}

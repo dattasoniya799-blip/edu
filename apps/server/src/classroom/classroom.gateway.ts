@@ -28,11 +28,30 @@ import { ClassroomService } from './classroom.service';
  * A1 代码本任务禁改,故在网关内自管鉴权/租户上下文/异常通道(emit 'exception'),
  * 事件名与负载形状逐字遵守 ws-protocol.ts。
  */
+function resolveClassroomCorsOrigin(
+  reqOrigin: string | undefined,
+  cb: (err: Error | null, allow?: boolean) => void,
+): void {
+  const origins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (process.env.NODE_ENV === 'production') {
+    if (origins.length === 0) {
+      cb(null, false);
+      return;
+    }
+    cb(null, !reqOrigin || origins.includes(reqOrigin));
+    return;
+  }
+  cb(null, true);
+}
+
 @WebSocketGateway({
   namespace: '/classroom',
   pingInterval: 25_000, // 7.2:心跳 25s
   pingTimeout: 20_000,
-  cors: { origin: true, credentials: true },
+  cors: { origin: resolveClassroomCorsOrigin, credentials: true },
 })
 export class ClassroomGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnApplicationShutdown
@@ -48,12 +67,13 @@ export class ClassroomGateway
 
   afterInit(nsp: Namespace) {
     // Redis adapter(多实例广播;MVP 单实例先接上,7.2)
+    // 注:nsp.server.adapter(factory) 内部会自动遍历包括 /classroom 在内的全部已注册命名空间初始化 adapter，
+    // 禁止再对 nsp.adapter 二次赋值 factory(nsp)，否则会产生重复订阅与房间监听泄漏。
     try {
       this.pub = this.redis.duplicate();
       this.sub = this.redis.duplicate();
       const factory = createAdapter(this.pub, this.sub) as unknown as (n: Namespace) => unknown;
-      (nsp.server as unknown as { adapter: (f: unknown) => void }).adapter(factory); // 后续命名空间
-      (nsp as unknown as { adapter: unknown }).adapter = factory(nsp); // 当前命名空间(连接建立前替换)
+      (nsp.server as unknown as { adapter: (f: unknown) => void }).adapter(factory);
     } catch {
       this.pub?.disconnect();
       this.sub?.disconnect();

@@ -6,6 +6,7 @@ import type {
   QuestionAnswer,
   SlideSkin,
   StudentKpHubDto,
+  UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
 import {
   Button,
@@ -23,6 +24,37 @@ import {
 import { api } from '../../../api';
 
 const SKIN_KEYS = Object.keys(SLIDE_SKIN_LABELS) as SlideSkin[];
+
+function cloneScript(script: UnifiedLessonScriptDto): UnifiedLessonScriptDto {
+  return {
+    ...script,
+    slides: script.slides.map((s) => ({
+      ...s,
+      prereqChips: s.prereqChips ? s.prereqChips.map((c) => ({ ...c })) : undefined,
+      blocks: s.blocks.map((b) => ({
+        ...b,
+        marks: b.marks ? b.marks.map((m) => ({ ...m })) : undefined,
+      })),
+      anim: s.anim
+        ? {
+            ...s.anim,
+            params: s.anim.params ? { ...s.anim.params } : undefined,
+            stepByBeat: s.anim.stepByBeat ? [...s.anim.stepByBeat] : undefined,
+          }
+        : s.anim,
+      checkpoint: s.checkpoint
+        ? {
+            ...s.checkpoint,
+            options: s.checkpoint.options.map((o) => ({ ...o })),
+          }
+        : s.checkpoint,
+      beats: s.beats.map((bt) => ({
+        ...bt,
+        boardCard: { ...bt.boardCard },
+      })),
+    })),
+  };
+}
 
 function formatAnswerText(ans: QuestionAnswer | null): string {
   if (!ans) return '暂无标准答案';
@@ -102,7 +134,16 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
   const [skin, setSkin] = useState<SlideSkin>('academic');
   const [focusNote, setFocusNote] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  // 逐页微调编辑状态
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editSlideIdx, setEditSlideIdx] = useState(0);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftScript, setDraftScript] = useState<UnifiedLessonScriptDto | null>(null);
+  const [scriptDirty, setScriptDirty] = useState(false);
+  const [playerSlideSeq, setPlayerSlideSeq] = useState<number | undefined>(undefined);
 
   // 学生视角预览弹窗
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -112,21 +153,30 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
   const [hubReload, setHubReload] = useState(0);
   const [previewQuickAns, setPreviewQuickAns] = useState(false);
 
+  const applyLoadedLesson = (found: KpLessonDto | null) => {
+    setLesson(found);
+    setSkin(found?.defaultSkin ?? 'academic');
+    setDraftTitle(found?.title ?? '');
+    setDraftScript(found ? cloneScript(found.script) : null);
+    setScriptDirty(false);
+    setEditSlideIdx(0);
+    setPlayerSlideSeq(undefined);
+  };
+
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setLoadError(false);
     setFocusNote('');
+    setEditorOpen(false);
     api.get('/lecture/kp-nodes/{nodeId}', { params: { nodeId: node.id } })
       .then((res) => {
         if (!alive) return;
-        const found = res.data.lesson as KpLessonDto | null;
-        setLesson(found);
-        setSkin(found?.defaultSkin ?? 'academic');
+        applyLoadedLesson(res.data.lesson);
       })
       .catch(() => {
         if (alive) {
-          setLesson(null);
+          applyLoadedLesson(null);
           setLoadError(true);
         }
       })
@@ -144,7 +194,7 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     setPreviewQuickAns(false);
     api.get('/student/kp/{nodeId}/hub', { params: { nodeId: node.id }, query: { preview: true } })
       .then((res) => {
-        if (alive) setHub(res.data as StudentKpHubDto);
+        if (alive) setHub(res.data);
       })
       .catch(() => {
         if (alive) {
@@ -158,6 +208,22 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     return () => { alive = false; };
   }, [previewOpen, node.id, hubReload]);
 
+  const buildEffectivePayload = () => {
+    const base = draftScript ?? lesson?.script;
+    if (!base) return null;
+    const cleanTitle = draftTitle.trim() || base.title;
+    const nextScript: UnifiedLessonScriptDto = {
+      ...base,
+      title: cleanTitle,
+      defaultSkin: skin,
+    };
+    return {
+      title: cleanTitle,
+      defaultSkin: skin,
+      script: nextScript,
+    };
+  };
+
   const handleGenerate = async () => {
     setGenerating(true);
     try {
@@ -168,10 +234,8 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
           ...(focusNote.trim() ? { focusNote: focusNote.trim() } : {}),
         },
       });
-      const created = res.data as KpLessonDto;
-      setLesson(created);
-      setSkin(created.defaultSkin);
-      toast('已生成八母版同源双模课草稿，可即时切换视图核查并发布');
+      applyLoadedLesson(res.data);
+      toast('已生成八母版同源双模课草稿，可即时切换视图审校微调并发布');
     } catch (e) {
       toast(e instanceof Error ? e.message : '双模课生成失败', { variant: 'error' });
     } finally {
@@ -179,16 +243,36 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     }
   };
 
+  const handleSaveDraft = async () => {
+    if (!lesson) return;
+    const payload = buildEffectivePayload();
+    if (!payload) return;
+    setSavingDraft(true);
+    try {
+      const res = await api.put('/lecture/kp-lessons/{id}', {
+        params: { id: lesson.id },
+        body: payload,
+      });
+      applyLoadedLesson(res.data);
+      toast('双模课剧本草稿已保存', { variant: 'success' });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '保存草稿失败', { variant: 'error' });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const handlePublish = async () => {
     if (!lesson) return;
+    const payload = buildEffectivePayload();
+    if (!payload) return;
     setPublishing(true);
     try {
       const res = await api.put('/lecture/kp-lessons/{id}/publish', {
         params: { id: lesson.id },
-        body: { defaultSkin: skin },
+        body: payload,
       });
-      const published = res.data as KpLessonDto;
-      setLesson(published);
+      applyLoadedLesson(res.data);
       toast('同源双模课已发布至课堂与学生端', { variant: 'success' });
     } catch (e) {
       toast(e instanceof Error ? e.message : '发布失败', { variant: 'error' });
@@ -197,7 +281,27 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     }
   };
 
-  const busy = generating || publishing;
+  const updateSlideField = (
+    sIdx: number,
+    updater: (slide: UnifiedLessonScriptDto['slides'][number]) => UnifiedLessonScriptDto['slides'][number],
+  ) => {
+    setDraftScript((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        slides: prev.slides.map((s, idx) => (idx === sIdx ? updater(s) : s)),
+      };
+    });
+    setScriptDirty(true);
+  };
+
+  const busy = generating || savingDraft || publishing;
+  const activeScript = draftScript ?? lesson?.script ?? null;
+  const scriptSource = activeScript?.source;
+  const safeEditSlideIdx = activeScript
+    ? Math.max(0, Math.min(editSlideIdx, Math.max(0, activeScript.slides.length - 1)))
+    : 0;
+  const editingSlide = activeScript?.slides[safeEditSlideIdx] ?? null;
 
   return (
     <>
@@ -212,6 +316,14 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
                   ? <Tag tone="green">已发布 · v{lesson.version}</Tag>
                   : <Tag tone="orange">草稿 · v{lesson.version}</Tag>
             )}
+            {!loading && !loadError && lesson != null && (
+              scriptSource === 'llm' ? (
+                <Tag tone="violet">🤖 AI 智能生成</Tag>
+              ) : (
+                <Tag tone="orange">📐 五三结构化模板初稿 · 建议审校微调</Tag>
+              )
+            )}
+            {scriptDirty && <Tag tone="orange">未保存微调</Tag>}
           </span>
         )}
         extra={(
@@ -244,7 +356,11 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
                   <select
                     value={skin}
                     disabled={busy}
-                    onChange={(e) => setSkin(e.target.value as SlideSkin)}
+                    onChange={(e) => {
+                      const nextSkin = e.target.value as SlideSkin;
+                      setSkin(nextSkin);
+                      if (lesson) setScriptDirty(true);
+                    }}
                     aria-label="默认幻灯片皮肤"
                     className="rounded-[10px] border-[1.5px] border-line bg-card px-2.5 py-1.5 text-[13px] font-medium text-ink outline-none focus:border-primary"
                   >
@@ -270,15 +386,207 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
                   {lesson ? '✨ 重新生成八母版双模课' : '✨ 生成八母版双模课'}
                 </Button>
                 {lesson != null && (
-                  <Button variant="secondary" loading={publishing} disabled={busy} onClick={handlePublish}>
-                    🚀 发布至课堂与学生端
-                  </Button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => setEditorOpen((v) => !v)}
+                    >
+                      {editorOpen ? '收起微调面板' : '✏️ 微调当前剧本'}
+                    </Button>
+                    {scriptDirty && !editorOpen && (
+                      <Button
+                        variant="secondary"
+                        loading={savingDraft}
+                        disabled={busy}
+                        onClick={handleSaveDraft}
+                      >
+                        💾 保存草稿
+                      </Button>
+                    )}
+                    <Button variant="secondary" loading={publishing} disabled={busy} onClick={handlePublish}>
+                      🚀 发布至课堂与学生端
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
 
+            {/* 「微调当前剧本」折叠编辑面板 */}
+            {lesson != null && editorOpen && activeScript && editingSlide && (
+              <div
+                data-testid="kp-lesson-script-editor"
+                className="flex flex-col gap-3 rounded-md border border-primary bg-primary-soft/35 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <b className="text-[13.5px] text-ink">✏️ 逐页审校微调（修改实时同步下方双模播放器）</b>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      loading={savingDraft}
+                      disabled={busy}
+                      onClick={handleSaveDraft}
+                    >
+                      💾 保存草稿
+                    </Button>
+                    <Button
+                      variant="primary"
+                      loading={publishing}
+                      disabled={busy}
+                      onClick={handlePublish}
+                    >
+                      🚀 发布双模课
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 课程总标题 */}
+                <label className="flex flex-col gap-1 text-[12px] font-semibold text-ink-2">
+                  课程总标题
+                  <input
+                    value={draftTitle}
+                    disabled={busy}
+                    aria-label="课程总标题"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraftTitle(val);
+                      setDraftScript((prev) => (prev ? { ...prev, title: val } : prev));
+                      setScriptDirty(true);
+                    }}
+                    className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-1.5 text-[13px] font-medium text-ink outline-none focus:border-primary"
+                  />
+                </label>
+
+                {/* 页码切换条 */}
+                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="微调页码选择">
+                  {activeScript.slides.map((s, idx) => {
+                    const active = idx === safeEditSlideIdx;
+                    return (
+                      <button
+                        key={s.seq}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setEditSlideIdx(idx);
+                          setPlayerSlideSeq(s.seq);
+                        }}
+                        className={`rounded-pill border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                          active
+                            ? 'border-primary bg-primary text-card'
+                            : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                        }`}
+                      >
+                        {s.seq}. {SLIDE_TEMPLATE_LABELS[s.template]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 当前页字段编辑区 */}
+                <div className="grid gap-3 rounded-md border border-line bg-card p-3.5 md:grid-cols-2">
+                  <label className="flex flex-col gap-1 text-[12px] font-semibold text-ink-2">
+                    本页标题（第 {editingSlide.seq} 页）
+                    <input
+                      value={editingSlide.title}
+                      disabled={busy}
+                      aria-label="本页标题"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateSlideField(safeEditSlideIdx, (s) => ({ ...s, title: val }));
+                      }}
+                      className="rounded-[10px] border-[1.5px] border-line bg-bg px-3 py-1.5 text-[13px] font-normal text-ink outline-none focus:border-primary"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1 text-[12px] font-semibold text-ink-2">
+                    核心主角公式 formulaHeroLatex（可选，支持 $...$ / $$...$$）
+                    <input
+                      value={editingSlide.formulaHeroLatex ?? ''}
+                      disabled={busy}
+                      aria-label="核心主角公式"
+                      placeholder="如 $$y = kx + b \quad (k \neq 0)$$"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateSlideField(safeEditSlideIdx, (s) => ({
+                          ...s,
+                          formulaHeroLatex: val ? val : null,
+                        }));
+                      }}
+                      className="rounded-[10px] border-[1.5px] border-line bg-bg px-3 py-1.5 font-mono text-[12.5px] font-normal text-ink outline-none focus:border-primary"
+                    />
+                  </label>
+
+                  {/* 内容块列表 */}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[12px] font-bold text-ink">
+                      📄 本页内容块 ({editingSlide.blocks.length})
+                    </span>
+                    {editingSlide.blocks.map((blk, bIdx) => (
+                      <label
+                        key={blk.id}
+                        className="flex flex-col gap-1 text-[11.5px] font-semibold text-ink-2"
+                      >
+                        <span>
+                          内容块 {bIdx + 1}
+                          {blk.label ? ` · ${blk.label}` : ''}（第 {blk.revealAtBeat + 1} 拍浮现）
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={blk.bodyLatex}
+                          disabled={busy}
+                          aria-label={`内容块 ${bIdx + 1} 正文`}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateSlideField(safeEditSlideIdx, (s) => ({
+                              ...s,
+                              blocks: s.blocks.map((item, i) =>
+                                i === bIdx ? { ...item, bodyLatex: val } : item,
+                              ),
+                            }));
+                          }}
+                          className="resize-y rounded-[8px] border-[1.5px] border-line bg-bg px-2.5 py-1.5 text-[12.5px] font-normal leading-relaxed text-ink outline-none focus:border-primary"
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  {/* 节拍旁白列表 */}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[12px] font-bold text-ink">
+                      🎙 节拍同步旁白 ({editingSlide.beats.length})
+                    </span>
+                    {editingSlide.beats.map((bt, btIdx) => (
+                      <label
+                        key={bt.seq}
+                        className="flex flex-col gap-1 text-[11.5px] font-semibold text-ink-2"
+                      >
+                        <span>第 {bt.seq} 拍旁白 narration</span>
+                        <textarea
+                          rows={2}
+                          value={bt.narration}
+                          disabled={busy}
+                          aria-label={`第 ${bt.seq} 拍旁白`}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateSlideField(safeEditSlideIdx, (s) => ({
+                              ...s,
+                              beats: s.beats.map((item, i) =>
+                                i === btIdx ? { ...item, narration: val } : item,
+                              ),
+                            }));
+                          }}
+                          className="resize-y rounded-[8px] border-[1.5px] border-line bg-bg px-2.5 py-1.5 text-[12.5px] font-normal leading-relaxed text-ink outline-none focus:border-primary"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 预览与核查区 */}
-            {lesson == null ? (
+            {lesson == null || !activeScript ? (
               <EmptyState
                 icon="🎬"
                 text="该知识点尚未生成双模课"
@@ -288,17 +596,21 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] font-semibold text-ink-2">剧本母版 ({lesson.script.slides.length} 页):</span>
-                  {lesson.script.slides.map((s) => (
+                  <span className="text-[12px] font-semibold text-ink-2">剧本母版 ({activeScript.slides.length} 页):</span>
+                  {activeScript.slides.map((s) => (
                     <Tag key={s.seq} tone="primary">
                       {s.seq}. {SLIDE_TEMPLATE_LABELS[s.template]}
                     </Tag>
                   ))}
                 </div>
                 <DualModeLessonPlayer
-                  script={lesson.script}
+                  script={{ ...activeScript, title: draftTitle.trim() || activeScript.title }}
                   initialSkin={skin}
-                  onSkinChange={setSkin}
+                  externalSlideSeq={playerSlideSeq}
+                  onSkinChange={(next) => {
+                    setSkin(next);
+                    setScriptDirty(true);
+                  }}
                   compact
                 />
               </div>

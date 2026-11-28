@@ -178,3 +178,92 @@ export function questionToForm(q: QuestionDto): QuestionForm {
   f.tags = (q.tags ?? []).map((t) => ({ ...t }));
   return f;
 }
+
+function reindexFigures(list: FigureItem[]): FigureItem[] {
+  return list.map((f, i) => ({ ...f, position: i + 1 }));
+}
+
+/** 切换题型时自动清理与新题型不兼容的插图锚点,避免后端 validateFigures 400 */
+export function pruneFiguresForType(
+  figures: FigureItem[],
+  nextType: QuestionType,
+): { kept: FigureItem[]; removed: FigureItem[] } {
+  const kept: FigureItem[] = [];
+  const removed: FigureItem[] = [];
+  for (const fig of figures) {
+    const target = fig.anchor?.target ?? 'stem';
+    const valid =
+      target === 'stem' ||
+      target === 'analysis' ||
+      ((nextType === 'single' || nextType === 'multi') && target === 'option') ||
+      ((nextType === 'blank' || nextType === 'solution') && target === 'reference') ||
+      (nextType === 'solution' && target === 'rubric');
+    if (valid) kept.push(fig);
+    else removed.push(fig);
+  }
+  return { kept: reindexFigures(kept), removed };
+}
+
+/** 删除第 removedStep 条评分要点时,移除挂在该步骤的插图并把后续步骤插图的 ref 同步前移 */
+export function pruneFiguresOnRubricRemove(
+  figures: FigureItem[],
+  removedStep: number,
+): { kept: FigureItem[]; removed: FigureItem[] } {
+  const kept: FigureItem[] = [];
+  const removed: FigureItem[] = [];
+  for (const fig of figures) {
+    if (fig.anchor?.target === 'rubric') {
+      const stepNum = Number(fig.anchor.ref);
+      if (String(fig.anchor.ref) === String(removedStep)) {
+        removed.push(fig);
+        continue;
+      }
+      if (Number.isInteger(stepNum) && stepNum > removedStep) {
+        kept.push({ ...fig, anchor: { ...fig.anchor, ref: String(stepNum - 1) } });
+        continue;
+      }
+    }
+    kept.push(fig);
+  }
+  return { kept: reindexFigures(kept), removed };
+}
+
+/** 清空某选项文本时,移除挂在该选项 label 上的插图(空选项不入库,残留插图会撞 validateFigures 400) */
+export function pruneFiguresOnOptionClear(
+  figures: FigureItem[],
+  optionLabel: string,
+): { kept: FigureItem[]; removed: FigureItem[] } {
+  const kept: FigureItem[] = [];
+  const removed: FigureItem[] = [];
+  for (const fig of figures) {
+    if (fig.anchor?.target === 'option' && fig.anchor.ref === optionLabel) {
+      removed.push(fig);
+    } else {
+      kept.push(fig);
+    }
+  }
+  return { kept: reindexFigures(kept), removed };
+}
+
+/** 保存前最终收口:剔除任何指向空选项、已删 rubric 步骤或不兼容题型的孤儿插图 */
+export function pruneOrphanedFigures(form: QuestionForm): QuestionForm {
+  const byType = pruneFiguresForType(form.figures, form.type).kept;
+  const activeOptionLabels = new Set(
+    (form.type === 'single' || form.type === 'multi')
+      ? form.options.filter((o) => o.contentLatex.trim() !== '').map((o) => o.label)
+      : [],
+  );
+  const activeRubricSteps = new Set(
+    form.type === 'solution' ? form.rubric.map((r) => String(r.step)) : [],
+  );
+  const cleaned = reindexFigures(
+    byType.filter((fig) => {
+      const anchor = fig.anchor;
+      if (!anchor) return true;
+      if (anchor.target === 'option') return anchor.ref != null && activeOptionLabels.has(anchor.ref);
+      if (anchor.target === 'rubric') return anchor.ref != null && activeRubricSteps.has(String(anchor.ref));
+      return true;
+    }),
+  );
+  return cleaned.length === form.figures.length ? form : { ...form, figures: cleaned };
+}

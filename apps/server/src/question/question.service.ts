@@ -24,11 +24,11 @@ export class QuestionService {
   // ---------------- 校验(任务卡 A3:create/put 共用) ----------------
 
   /** 选择题 options 必填且正确项数量合法;解答题 rubric 必填;tagNodeIds 至少含 1 个教材知识点 */
-  private async validateInput(dto: QuestionInputDto) {
+  private async validateInput(dto: QuestionInputDto, orgId: number) {
     const isChoice = dto.type === 'single' || dto.type === 'multi';
     const options = dto.options ?? [];
 
-    this.validateFigures(dto);
+    this.validateFigures(dto, orgId);
 
     if (isChoice) {
       if (options.length < 2) throw new BadRequestException('选择题 options 必填且至少 2 项');
@@ -78,11 +78,27 @@ export class QuestionService {
    * - target=rubric → ref 必须匹配某 rubric step(数值,以字符串传入)
    * - 缺省 anchor 视为题干(向后兼容),不校验
    */
-  private validateFigures(dto: QuestionInputDto) {
+  private validateFigures(dto: QuestionInputDto, orgId: number) {
     const figures = dto.figures ?? [];
     const optionLabels = new Set((dto.options ?? []).map((o) => o.label));
     const rubricSteps = new Set((dto.rubric ?? []).map((r) => String(r.step)));
     for (const fig of figures) {
+      const key = typeof fig?.ossKey === 'string' ? fig.ossKey.trim() : '';
+      if (!key || key.includes('..') || key.includes('\\') || key.startsWith('/')) {
+        throw new BadRequestException('题目插图 ossKey 非法或含路径穿越');
+      }
+      const segs = key.split('/');
+      if (segs.length < 3 || segs[0] !== 'question_figure' || segs.some((s) => !s)) {
+        throw new BadRequestException(`题目插图 ossKey 必须以 question_figure/${orgId}/ 开头`);
+      }
+      if (process.env.NODE_ENV === 'production' || /^\d+$/.test(segs[1])) {
+        if (segs[1] !== String(orgId)) {
+          throw new BadRequestException(
+            `题目插图 ossKey 归属不匹配，必须属于本机构 question_figure/${orgId}/`,
+          );
+        }
+      }
+
       const anchor = fig.anchor;
       if (!anchor) continue; // 缺省 = 题干
       if (anchor.target === 'option') {
@@ -115,7 +131,7 @@ export class QuestionService {
 
   /** POST /questions:录题,存为草稿 */
   async create(user: JwtUser, dto: QuestionInputDto): Promise<QuestionDto> {
-    await this.validateInput(dto);
+    await this.validateInput(dto, user.orgId);
     const created = await this.prisma.client.$transaction(async (tx) => {
       const q = await tx.question.create({
         data: {
@@ -207,7 +223,7 @@ export class QuestionService {
   async update(user: JwtUser, id: number, dto: QuestionInputDto): Promise<null> {
     const q = await this.findOrThrow(id);
     this.assertOwnerOrAdmin(user, q.ownerId);
-    await this.validateInput(dto);
+    await this.validateInput(dto, user.orgId);
     await this.prisma.client.$transaction(async (tx) => {
       await tx.question.update({
         where: { id: q.id },

@@ -28,11 +28,15 @@ export function Students() {
   const [courses, setCourses] = useState<CourseDto[]>([]);
   const filtered = keyword.trim() !== '' || status !== '' || courseId !== '';
   // 弹窗状态
-  const [addOpen, setAddOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<StudentDto | null>(null);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [resetStudent, setResetStudent] = useState<ResetPasswordTarget | null>(null);
   const [disableTarget, setDisableTarget] = useState<StudentDto | null>(null);
   const { toast } = useToast();
+
+  const openAdd = () => { setEditing(null); setFormOpen(true); };
+  const openEdit = (s: StudentDto) => { setEditing(s); setFormOpen(true); };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,11 +87,21 @@ export function Students() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // 课程筛选 + 添加学生的可选课程
+  // 课程筛选 + 添加/编辑学生的可选课程(按单页上限 50 分页拉齐,使第 51+ 门课亦可选)
   useEffect(() => {
-    api.get('/admin/courses', { query: { page: 1, size: 50 } })
-      .then((r) => setCourses(r.data.items as CourseDto[])) // openapi 里 Course.status 为宽松 string
-      .catch(() => undefined);
+    (async () => {
+      const all: CourseDto[] = [];
+      let p = 1;
+      let t = Number.POSITIVE_INFINITY;
+      while (all.length < t) {
+        const r = await api.get('/admin/courses', { query: { page: p, size: 50 } });
+        all.push(...(r.data.items as CourseDto[]));
+        t = r.data.total;
+        if (r.data.items.length === 0) break;
+        p += 1;
+      }
+      setCourses(all);
+    })().catch(() => undefined);
   }, []);
 
   return (
@@ -95,7 +109,7 @@ export function Students() {
       <PageHead
         title="学生管理"
         sub={`共 ${total} 名学生 · 一名学生可同时报多门课程 · 学生用学号 + 密码登录平板`}
-        actions={<Button variant="primary" onClick={() => setAddOpen(true)}>+ 添加学生</Button>}
+        actions={<Button variant="primary" onClick={openAdd}>+ 添加学生</Button>}
       />
       <Card bodyClassName="!p-0">
         <Toolbar>
@@ -140,6 +154,7 @@ export function Students() {
           columns={[
             { key: 'name', title: '姓名', render: (s) => <b>{s.name}</b> },
             { key: 'studentNo', title: '学号' },
+            { key: 'grade', title: '年级' },
             {
               key: 'courses', title: '在读课程',
               render: (s) =>
@@ -155,6 +170,7 @@ export function Students() {
               key: 'ops', title: '操作',
               render: (s) => (
                 <span className="flex gap-3">
+                  <LinkButton onClick={() => openEdit(s)}>编辑</LinkButton>
                   <LinkButton onClick={() => setProfileId(s.id)}>详情</LinkButton>
                   {s.status === 'disabled' ? (
                     <LinkButton onClick={() => void enableStudent(s)}>恢复启用</LinkButton>
@@ -175,13 +191,16 @@ export function Students() {
       </Card>
 
       <StudentFormModal
-        open={addOpen}
+        open={formOpen}
+        initial={editing}
         courses={courses}
-        onClose={() => setAddOpen(false)}
+        onClose={() => setFormOpen(false)}
         onSaved={(created) => {
           void load();
-          // 创建后自动取首登明文密码(auto),直接弹窗展示,免去手动再点「重置密码」(P2-12)
-          setResetStudent({ id: created.id, name: created.name, no: created.studentNo, role: 'student', auto: true });
+          // 新建学生后自动取首登明文密码(auto),直接弹窗展示;编辑学生不触发重置密码
+          if (created) {
+            setResetStudent({ id: created.id, name: created.name, no: created.studentNo, role: 'student', auto: true });
+          }
         }}
       />
       <StudentProfileModal

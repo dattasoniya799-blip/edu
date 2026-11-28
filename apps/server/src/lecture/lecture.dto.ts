@@ -1,5 +1,15 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import type { SlideSkin, UnifiedLessonScriptDto } from '@jingyun/contracts';
 
 const SLIDE_SKINS = ['academic', 'chalk', 'paper'] as const satisfies readonly SlideSkin[];
@@ -16,8 +26,8 @@ export class GenerateKpLessonDto {
   focusNote?: string;
 }
 
-/** PUT /lecture/kp-lessons/:id/publish 请求体 */
-export class PublishKpLessonDto {
+/** PUT /lecture/kp-lessons/:id 保存草稿微调请求体 */
+export class UpdateKpLessonDto {
   @IsOptional()
   @IsIn(SLIDE_SKINS, { message: 'defaultSkin 必须为 academic | chalk | paper' })
   defaultSkin?: SlideSkin;
@@ -31,6 +41,9 @@ export class PublishKpLessonDto {
   @IsObject()
   script?: UnifiedLessonScriptDto;
 }
+
+/** PUT /lecture/kp-lessons/:id/publish 请求体 */
+export class PublishKpLessonDto extends UpdateKpLessonDto {}
 
 /** POST /lecture/questions/:questionId/generate 请求体 */
 export class GenerateQuestionExplainerDto {
@@ -50,11 +63,30 @@ export class PublishQuestionExplainerDto {
 export class StudentKpCatalogQueryDto {
   @IsOptional()
   @IsString()
+  @MaxLength(16)
   subject?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(16)
+  grade?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  chapter?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
   keyword?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'limit 必须为整数' })
+  @Min(1, { message: 'limit 最小为 1' })
+  @Max(600, { message: 'limit 最大为 600' })
+  limit?: number;
 }
 
 /** GET /student/kp/:nodeId/hub 查询参数 */
@@ -68,4 +100,11 @@ export class StudentKpHubQueryDto {
   })
   @IsBoolean({ message: 'preview 必须为布尔值' })
   preview?: boolean;
+}
+
+/** POST /student/kp/:nodeId/examples/:questionId/check 请求体 */
+export class CheckKpExampleDto {
+  @IsOptional()
+  @IsObject({ message: 'response 必须为对象' })
+  response?: Record<string, unknown>;
 }

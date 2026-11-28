@@ -4,7 +4,14 @@
  * - resolveOssUrlAsync(异步两跳):mock/直链立即出;真实 → 经 fetchViewUrl 换签名直链 + 按 ossKey 缓存;失败 → null
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveOssUrl, resolveOssUrlAsync } from '../oss';
+import {
+  clearViewUrlCache,
+  createViewUrlResolver,
+  evictViewUrlCacheKey,
+  resolveOssUrl,
+  resolveOssUrlAsync,
+  VIEW_URL_CACHE_TTL_MS,
+} from '../oss';
 
 describe('resolveOssUrl(同步)', () => {
   afterEach(() => {
@@ -31,6 +38,8 @@ describe('resolveOssUrl(同步)', () => {
 
 describe('resolveOssUrlAsync(异步)', () => {
   afterEach(() => {
+    clearViewUrlCache();
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
@@ -68,5 +77,36 @@ describe('resolveOssUrlAsync(异步)', () => {
     await expect(resolveOssUrlAsync(key, fetcher)).resolves.toBeNull();
     await expect(resolveOssUrlAsync(key, fetcher)).resolves.toBe('https://signed/real-2.png');
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('8 分钟 TTL 过期或主动 evictViewUrlCacheKey 后重新请求新签名直链', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-01T08:00:00Z'));
+    vi.stubEnv('VITE_USE_MOCK', 'false');
+
+    expect(VIEW_URL_CACHE_TTL_MS).toBe(480_000);
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce('https://signed/fig.png?sig=1')
+      .mockResolvedValueOnce('https://signed/fig.png?sig=2')
+      .mockResolvedValueOnce('https://signed/fig.png?sig=3');
+
+    const resolver = createViewUrlResolver(fetcher);
+    const key = 'question_figure/1/fig.png';
+
+    await expect(Promise.resolve(resolver(key))).resolves.toBe('https://signed/fig.png?sig=1');
+    vi.advanceTimersByTime(VIEW_URL_CACHE_TTL_MS - 1_000);
+    await expect(resolveOssUrlAsync(key, fetcher)).resolves.toBe('https://signed/fig.png?sig=1');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // 超过 8 分钟 TTL 后自动失效重签
+    vi.advanceTimersByTime(2_000);
+    await expect(resolveOssUrlAsync(key, fetcher)).resolves.toBe('https://signed/fig.png?sig=2');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    // 主动驱逐单 key 后立即重签
+    evictViewUrlCacheKey(key);
+    await expect(resolveOssUrlAsync(key, fetcher)).resolves.toBe('https://signed/fig.png?sig=3');
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });

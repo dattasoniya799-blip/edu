@@ -102,6 +102,7 @@ export const DIAGNOSIS_BANKS: Record<string, SubjectDiagnosisBank> = {
       { nodeId: 104, code: 'PEP-19-4', name: '图象的平移', chapter: '第十九章 一次函数' },
       { nodeId: 105, code: 'PEP-22-1', name: '二次函数顶点式', chapter: '第二十二章 二次函数' },
       { nodeId: 106, code: 'PEP-19-6', name: '函数增减性与最值', chapter: '第十九章 一次函数' },
+      { nodeId: 107, code: 'PEP-21-2', name: '一元二次方程求根公式', chapter: '第二十一章 一元二次方程' },
     ],
   },
   物理: {
@@ -247,6 +248,7 @@ export const DIAGNOSIS_BANKS: Record<string, SubjectDiagnosisBank> = {
       { nodeId: 302, code: 'PEP-CHEM-2-1', name: '空气的组成与氧气含量测定', chapter: '第二单元 我们周围的空气' },
       { nodeId: 303, code: 'PEP-CHEM-2-2', name: '氧气的化学性质', chapter: '第二单元 我们周围的空气' },
       { nodeId: 301, code: 'PEP-CHEM-2-3', name: '实验室制取氧气', chapter: '第二单元 我们周围的空气' },
+      { nodeId: 304, code: 'PEP-CHEM-3-1', name: '分子与原子的基本性质', chapter: '第三单元 物质构成的奥秘' },
     ],
   },
 };
@@ -263,6 +265,8 @@ export function buildDiagnosisReportFromHistory(params: {
   studentId: number;
   studentName: string;
   subject: string;
+  grade?: string | null;
+  chapter?: string | null;
   maxQuestions: number;
   startedAt: string;
   completedAt: string | null;
@@ -271,6 +275,11 @@ export function buildDiagnosisReportFromHistory(params: {
 }): DiagnosisReportDto {
   const bank = DIAGNOSIS_BANKS[params.subject] ?? DIAGNOSIS_BANKS['数学'];
   const testedNodeIds = new Set(params.history.map((h) => h.kpNodeId));
+  const testedChapters = new Set(
+    bank.baseNodes
+      .filter((n) => testedNodeIds.has(n.nodeId) && n.chapter)
+      .map((n) => n.chapter!),
+  );
   const statsByNode = new Map<number, { ok: number; total: number }>();
   for (const h of params.history) {
     const prev = statsByNode.get(h.kpNodeId) ?? { ok: 0, total: 0 };
@@ -282,6 +291,15 @@ export function buildDiagnosisReportFromHistory(params: {
 
   const nodes: DiagnosisNodeStateDto[] = bank.baseNodes.map((n, idx) => {
     const testedDirect = testedNodeIds.has(n.nodeId);
+    if (!testedDirect && testedChapters.size > 0 && n.chapter && !testedChapters.has(n.chapter)) {
+      return {
+        ...n,
+        prob: 50,
+        band: 'untested',
+        testedDirect: false,
+      };
+    }
+
     let prob: number;
     if (testedDirect) {
       const st = statsByNode.get(n.nodeId)!;
@@ -289,7 +307,7 @@ export function buildDiagnosisReportFromHistory(params: {
       else if (st.ok === 0) prob = 34 + (idx % 2) * 5;
       else prob = 46;
     } else {
-      // 未直接实测节点通过拓扑传播推算：受前置对错牵引
+      // 未直接实测但处于同一先修子图的关联节点：受上下游对错牵引推算
       const anyWrong = params.history.some((h) => !h.isCorrect);
       prob = anyWrong ? (idx === 0 ? 46 : 64 + (idx % 3) * 8) : 82 + (idx % 3) * 4;
     }
@@ -301,12 +319,12 @@ export function buildDiagnosisReportFromHistory(params: {
     };
   });
 
-  // 保证展示完整的四级掌握度（若全部答对，也按最基础节点给熟悉/掌握区分；若有错题则溯源断点）
-  const weakOrGap = nodes.filter((n) => n.band === 'gap' || n.band === 'weak');
+  const evaluatedNodes = nodes.filter((n) => n.band !== 'untested');
+  const weakOrGap = evaluatedNodes.filter((n) => n.band === 'gap' || n.band === 'weak');
   const rootGaps: DiagnosisRootGapDto[] = [];
   if (weakOrGap.length > 0) {
     const root = weakOrGap[0];
-    const affected = nodes
+    const affected = evaluatedNodes
       .filter((n) => n.nodeId !== root.nodeId)
       .slice(0, 2)
       .map((n) => ({ nodeId: n.nodeId, code: n.code, name: n.name }));
@@ -316,12 +334,13 @@ export function buildDiagnosisReportFromHistory(params: {
       rootName: root.name,
       prob: root.prob,
       affectedNodes: affected,
-      reason: `图谱溯源显示「${root.name}」为最上游前置薄弱点（掌握概率 ${root.prob}%），直接影响后续${affected.map((a) => `「${a.name}」`).join('、')}的公式迁移与综合应用。`,
+      reason: `图谱溯源显示「${root.name}」为最上游前置薄弱点（掌握度评估 ${root.prob}%），直接影响后续${affected.map((a) => `「${a.name}」`).join('、')}的公式迁移与综合应用。`,
     });
   }
 
-  // 若无直接错题但有 partial，也构造清晰的提分路径（按先修拓扑顺序）
-  const pathCandidates = weakOrGap.length > 0 ? weakOrGap : nodes.filter((n) => n.prob < 90).slice(0, 2);
+  const pathCandidates = weakOrGap.length > 0
+    ? weakOrGap
+    : evaluatedNodes.filter((n) => n.prob < 90).slice(0, 2);
   const recommendedPath: DiagnosisPathItemDto[] = pathCandidates.map((n, idx) => ({
     seq: idx + 1,
     nodeId: n.nodeId,
@@ -333,8 +352,8 @@ export function buildDiagnosisReportFromHistory(params: {
 
   const correctCount = params.history.filter((h) => h.isCorrect).length;
   const totalDurationSec = params.history.reduce((s, h) => s + (h.timeSpentSec ?? 18), 0);
-  const overallScore = nodes.length > 0
-    ? Math.round(nodes.reduce((s, n) => s + n.prob, 0) / nodes.length)
+  const overallScore = evaluatedNodes.length > 0
+    ? Math.round(evaluatedNodes.reduce((s, n) => s + n.prob, 0) / evaluatedNodes.length)
     : 0;
 
   return {
@@ -345,8 +364,8 @@ export function buildDiagnosisReportFromHistory(params: {
     status: params.status,
     scope: {
       subject: bank.subject,
-      grade: bank.grade,
-      chapter: bank.chapter,
+      grade: params.grade ?? bank.grade,
+      chapter: params.chapter ?? bank.chapter,
       maxQuestions: params.maxQuestions,
       candidateNodeCount: bank.candidateNodeCount,
     },

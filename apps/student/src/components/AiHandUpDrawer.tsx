@@ -36,6 +36,16 @@ export function AiHandUpDrawer({ open, context, onClose }: AiHandUpDrawerProps) 
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -60,6 +70,7 @@ export function AiHandUpDrawer({ open, context, onClose }: AiHandUpDrawerProps) 
     setSending(true);
     setMessages((prev) => [...prev, { role: 'user', text }, { role: 'assistant', text: '', streaming: true }]);
 
+    abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
@@ -74,6 +85,7 @@ export function AiHandUpDrawer({ open, context, onClose }: AiHandUpDrawerProps) 
         {
           signal: ctrl.signal,
           onDelta: (delta) => {
+            if (!mountedRef.current || ctrl.signal.aborted) return;
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -84,6 +96,7 @@ export function AiHandUpDrawer({ open, context, onClose }: AiHandUpDrawerProps) 
             });
           },
           onDone: () => {
+            if (!mountedRef.current || ctrl.signal.aborted) return;
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
@@ -95,18 +108,20 @@ export function AiHandUpDrawer({ open, context, onClose }: AiHandUpDrawerProps) 
           },
         },
       );
-      setMessages((prev) =>
-        prev.map((m, i) => (i === prev.length - 1 && m.role === 'assistant' ? { ...m, streaming: false } : m)),
-      );
+      if (mountedRef.current && !ctrl.signal.aborted) {
+        setMessages((prev) =>
+          prev.map((m, i) => (i === prev.length - 1 && m.role === 'assistant' ? { ...m, streaming: false } : m)),
+        );
+      }
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') {
+      if ((e as Error).name !== 'AbortError' && !ctrl.signal.aborted && mountedRef.current) {
         const msg = errorMessage(e, '小启暂时开小差了，请稍后再试');
         setErrMsg(msg);
         setMessages((prev) => prev.filter((m, i) => !(i === prev.length - 1 && m.role === 'assistant' && !m.text)));
       }
     } finally {
-      setSending(false);
-      abortRef.current = null;
+      if (abortRef.current === ctrl) abortRef.current = null;
+      if (mountedRef.current) setSending(false);
     }
   };
 

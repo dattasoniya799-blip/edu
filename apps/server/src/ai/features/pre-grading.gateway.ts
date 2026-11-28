@@ -7,7 +7,7 @@ import type {
   PreGradeOutput,
 } from '../../grading/ai/ai-gateway';
 import { loadAiConfigText } from '../config-loader';
-import { LlmGatewayService } from '../llm/llm-gateway.service';
+import { LlmGatewayService, stripReasoningTraces } from '../llm/llm-gateway.service';
 import { PRE_GRADE_INPUT_CLOSE, PRE_GRADE_INPUT_OPEN } from '../llm/providers/mock.provider';
 import { OCR_SERVICE, OcrService } from '../ocr/ocr.service';
 import { JsonSchema, validateJsonSchema } from './json-schema';
@@ -91,9 +91,9 @@ export class LlmPreGradeGateway implements AiGateway {
     return this.ocr.recognize(m[1]);
   }
 
-  /** 容忍模型输出包了 markdown 代码块/前后杂文本的情况,提取首个 JSON 对象 */
+  /** 容忍模型输出包了 <think> 思考块 / markdown 代码块 / 前后杂文本的情况,提取首个 JSON 对象 */
   private parseStrictJson(text: string): unknown {
-    const trimmed = text.trim();
+    const trimmed = stripReasoningTraces(text).trim();
     try {
       return JSON.parse(trimmed);
     } catch {

@@ -189,9 +189,18 @@ try {
   assert(previewHub.data.lesson?.id === kpDraft.data.id && previewHub.data.lesson.status === 'draft'
     && previewHub.data.examples.length > 0,
     '教师学生视角预览(/student/kp/401/hub?preview=true)可见未发布草稿与关联典例');
+  const kpSaved = await api.put('/lecture/kp-lessons/{id}', {
+    params: { id: kpDraft.data.id },
+    body: {
+      title: '平面直角坐标系 · 教师微调版',
+      defaultSkin: 'chalk',
+      script: { ...kpDraft.data.script, title: '平面直角坐标系 · 教师微调版' },
+    },
+  });
+  assert(kpSaved.data.title === '平面直角坐标系 · 教师微调版', '微调保存知识点双模课草稿 PUT /lecture/kp-lessons/{id}');
   const kpPublished = await api.put('/lecture/kp-lessons/{id}/publish', {
     params: { id: kpDraft.data.id },
-    body: { defaultSkin: 'paper' },
+    body: { defaultSkin: 'paper', title: kpSaved.data.title, script: kpSaved.data.script },
   });
   assert(kpPublished.data.status === 'published' && kpPublished.data.defaultSkin === 'paper',
     '发布知识点 401 双模课并覆盖皮肤为 paper');
@@ -247,6 +256,9 @@ try {
   await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向', errorCause: 'concept' } });
   const g41After = await api.get('/grading/answers/{id}', { params: { id: 41 } });
   assert(g41After.data.errorCause === 'concept', '批改复核锁定教师错因 errorCause=concept');
+  await api.put('/grading/answers/{id}/review', { params: { id: 41 }, body: { finalScore: 5, comment: '注意还原方向', errorCause: null } });
+  const g41Cleared = await api.get('/grading/answers/{id}', { params: { id: 41 } });
+  assert(g41Cleared.data.errorCause === null, '批改复核支持传 errorCause=null 清空错因');
   const pending1 = await api.get('/grading/pending');
   assert(pending1.data[0]?.pendingCount === 3, '改分确认后 pending 数下降 4→3(验收项)');
   // 其余 3 份逐份采纳 AI 分(此前调的 /grading/assignments/{id}/adopt-ai 是幽灵端点:

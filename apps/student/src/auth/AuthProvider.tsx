@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useNavigate } from 'react-router-dom';
 import type { MeDto, Role } from '@jingyun/contracts';
 import { api, setUnauthorizedHandler } from '../api';
-import { getToken, setToken } from './token';
+import { clearTokens, getToken, setRefreshToken, setToken } from './token';
 
 /** 本端角色:学生(平板) */
 export const APP_ROLE: Role = 'student';
@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setToken(null);
+      clearTokens();
       setMe(null);
       navigate('/login', { replace: true });
     });
@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!getToken()) { setReady(true); return; }
     api.get('/me')
       .then((r) => setMe(r.data))
-      .catch(() => setToken(null))
+      .catch(() => clearTokens())
       .finally(() => setReady(true));
   }, []);
 
@@ -44,18 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const r = await api.post('/auth/student/login', {
       body: { studentNo: studentNo.trim(), password },
     });
-    const { accessToken, me: who } = r.data;
+    const { accessToken, refreshToken, me: who } = r.data;
     if (who.role !== APP_ROLE) {
       throw new Error(`该账号是${ROLE_LABEL[who.role]}账号,请前往${ROLE_LABEL[who.role]}端登录`);
     }
     setToken(accessToken);
+    setRefreshToken(refreshToken ?? null);
     setMe(who);
     return who;
   }, []);
 
   const logout = useCallback(() => {
     api.post('/auth/logout').catch(() => undefined);
-    setToken(null);
+    clearTokens();
     setMe(null);
     navigate('/login', { replace: true });
   }, [navigate]);

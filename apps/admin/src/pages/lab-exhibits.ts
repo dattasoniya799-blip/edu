@@ -51,6 +51,10 @@ export interface LabService {
 
 const env = import.meta.env as Record<string, string | undefined>;
 
+export function isLocalServiceUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
 export const LAB_SERVICES: LabService[] = [
   {
     id: 'knowledge-graph',

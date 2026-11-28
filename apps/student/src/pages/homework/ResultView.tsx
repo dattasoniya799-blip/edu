@@ -2,19 +2,19 @@
  * 交卷结果 / 看解析(展示组件):得分汇总 + 逐题判定 + 正确答案与解析(TexText)
  */
 import { useState } from 'react';
-import { AnalysisView, Button, QuestionFigures, Tag, TexText } from '@jingyun/ui';
+import { AnalysisView, Button, OssImage, QuestionFigures, Tag, TexText } from '@jingyun/ui';
 import type { AnswerResponse, AssignmentDto, QuestionAnswer } from '@jingyun/contracts';
 import { resolveFigureSrc } from '../../api';
 import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
 import { TYPE_LABEL } from './QuestionPanel';
 import type { AttemptWithQuestions } from './types';
 
-function renderMyAnswer(r: AnswerResponse | null): { text: string; isPhoto?: boolean } {
+function renderMyAnswer(r: AnswerResponse | null): { text: string; photoOssKey?: string } {
   if (r == null) return { text: '未作答' };
   if ('choice' in r) return { text: r.choice };
   if ('choices' in r) return { text: r.choices.join(',') };
   if ('texts' in r) return { text: r.texts.join('; ') };
-  if ('photoOssKey' in r) return { text: `照片作答:${r.photoOssKey.split('/').pop() ?? ''}`, isPhoto: true };
+  if ('photoOssKey' in r) return { text: r.photoOssKey, photoOssKey: r.photoOssKey };
   return { text: r.text };
 }
 
@@ -79,13 +79,26 @@ export function ResultView({ attempt, assignment }: { attempt: AttemptWithQuesti
             </div>
             <div className="text-sm leading-7 text-ink"><TexText src={q.stemLatex} /></div>
             <QuestionFigures figures={q.figures} target="stem" resolveSrc={resolveFigureSrc} />
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-              <span className={a?.isCorrect === false ? 'text-red' : 'text-ink-2'}>
-                我的答案:{my.isPhoto ? my.text : <TexText src={my.text} />}
+            <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2 text-[13px]">
+              <span className={`inline-flex flex-wrap items-center gap-2 ${a?.isCorrect === false ? 'text-red' : 'text-ink-2'}`}>
+                <span>
+                  我的答案:
+                  {!my.photoOssKey && <TexText src={my.text} />}
+                </span>
+                {my.photoOssKey && (
+                  <OssImage
+                    ossKey={my.photoOssKey}
+                    alt="我的作答照片"
+                    resolveSrc={resolveFigureSrc}
+                    className="max-h-36 rounded-md border border-line object-contain"
+                    compact
+                  />
+                )}
               </span>
-              {q.correctAnswer != null && q.type !== 'solution' && (
+              {q.correctAnswer != null && (
                 <span className="text-green">
-                  正确答案:<TexText src={formatCorrectAnswer(q.correctAnswer)} />
+                  {q.type === 'solution' ? '参考答案:' : '正确答案:'}
+                  <TexText src={formatCorrectAnswer(q.correctAnswer)} />
                   <QuestionFigures figures={q.figures} target="reference" compact resolveSrc={resolveFigureSrc} />
                 </span>
               )}

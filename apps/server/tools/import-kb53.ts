@@ -12,6 +12,7 @@
  *   5. 1,409 道原书例题全量幂等入库(questions + question_options + question_tags, 按 stats->>'kb53Key' 去重)
  */
 import 'dotenv/config';
+import { createHash } from 'crypto';
 import { Client } from 'pg';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -118,13 +119,41 @@ function extractInlineFigIds(text: string | null | undefined): string[] {
   return out;
 }
 
-function cleanFigPlaceholders(text: string | null | undefined): string {
+export function resolveFigSrcPath(
+  figsRoot: string,
+  subj: SubjectKey,
+  figId: string,
+): string | null {
+  const clean = figId.replace(/\.(jpg|jpeg|png)$/i, '');
+  const withoutPrefix = clean.startsWith(`${subj}_`) ? clean.slice(subj.length + 1) : clean;
+  const candidates = [
+    path.join(figsRoot, subj, figId),
+    path.join(figsRoot, subj, `${clean}.jpg`),
+    path.join(figsRoot, subj, `${withoutPrefix}.jpg`),
+    path.join(figsRoot, subj, `${subj}_${withoutPrefix}.jpg`),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+  }
+  return null;
+}
+
+export function cleanFigPlaceholders(text: string | null | undefined): string {
   if (!text) return '';
   return text
     .replace(/^[ \t]*\[图:[^\]]+\][ \t]*$/gm, '')
     .replace(/\[图:[^\]]+\]/g, '（见附图）')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+export function normalizeBlankAnswerPart(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '见解析';
+  // P1-13: 单空答案形如 $-0.8$、$3.5$、$12$(外层 $...$ 且内部仅正负号/纯数字/小数点)剥去外层 $
+  const m = trimmed.match(/^\$\s*([+-]?\d+(?:\.\d+)?)\s*\$$/);
+  if (m) return m[1];
+  return trimmed;
 }
 
 function buildRubric(analysis: string, fallbackRef: string): { step: number; desc: string; score: number }[] {
@@ -141,15 +170,16 @@ function buildRubric(analysis: string, fallbackRef: string): { step: number; des
   return [{ step: 1, desc: '完整解答:过程正确、结果正确', score: 10 }];
 }
 
-function renderItemContent(it: any): string | null {
+export function renderItemContent(it: any): string | null {
   const rawBody = typeof it.body === 'string' ? it.body.trim() : '';
-  const imgSum = typeof it.image_summary === 'string' ? it.image_summary.trim() : '';
+  const imgSum = cleanFigPlaceholders(typeof it.image_summary === 'string' ? it.image_summary : '');
   if (!rawBody) return imgSum || null;
-  // 若条目正文仅为纯图占位符 [图:xxx] 且已补充 image_summary，附加结构化转写方便直接检索与阅读
-  if (/^\[图:[^\]]+\]$/.test(rawBody) && imgSum) {
-    return `${rawBody}\n\n${imgSum}`;
+  // P1-20: 清洗正文 [图:xxx] 占位符,纯图条目优先使用结构化转写或可读说明,不留源码残渣
+  const cleanedBody = cleanFigPlaceholders(rawBody);
+  if (!cleanedBody) {
+    return imgSum || '（详见教材配图）';
   }
-  return rawBody;
+  return cleanedBody;
 }
 
 interface NodeDraft {
@@ -188,6 +218,7 @@ interface QuestionFigure {
 
 interface QuestionDraft {
   kb53Key: string;
+  legacyKb53Key: string;
   subject: '数学' | '物理' | '化学';
   chapter: string;
   qtype: QType;
@@ -210,6 +241,7 @@ async function main() {
   }
   const dataDir = resolveDir(arg('dir', '../../data/kb53'));
   const reportArg = arg('report', 'IMPORT_REPORT-kb53.md');
+  const allowMissingFigs = process.argv.includes('--allow-missing-figs');
 
   const bookPath = path.join(dataDir, 'book.json');
   const relPath = path.join(dataDir, 'relations.json');
@@ -227,8 +259,31 @@ async function main() {
     roots: string[];
   };
 
-  // ---------------- 1. 同步 figs 到本地存储卷 ----------------
+  // ---------------- 1. D-2 插图目录强校验与增量同步 ----------------
   const figsRoot = path.join(dataDir, 'figs');
+  if (!allowMissingFigs) {
+    if (!fs.existsSync(figsRoot) || !fs.statSync(figsRoot).isDirectory()) {
+      throw new Error(
+        `插图根目录缺失: ${figsRoot}（如在无图测试环境请显式传 --allow-missing-figs）`,
+      );
+    }
+    for (const s of SUBJECTS) {
+      const subjFigsDir = path.join(figsRoot, s.key);
+      if (!fs.existsSync(subjFigsDir) || !fs.statSync(subjFigsDir).isDirectory()) {
+        throw new Error(
+          `学科插图目录缺失: ${subjFigsDir}（如在无图测试环境请显式传 --allow-missing-figs）`,
+        );
+      }
+    }
+  }
+  const assertFigFileExists = (subj: SubjectKey, figId: string, refOwner: string) => {
+    if (allowMissingFigs) return;
+    if (!resolveFigSrcPath(figsRoot, subj, figId)) {
+      throw new Error(
+        `插图源文件缺失: ${refOwner} 引用了 figs/${subj}/${figId}，但在磁盘上未找到`,
+      );
+    }
+  };
   const uploadRoot = process.env.UPLOAD_ROOT
     ? path.resolve(process.env.UPLOAD_ROOT)
     : path.resolve(path.dirname(process.argv[1]), '..', 'storage');
@@ -373,6 +428,15 @@ async function main() {
             }
 
             const attachedSides: Array<{ no: number | null; kind: string; title?: string | null; body: string }> = [];
+            if (Array.isArray(it.figures)) {
+              for (const nf of it.figures) {
+                const nfid = figIdOf(nf);
+                if (nfid) assertFigFileExists(sm.key, nfid, `节点 ${code}`);
+              }
+            }
+            for (const inf of extractInlineFigIds(it.body)) {
+              assertFigFileExists(sm.key, inf, `节点 ${code}`);
+            }
             if (Array.isArray(it.side_refs)) {
               for (const sr of it.side_refs) {
                 const itemsArr = sideToItems.get(`${secKey}:${sr}`) ?? [];
@@ -381,11 +445,20 @@ async function main() {
 
                 const s = sideByNo.get(sr);
                 if (s) {
+                  for (const sf of extractInlineFigIds(s.body)) {
+                    assertFigFileExists(sm.key, sf, `侧栏 ${code}#${sr}`);
+                  }
+                  if (Array.isArray(s.figures)) {
+                    for (const sfObj of s.figures) {
+                      const sfid = figIdOf(sfObj);
+                      if (sfid) assertFigFileExists(sm.key, sfid, `侧栏 ${code}#${sr}`);
+                    }
+                  }
                   attachedSides.push({
                     no: s.no ?? null,
                     kind: String(s.kind ?? ''),
                     ...(s.title ? { title: String(s.title) } : {}),
-                    body: String(s.body ?? ''),
+                    body: cleanFigPlaceholders(String(s.body ?? '')),
                   });
                 }
               }
@@ -458,11 +531,18 @@ async function main() {
 
         // 例题
         const examples = Array.isArray(sec.examples) ? sec.examples : [];
+        const stableKeyCounts = new Map<string, number>();
         for (let exIdx = 0; exIdx < examples.length; exIdx++) {
           const ex = examples[exIdx];
           const qtype = (ex.qtype || 'solution') as QType;
           const parentId = String(ex.parent_id ?? '');
-          const kb53Key = `${sm.key}:${ch2}:${sec2}:ex:${exIdx}:${parentId}`;
+          const cleanedStem = cleanFigPlaceholders(ex.stem) || String(ex.stem ?? '').trim();
+          const stemHash = createHash('sha1').update(cleanedStem).digest('hex').slice(0, 10);
+          const baseKey = `${sm.key}:${ch2}:${sec2}:${parentId}:${stemHash}`;
+          const dupCount = (stableKeyCounts.get(baseKey) ?? 0) + 1;
+          stableKeyCounts.set(baseKey, dupCount);
+          const kb53Key = dupCount === 1 ? baseKey : `${baseKey}#${dupCount}`;
+          const legacyKb53Key = `${sm.key}:${ch2}:${sec2}:ex:${exIdx}:${parentId}`;
 
           // 挂接标签: parent_id + (F/E 的主 K) 或 SIDE 关联 K
           const tagCodes: string[] = [];
@@ -488,19 +568,21 @@ async function main() {
             throw new Error(`例题 ${kb53Key} 未能解析到任何 kp_nodes 节点 (parent_id=${parentId})`);
           }
 
-          // 插图抽取 (stem / option / analysis)
+          // 插图抽取 (stem / option / analysis) + D-2 源文件存在性校验
           const figures: QuestionFigure[] = [];
           let figPos = 0;
           const seenStem = new Set<string>();
           for (const f of ex.stem_figures ?? []) {
             const fid = figIdOf(f);
             if (fid && !seenStem.has(fid)) {
+              assertFigFileExists(sm.key, fid, `例题 ${kb53Key} 题干图`);
               seenStem.add(fid);
               figures.push({ ossKey: figOssKey(orgId, sm.key, fid), position: figPos++, anchor: { target: 'stem' } });
             }
           }
           for (const fid of extractInlineFigIds(ex.stem)) {
             if (!seenStem.has(fid)) {
+              assertFigFileExists(sm.key, fid, `例题 ${kb53Key} 题干内嵌图`);
               seenStem.add(fid);
               figures.push({ ossKey: figOssKey(orgId, sm.key, fid), position: figPos++, anchor: { target: 'stem' } });
             }
@@ -512,11 +594,13 @@ async function main() {
             const seenOpt = new Set<string>();
             const fid = figIdOf(o.figure);
             if (fid && !seenOpt.has(fid)) {
+              assertFigFileExists(sm.key, fid, `例题 ${kb53Key} 选项${label}图`);
               seenOpt.add(fid);
               figures.push({ ossKey: figOssKey(orgId, sm.key, fid), position: figPos++, anchor: { target: 'option', ref: label } });
             }
             for (const inf of extractInlineFigIds(o.text)) {
               if (!seenOpt.has(inf)) {
+                assertFigFileExists(sm.key, inf, `例题 ${kb53Key} 选项${label}内嵌图`);
                 seenOpt.add(inf);
                 figures.push({ ossKey: figOssKey(orgId, sm.key, inf), position: figPos++, anchor: { target: 'option', ref: label } });
               }
@@ -527,18 +611,19 @@ async function main() {
           for (const f of ex.analysis_figures ?? []) {
             const fid = figIdOf(f);
             if (fid && !seenAna.has(fid)) {
+              assertFigFileExists(sm.key, fid, `例题 ${kb53Key} 解析图`);
               seenAna.add(fid);
               figures.push({ ossKey: figOssKey(orgId, sm.key, fid), position: figPos++, anchor: { target: 'analysis' } });
             }
           }
           for (const fid of extractInlineFigIds(ex.analysis)) {
             if (!seenAna.has(fid)) {
+              assertFigFileExists(sm.key, fid, `例题 ${kb53Key} 解析内嵌图`);
               seenAna.add(fid);
               figures.push({ ossKey: figOssKey(orgId, sm.key, fid), position: figPos++, anchor: { target: 'analysis' } });
             }
           }
 
-          const cleanedStem = cleanFigPlaceholders(ex.stem) || String(ex.stem ?? '').trim();
           const cleanedAna = cleanFigPlaceholders(ex.analysis);
           const noteStr = typeof ex.note === 'string' && ex.note.trim() ? `【注意】${ex.note.trim()}` : '';
           let analysisLatex: string | null = [cleanedAna, noteStr].filter(Boolean).join('\n\n') || null;
@@ -570,9 +655,9 @@ async function main() {
             answer = { choices };
           } else if (qtype === 'blank') {
             const parts = Array.isArray(ex.answer_parts) && ex.answer_parts.length > 0
-              ? ex.answer_parts.map((p: unknown) => String(p ?? '').trim() || '见解析')
+              ? ex.answer_parts.map((p: unknown) => normalizeBlankAnswerPart(String(p ?? '')))
               : typeof ex.answer === 'string' && ex.answer.trim()
-                ? [ex.answer.trim()]
+                ? [normalizeBlankAnswerPart(ex.answer)]
                 : ['见解析'];
             answer = { texts: parts };
           } else {
@@ -591,6 +676,7 @@ async function main() {
 
           questions.push({
             kb53Key,
+            legacyKb53Key,
             subject: sm.subject,
             chapter: chName,
             qtype,
@@ -785,17 +871,24 @@ async function main() {
       );
     }
 
-    // 3.5 例题全量幂等入库 (按 stats->>'kb53Key' 查重)
+    // 3.5 例题全量幂等入库 (D-9: 按稳定内容锚定键查重,并平滑升级旧位置键)
     const existQRes = await client.query(
-      `SELECT id, stats->>'kb53Key' AS k
+      `SELECT id, stats->>'kb53Key' AS k, stem_latex
        FROM questions
        WHERE org_id=$1 AND deleted_at IS NULL AND stats ? 'kb53Key'`,
       [orgId],
     );
-    const existingQMap = new Map<string, string>();
+    const existingQMap = new Map<string, { id: string; stemLatex: string }>();
     for (const r of existQRes.rows) {
-      if (r.k) existingQMap.set(String(r.k), String(r.id));
+      if (r.k) {
+        existingQMap.set(String(r.k), {
+          id: String(r.id),
+          stemLatex: String(r.stem_latex ?? ''),
+        });
+      }
     }
+    const normStem = (s: string) => s.replace(/\s+/g, '');
+    const usedQuestionIds = new Set<string>();
 
     for (const q of questions) {
       const statsJson = JSON.stringify({
@@ -808,8 +901,22 @@ async function main() {
       const answerJson = JSON.stringify(q.answer);
       const rubricJson = JSON.stringify(q.rubric);
 
+      let existId: string | undefined;
+      const byStable = existingQMap.get(q.kb53Key);
+      if (byStable && !usedQuestionIds.has(byStable.id)) {
+        existId = byStable.id;
+      } else {
+        const byLegacy = existingQMap.get(q.legacyKb53Key);
+        if (
+          byLegacy &&
+          !usedQuestionIds.has(byLegacy.id) &&
+          normStem(byLegacy.stemLatex) === normStem(q.stemLatex)
+        ) {
+          existId = byLegacy.id;
+        }
+      }
+
       let questionId: string;
-      const existId = existingQMap.get(q.kb53Key);
       if (existId) {
         await client.query(
           `UPDATE questions
@@ -863,9 +970,10 @@ async function main() {
           ],
         );
         questionId = String(ins.rows[0].id);
-        existingQMap.set(q.kb53Key, questionId);
         qInserted++;
       }
+      usedQuestionIds.add(questionId);
+      existingQMap.set(q.kb53Key, { id: questionId, stemLatex: q.stemLatex });
 
       if (q.options.length > 0) {
         const optVals: unknown[] = [];
@@ -938,9 +1046,17 @@ async function main() {
       ``,
     ];
     const reportOut = path.isAbsolute(reportArg) ? reportArg : path.join(dataDir, reportArg);
-    fs.writeFileSync(reportOut, reportLines.join('\n'), 'utf8');
-    console.log(reportLines.join('\n'));
-    console.log(`报告已写入: ${reportOut}`);
+    const reportBody = reportLines.join('\n');
+    console.log(reportBody);
+    try {
+      fs.writeFileSync(reportOut, reportBody, 'utf8');
+      console.log(`报告已写入: ${reportOut}`);
+    } catch (writeErr) {
+      const code = (writeErr as NodeJS.ErrnoException)?.code;
+      console.warn(
+        `警告: 数据库事务已成功 COMMIT,但无法写入报告文件 ${reportOut}${code ? ` (${code})` : ''}，请改用 --report /tmp/kb53-report.md 指定可写路径。`,
+      );
+    }
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('导入失败,已回滚:', err);
@@ -951,5 +1067,8 @@ async function main() {
 }
 
 if (process.argv[1] && /import-kb53/.test(process.argv[1])) {
-  main();
+  main().catch((err) => {
+    console.error('导入前置校验失败:', err);
+    process.exit(2);
+  });
 }

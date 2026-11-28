@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { renderMix, TexText } from '../TexText';
+import { parseTexSegments, renderMix, stripFigurePlaceholders, TexText } from '../TexText';
 
 const okInline = (html: string) => {
   expect(html).toContain('class="katex"');
@@ -185,5 +185,94 @@ describe('TexText 组件', () => {
     const bad = renderToStaticMarkup(<TexText src="$\\frac{$" />);
     expect(bad).toContain('[公式语法错误]');
     expect(bad).toContain('.qm-tex-error]:text-red');
+  });
+
+  it('P1-20：安全识别并渲染 <table>...</table> 结构与单元格 KaTeX 公式，杜绝标签源码外露与脚本注入', () => {
+    const src = [
+      '函数变化规律表 [图:math_p108_f02]：',
+      '<table>',
+      '  <tr><th>参数条件</th><th>图象经过象限</th></tr>',
+      '  <tr><td>$k>0, b>0$</td><td>一、二、三象限<br>递增</td></tr>',
+      '  <tr><td colspan="2">特殊情形：$\\ce{H2O}$ 与 <script>alert(1)</script></td></tr>',
+      '</table>',
+      '请结合图象记忆。',
+    ].join('\n');
+
+    const segments = parseTexSegments(src);
+    expect(segments.some((s) => s.kind === 'table')).toBe(true);
+
+    const html = renderToStaticMarkup(<TexText src={src} />);
+    expect(html).toContain('overflow-x-auto');
+    expect(html).toContain('<table');
+    expect(html).toContain('<thead');
+    expect(html).toContain('<th');
+    expect(html).toContain('<td');
+    expect(html.toLowerCase()).toContain('colspan="2"');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('&lt;table&gt;');
+    expect(html).not.toContain('&lt;tr&gt;');
+    expect(html).not.toContain('&lt;td&gt;');
+    expect(html).not.toContain('[图:');
+    expect(html).not.toContain('math_p108_f02');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+  });
+
+  it('P1-20：彻底清理残留的 [图:id] 占位符', () => {
+    expect(stripFigurePlaceholders('如图 [图:phys_17_01] 所示电路')).toBe('如图所示电路');
+    expect(stripFigurePlaceholders('[图:chem_01]\n酸碱中和曲线')).toBe('酸碱中和曲线');
+    const html = renderToStaticMarkup(<TexText src="光滑水平面 [图:fig-99] 上滑块质量 $m=2\\text{ kg}$" />);
+    expect(html).not.toContain('[图:');
+    expect(html).not.toContain('fig-99');
+    expect(html).toContain('class="katex"');
+  });
+
+  it('修复多空填空题连续下划线 ____ ... ____ 被误解析为 <strong> 加粗', () => {
+    const stem = '(1)明矾的作用是____，图中还缺少的一种仪器是____。';
+    const html = renderMix(stem);
+    expect(html).not.toContain('<strong>');
+    expect(html).not.toContain('<em>');
+    expect(html).toBe('(1)明矾的作用是____，图中还缺少的一种仪器是____。');
+
+    // 三连及六连下划线同样保持填空横线，同时标准双下划线 __加粗__ 仍正常生效
+    const mixed = renderMix('填空一 ___ 与填空二 ______，但 __重点词汇__ 仍加粗');
+    expect(mixed).toContain('___');
+    expect(mixed).toContain('______');
+    expect(mixed).toContain('<strong>重点词汇</strong>');
+    expect(mixed).not.toContain('<strong> 与填空二 ');
+  });
+
+  it('支持嵌套 <table>（如 PHY-KB-17-01-K01 实验表格内嵌数据表）且不丢失外层后续行或外露标签', () => {
+    const nestedSrc = [
+      '<table>',
+      '  <tr><td>实验目的</td><td>探究电流与电压的关系</td><td>探究电流与电阻的关系</td></tr>',
+      '  <tr>',
+      '    <td>实验表格</td>',
+      '    <td><table><tr><th>数据序号</th><th>1</th><th>2</th></tr><tr><td>电阻/$\\Omega$</td><td colspan="2">5</td></tr></table></td>',
+      '    <td><table><tr><th>数据序号</th><th>1</th><th>2</th></tr><tr><td>电压/V</td><td colspan="2">3</td></tr></table></td>',
+      '  </tr>',
+      '  <tr><td>实验结论</td><td colspan="2">电阻一定时，电流与电压成正比</td></tr>',
+      '</table>',
+    ].join('');
+
+    const segments = parseTexSegments(nestedSrc);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.kind).toBe('table');
+    if (segments[0]?.kind === 'table') {
+      expect(segments[0].rows).toHaveLength(3);
+    }
+
+    const html = renderToStaticMarkup(<TexText src={nestedSrc} />);
+    expect(html.match(/<table\b/g)?.length).toBe(3);
+    expect(html).toContain('探究电流与电压的关系');
+    expect(html).toContain('数据序号');
+    expect(html).toContain('电阻一定时，电流与电压成正比');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('&lt;table');
+    expect(html).not.toContain('&lt;/table');
+    expect(html).not.toContain('&lt;tr');
+    expect(html).not.toContain('&lt;/tr');
+    expect(html).not.toContain('&lt;td');
+    expect(html).not.toContain('&lt;/td');
   });
 });

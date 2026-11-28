@@ -225,12 +225,32 @@ export function HandoutExportModal({ open, target, onClose }: HandoutExportModal
               </span>
             </div>
 
+            {result.degraded && (
+              <div
+                role="status"
+                data-testid="handout-degraded-notice"
+                className="rounded-md border border-orange bg-orange-soft px-3 py-2 text-[12px] leading-relaxed text-ink"
+              >
+                <span className="font-semibold text-orange">温和提示：</span>
+                个别复杂公式已自动采用安全降级排版，不影响整体讲义打印与作答
+                {result.degradedQuestionIds && result.degradedQuestionIds.length > 0
+                  ? `（涉及题号：#${result.degradedQuestionIds.join('、#')}）`
+                  : ''}
+                。
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-card px-3.5 py-2.5">
-              <div className="text-[12px] text-ink-2">
-                四角定位二维码锚点号：
-                <code className="ml-1 rounded bg-bg px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink">
-                  {result.qrAnchorCode}
-                </code>
+              <div className="flex flex-col gap-0.5 text-[12px] text-ink-2">
+                <div>
+                  四角定位二维码锚点号：
+                  <code className="ml-1 rounded bg-bg px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink">
+                    {result.qrAnchorCode}
+                  </code>
+                </div>
+                <span className="text-[11px] text-ink-3">
+                  下载链接有效期 10 分钟，过期后可重新点击生成
+                </span>
               </div>
               <a
                 href={result.downloadUrl}

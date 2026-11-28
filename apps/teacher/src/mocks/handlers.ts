@@ -205,7 +205,18 @@ export const handlers = [
     const me = currentUser(info.request);
     return me ? ok(me) : err(401, 4011, '未登录或登录已过期');
   }),
-  http.put(`${BASE}/me/password`, authed(() => okVoid())),
+  http.put(`${BASE}/me/password`, authed(async (info) => {
+    const me = currentUser(info.request)!;
+    const body = (await info.request.json().catch(() => ({}))) as { oldPassword?: string; newPassword?: string };
+    const acc = D.ACCOUNTS.find((a) => a.me.id === me.id);
+    if (!body.oldPassword || (acc && body.oldPassword !== acc.password)) {
+      return err(401, 4010, '原密码错误');
+    }
+    if (!body.newPassword || body.newPassword.length < 8) {
+      return err(400, 4000, '新密码长度不能少于 8 位');
+    }
+    return okVoid();
+  })),
 
   // ================= 管理员 =================
   http.get(`${BASE}/admin/teachers`, authed(({ request }) => {
@@ -670,15 +681,30 @@ export const handlers = [
   })),
   http.get(`${BASE}/grading/answers/:id`, authed(({ params }) => {
     const g = D.gradingAnswers.find((x) => x.answerId === Number(params.id));
-    return g ? ok(g) : err(404, 4040, '答卷不存在');
+    if (!g) return err(404, 4040, '答卷不存在');
+    // 公式填空普遍无题库 rubric(rubric=[]),对齐服务端 Wave 1 合成单步评分标准,避免 0 分锁死
+    if (g.rubric.length === 0) {
+      const pqScore = D.papers.flatMap((p) => p.questions).find((pq) => pq.questionId === g.questionId)?.score ?? 5;
+      return ok({
+        ...g,
+        rubric: [{ step: 1, desc: '最终结果与参考答案一致(等价形式亦视为正确)', score: pqScore }],
+      });
+    }
+    return ok(g);
   })),
   http.put(`${BASE}/grading/answers/:id/review`, authed(async ({ request, params }) => {
     const g = D.gradingAnswers.find((x) => x.answerId === Number(params.id));
     if (!g) return err(404, 4040, '答卷不存在');
-    const body = (await request.json()) as { finalScore: number; comment?: string; errorCause?: ErrorCause };
+    const body = (await request.json()) as {
+      finalScore: number;
+      comment?: string;
+      errorCause?: ErrorCause | null;
+    };
     g.finalScore = body.finalScore;
     g.comment = body.comment ?? null;
-    g.errorCause = body.errorCause ?? null;
+    if ('errorCause' in body) {
+      g.errorCause = body.errorCause ?? null;
+    }
     return okVoid();
   })),
   // 出分:仍有未复核 → 4501 + detail=pendingAnswerIds(A5 口径)
@@ -781,6 +807,15 @@ export const handlers = [
     if (!node) return err(404, 4040, '知识点不存在');
     const body = (await request.json().catch(() => ({}))) as { defaultSkin?: SlideSkin; focusNote?: string };
     return ok(D.generateKpLessonMock(node, body.defaultSkin ?? 'academic', body.focusNote));
+  })),
+  http.put(`${BASE}/lecture/kp-lessons/:id`, authed(async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json().catch(() => ({}))) as {
+      defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto;
+    };
+    const updated = D.updateKpLessonMock(id, body);
+    if (!updated) return err(404, 4040, '双模课剧本不存在');
+    return ok(updated);
   })),
   http.put(`${BASE}/lecture/kp-lessons/:id/publish`, authed(async ({ params, request }) => {
     const id = Number(params.id);

@@ -16,15 +16,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { readFile } from 'fs/promises';
+import { createReadStream } from 'fs';
+import { stat } from 'fs/promises';
 import { resolve, sep } from 'path';
 import type { Request, Response } from 'express';
 import { CurrentUser, Public } from '../common/decorators';
 import { getJwtSecret } from '../common/env-assert';
+import { PrismaService } from '../prisma/prisma.service';
 import { LocalStorageAdapter } from './storage/local-storage.adapter';
 import { signStorageUrl, verifyStorageSig } from './storage/storage-sign.util';
 import { STORAGE_ADAPTER, StorageAdapter } from './storage/storage.adapter';
-import { StsRequestDto, UPLOAD_PURPOSES } from './upload.dto';
+import { StsRequestDto, VIEWABLE_PURPOSES } from './upload.dto';
 import { UploadService } from './upload.service';
 
 /** 单文件上限(本地模拟 OSS;答题照片/题图/课件足够) */
@@ -35,14 +37,15 @@ export class UploadController {
   constructor(
     private readonly uploads: UploadService,
     private readonly cfg: ConfigService,
+    private readonly prisma: PrismaService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
-  /** openapi:直传凭证 [*](所有已登录角色) */
+  /** openapi:直传凭证 [*](所有已登录角色;学生仅允许 answer_photo 图片) */
   @Post('sts')
   @HttpCode(200)
-  sts(@CurrentUser() user: { orgId: number }, @Body() dto: StsRequestDto) {
-    return this.uploads.createSts(user.orgId, dto);
+  sts(@CurrentUser() user: { uid: number; orgId: number; role: string }, @Body() dto: StsRequestDto) {
+    return this.uploads.createSts(user, dto);
   }
 
   /**
@@ -51,17 +54,41 @@ export class UploadController {
    * (指向 #2 的 @Public GET /storage/*)。签名 secret 在后端,故必须经此端点换取。
    */
   @Get('view-url')
-  viewUrl(
-    @CurrentUser() user: { orgId: number },
+  async viewUrl(
+    @CurrentUser() user: { uid: number; orgId: number; role?: string },
     @Query('ossKey') ossKey?: string,
-  ): { url: string } {
+  ): Promise<{ url: string }> {
     if (!ossKey || ossKey.includes('..'))
       throw new BadRequestException('ossKey 必填且不得含路径穿越');
     // 归属校验:ossKey 形如 `${purpose}/${orgId}/${ym}/${rand}${ext}`(见 UploadService.createSts)。
     // 仅放行属于调用者机构前缀的 key,杜绝凭任意 ossKey 换取签名 URL 的越权(跨租户读取他人原稿/题图)。
     const [purpose, orgSeg] = ossKey.split('/');
-    if (!UPLOAD_PURPOSES.includes(purpose as never) || orgSeg !== String(user.orgId))
+    if (!VIEWABLE_PURPOSES.includes(purpose as never) || orgSeg !== String(user.orgId))
       throw new ForbiddenException('无权访问该资源');
+    // S-6:教师红字详案严禁学生换取续签 URL
+    if (purpose === 'handout_teacher' && user.role === 'student')
+      throw new ForbiddenException('学生无权访问教师详案资源');
+    // 学生换取 answer_photo 直链:若该 ossKey 归属同机构其他学生的作答或 STS 凭证,严禁横向越权读取
+    if (purpose === 'answer_photo' && user.role === 'student') {
+      const photoMatch = [
+        { response: { path: ['photoOssKey'], equals: ossKey } },
+        { response: { path: ['inkOssKey'], equals: ossKey } },
+      ];
+      const [selfAnswer, otherAnswer, uploaderUid] = await Promise.all([
+        this.prisma.client.answer.findFirst({
+          where: { attempt: { studentId: BigInt(user.uid) }, OR: photoMatch },
+          select: { id: true },
+        }),
+        this.prisma.client.answer.findFirst({
+          where: { attempt: { studentId: { not: BigInt(user.uid) } }, OR: photoMatch },
+          select: { id: true },
+        }),
+        this.uploads.getUploaderUid(ossKey),
+      ]);
+      if (!selfAnswer && (otherAnswer || (uploaderUid !== null && uploaderUid !== String(user.uid)))) {
+        throw new ForbiddenException('无权查看他人作答照片');
+      }
+    }
     const base = this.cfg.get<string>(
       'UPLOAD_PUBLIC_BASE',
       `http://127.0.0.1:${this.cfg.get('PORT', '3000')}`,
@@ -87,8 +114,17 @@ export class UploadController {
     return { ossKey, size: body.length };
   }
 
-  /** 读取原始请求体(二进制 content-type 不经 body-parser,流原样可读) */
+  /** 读取原始请求体(二进制 content-type 不经 body-parser;若已被 JSON parser 消费则立即判别防挂死) */
   private readBody(req: Request): Promise<Buffer> {
+    if (req.readableEnded) {
+      if (Buffer.isBuffer(req.body)) {
+        if (req.body.length > MAX_UPLOAD_BYTES) {
+          return Promise.reject(new PayloadTooLargeException('文件超过 25MB 上限'));
+        }
+        return Promise.resolve(req.body);
+      }
+      return Promise.reject(new BadRequestException('请求体格式错误'));
+    }
     return new Promise((resolvePromise, reject) => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -175,18 +211,83 @@ export class StorageDownloadController {
     if (target !== root && !target.startsWith(root + sep))
       throw new ForbiddenException('非法路径');
 
-    let body: Buffer;
+    let fileStat: Awaited<ReturnType<typeof stat>>;
     try {
-      body = await readFile(target);
+      fileStat = await stat(target);
+      if (!fileStat.isFile()) throw new Error('not a regular file');
     } catch {
       throw new NotFoundException('文件不存在');
     }
+    const totalSize = fileStat.size;
+
     // 按扩展名给出真实 MIME(走查 G-2:恒 octet-stream 会让「预览」变下载);未知类型才回退二进制。
-    // 不做内容嗅探;html / svg 内联但带 CSP sandbox(互动课件要在课堂 iframe 里跑,走查 B-2 复查发现 octet-stream 时 iframe 只会弹下载)。
+    // 不做内容嗅探;html / svg 内联但带收紧的 CSP sandbox(浮空源 + 禁止外发网络/表单),支持 HTTP Range 供 iPad/iOS 视频流式播放。
     res.setHeader('Content-Type', contentTypeByExt(ossKey));
-    if (needsSandbox(ossKey)) res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
-    res.setHeader('Content-Length', String(body.length));
+    if (needsSandbox(ossKey)) {
+      res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
+    }
+    res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.end(body);
+
+    const rangeHeader = req.headers['range'];
+    if (typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (!m || (m[1] === '' && m[2] === '') || totalSize === 0) {
+        res.setHeader('Content-Range', `bytes */${totalSize}`);
+        res.status(416).end();
+        return;
+      }
+      let start: number;
+      let end: number;
+      if (m[1] === '') {
+        const suffixLen = Number(m[2]);
+        if (!Number.isInteger(suffixLen) || suffixLen <= 0) {
+          res.setHeader('Content-Range', `bytes */${totalSize}`);
+          res.status(416).end();
+          return;
+        }
+        start = Math.max(0, totalSize - suffixLen);
+        end = totalSize - 1;
+      } else {
+        start = Number(m[1]);
+        end = m[2] === '' ? totalSize - 1 : Math.min(Number(m[2]), totalSize - 1);
+      }
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || start >= totalSize) {
+        res.setHeader('Content-Range', `bytes */${totalSize}`);
+        res.status(416).end();
+        return;
+      }
+      const chunkSize = end - start + 1;
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+      res.setHeader('Content-Length', String(chunkSize));
+      await this.pipeStream(createReadStream(target, { start, end }), res);
+      return;
+    }
+
+    res.status(200);
+    res.setHeader('Content-Length', String(totalSize));
+    if (totalSize === 0) {
+      res.end();
+      return;
+    }
+    await this.pipeStream(createReadStream(target), res);
+  }
+
+  private pipeStream(stream: ReturnType<typeof createReadStream>, res: Response): Promise<void> {
+    return new Promise<void>((resolveDone) => {
+      const cleanup = () => {
+        stream.destroy();
+        resolveDone();
+      };
+      stream.on('error', () => {
+        if (!res.headersSent) res.status(500).end();
+        else res.destroy();
+        resolveDone();
+      });
+      res.once('finish', resolveDone);
+      res.once('close', cleanup);
+      stream.pipe(res);
+    });
   }
 }

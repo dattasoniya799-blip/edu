@@ -58,6 +58,7 @@ services:
       dockerfile: apps/server/Dockerfile
     image: jingyun-server:prod
     restart: unless-stopped
+    stop_grace_period: 30s
     env_file:
       - .env.prod                        # 相对本 compose 文件(deploy/.env.prod)
     depends_on:

@@ -102,15 +102,22 @@ describe('E1 · 内测区与功能分级(目录下发/管控/门禁/wrong_redo)'
 
   // ================= ① 目录下发 · 默认态 =================
 
-  it('默认态(无 flag 行):ai_courseware=off(2026-08-31 下线)、photo_pregrade=off → 三角色 /features/my 均为空', async () => {
+  it('默认态(无 flag 行):ai_courseware/photo_pregrade=off,四项新模块=ga 按角色下发', async () => {
     expect(await myFeatures(admin)).toEqual([]);
-    expect(await myFeatures(t1)).toEqual([]);
-    expect(await myFeatures(s1)).toEqual([]);
+    expect((await myFeatures(t1)).map((f) => f.key)).toEqual(['dual_classroom', 'handout_typst']);
+    expect((await myFeatures(s1)).map((f) => f.key)).toEqual(['flashcard_fsrs', 'graph_diagnosis']);
   });
 
-  it('GET /admin/features:目录全量 2 项(字段齐备,默认 stage,空白名单)', async () => {
+  it('GET /admin/features:目录全量 6 项(字段齐备,默认 stage,空白名单)', async () => {
     const list = await adminList();
-    expect(list.map((f) => f.key)).toEqual(['ai_courseware', 'photo_pregrade']);
+    expect(list.map((f) => f.key)).toEqual([
+      'ai_courseware',
+      'photo_pregrade',
+      'flashcard_fsrs',
+      'dual_classroom',
+      'graph_diagnosis',
+      'handout_typst',
+    ]);
     for (const f of list) exactKeys(f, ADMIN_FEATURE_KEYS);
     const cw = list.find((f) => f.key === 'ai_courseware')!;
     expect(cw).toMatchObject({ name: 'AI 生成课件', audienceRole: 'teacher', defaultStage: 'off', stage: 'off', whitelist: [] });
@@ -126,9 +133,8 @@ describe('E1 · 内测区与功能分级(目录下发/管控/门禁/wrong_redo)'
     await request(http).get('/api/v1/admin/features').set(auth(t1)).expect(403);
     await request(http).put('/api/v1/admin/features/ai_courseware').set(auth(s1)).send({ stage: 'ga' }).expect(403);
     await request(http).put('/api/v1/admin/features/ai_courseware/whitelist').set(auth(t1)).send({ userIds: [] }).expect(403);
-    // /features/my 三角色皆 200(上面用例已覆盖 admin/t1/s1,这里补 s2 与 org2 侧)
-    expect(await myFeatures(s2)).toEqual([]);
-    expect(await myFeatures(org2Teacher)).toEqual([]);
+    expect((await myFeatures(s2)).map((f) => f.key)).toEqual(['flashcard_fsrs', 'graph_diagnosis']);
+    expect((await myFeatures(org2Teacher)).map((f) => f.key)).toEqual(['dual_classroom', 'handout_typst']);
   });
 
   // ================= ② admin 管控 =================
@@ -151,23 +157,24 @@ describe('E1 · 内测区与功能分级(目录下发/管控/门禁/wrong_redo)'
     await setStage('ai_courseware', 'beta'); // 2026-08-31 起目录默认 off,本用例显式开 beta
     await setWhitelist('ai_courseware', [Number(fx.t1Id)]);
     const mineT1 = await myFeatures(t1);
-    expect(mineT1).toHaveLength(1);
-    exactKeys(mineT1[0], MY_FEATURE_KEYS);
-    expect(mineT1[0]).toMatchObject({ key: 'ai_courseware', name: 'AI 生成课件', stage: 'beta' });
-    expect(await myFeatures(t2)).toEqual([]);
+    const cw = mineT1.find((f) => f.key === 'ai_courseware')!;
+    expect(cw).toBeDefined();
+    exactKeys(cw, MY_FEATURE_KEYS);
+    expect(cw).toMatchObject({ key: 'ai_courseware', name: 'AI 生成课件', stage: 'beta' });
+    expect((await myFeatures(t2)).some((f) => f.key === 'ai_courseware')).toBe(false);
   });
 
   it('ga 下发口径:角色匹配全量下发(白名单外教师可见);角色不匹配(学生)不可见', async () => {
     await setStage('ai_courseware', 'ga');
     const mineT2 = await myFeatures(t2);
-    expect(mineT2.map((f) => f.key)).toEqual(['ai_courseware']);
-    expect(mineT2[0].stage).toBe('ga');
-    expect(await myFeatures(s1)).toEqual([]); // photo_pregrade 仍 off;ai_courseware 面向 teacher
+    const cw = mineT2.find((f) => f.key === 'ai_courseware')!;
+    expect(cw?.stage).toBe('ga');
+    expect((await myFeatures(s1)).some((f) => f.key === 'ai_courseware')).toBe(false);
   });
 
   it('off 下发口径:白名单内也不可见(off=全员下线,仅管理端登记)', async () => {
     await setStage('ai_courseware', 'off');
-    expect(await myFeatures(t1)).toEqual([]); // t1 仍在白名单,但 off 优先
+    expect((await myFeatures(t1)).some((f) => f.key === 'ai_courseware')).toBe(false); // t1 仍在白名单,但 off 优先
     const cw = (await adminList()).find((f) => f.key === 'ai_courseware')!;
     expect(cw.stage).toBe('off'); // 管理端仍全量登记
   });
@@ -189,8 +196,8 @@ describe('E1 · 内测区与功能分级(目录下发/管控/门禁/wrong_redo)'
     const other = (await adminList(org2Admin)).find((f) => f.key === 'ai_courseware')!;
     expect(other.stage).toBe('off');
     expect(other.whitelist).toEqual([]);
-    // 他机构教师不因本机构 ga 而可见
-    expect(await myFeatures(org2Teacher)).toEqual([]);
+    // 他机构教师不因本机构 ga 而可见 ai_courseware
+    expect((await myFeatures(org2Teacher)).some((f) => f.key === 'ai_courseware')).toBe(false);
     // flag 行只落在本机构
     expect(await raw.featureFlag.count({ where: { orgId: org2.orgId } })).toBe(0);
   });

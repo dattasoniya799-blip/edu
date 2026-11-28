@@ -54,7 +54,12 @@ export class JwtAuthGuard implements CanActivate {
       this.logger.warn(`吊销检查跳过(Redis 不可用,fail-open):${(e as Error).message}`);
     }
 
-    const user = { uid: Number(payload.uid), orgId: Number(payload.orgId), role: payload.role };
+    const user = {
+      uid: Number(payload.uid),
+      orgId: Number(payload.orgId),
+      role: payload.role,
+      ...(typeof payload.jti === 'string' ? { jti: payload.jti } : {}),
+    };
     req.user = user;
     // 写入 ALS(ContextMiddleware 已为本请求开启 store)
     const store = tenantAls.getStore();

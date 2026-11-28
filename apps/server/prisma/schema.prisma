@@ -550,6 +550,7 @@ model GradingRecord {
   aiSteps     Json      @default("[]") @map("ai_steps") // [{step,ok,comment}]
   aiErrorTags Json      @default("[]") @map("ai_error_tags")
   finalScore  Decimal?  @map("final_score") @db.Decimal(5, 1)
+  errorCause  String?   @map("error_cause") @db.VarChar(16) // 复核阶段暂存教师错因,finalize 出分时再入错题本
   reviewerId  BigInt?   @map("reviewer_id")
   comment     String?
   reviewedAt  DateTime? @map("reviewed_at")
@@ -560,22 +561,23 @@ model GradingRecord {
 }
 
 model WrongBookEntry {
-  id               BigInt      @id @default(autoincrement())
-  orgId            BigInt      @map("org_id")
-  studentId        BigInt      @map("student_id")
-  questionId       BigInt      @map("question_id")
-  sourceAnswerId   BigInt      @map("source_answer_id")
-  wrongCount       Int         @default(1) @map("wrong_count")
-  correctRedoCount Int         @default(0) @map("correct_redo_count") // 达 2 → cleared
-  errorTags        Json        @default("[]") @map("error_tags")
-  errorCause       String?     @map("error_cause") @db.VarChar(16)    // reading/concept/calculation/method
-  errorCauseBy     String?     @map("error_cause_by") @db.VarChar(8)  // student/teacher
-  errorCauseAt     DateTime?   @map("error_cause_at")
-  status           WrongStatus @default(open)
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
-  student          User        @relation(fields: [studentId], references: [id])
-  sourceAnswer     Answer      @relation(fields: [sourceAnswerId], references: [id])
+  id                   BigInt      @id @default(autoincrement())
+  orgId                BigInt      @map("org_id")
+  studentId            BigInt      @map("student_id")
+  questionId           BigInt      @map("question_id")
+  sourceAnswerId       BigInt      @map("source_answer_id")
+  wrongCount           Int         @default(1) @map("wrong_count")
+  correctRedoCount     Int         @default(0) @map("correct_redo_count") // 达 2 → cleared
+  lastRedoAssignmentId BigInt?     @map("last_redo_assignment_id")        // 防同一张复考/重做单重复计次消错
+  errorTags            Json        @default("[]") @map("error_tags")
+  errorCause           String?     @map("error_cause") @db.VarChar(16)    // reading/concept/calculation/method
+  errorCauseBy         String?     @map("error_cause_by") @db.VarChar(8)  // student/teacher
+  errorCauseAt         DateTime?   @map("error_cause_at")
+  status               WrongStatus @default(open)
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+  student              User        @relation(fields: [studentId], references: [id])
+  sourceAnswer         Answer      @relation(fields: [sourceAnswerId], references: [id])
   @@unique([studentId, questionId])
   @@index([orgId, studentId, status])
   @@map("wrong_book_entries")
@@ -735,6 +737,7 @@ model ReviewCard {
   difficulty    Float     @default(0)
   elapsedDays   Int       @default(0) @map("elapsed_days")
   scheduledDays Int       @default(0) @map("scheduled_days")
+  learningSteps Int       @default(0) @map("learning_steps") @db.SmallInt
   reps          Int       @default(0)
   lapses        Int       @default(0)
   lastReview    DateTime? @map("last_review")

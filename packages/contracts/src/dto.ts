@@ -253,6 +253,8 @@ export interface GradingItemDto {
   aiScore: number | null; aiSteps: { step: number; ok: boolean; comment?: string }[];
   aiErrorTags: string[]; finalScore: number | null; comment: string | null;
   errorCause?: ErrorCause | null;
+  /** 学生自标的错因(只读提示,不自动升级为教师定因) */
+  studentErrorCause?: ErrorCause | null;
 }
 /** [2026-06-13 批准·C1] 批改名单项:教师枚举某作业里待复核/已复核的逐题作答 */
 export interface GradingAnswerBriefDto {
@@ -278,6 +280,18 @@ export interface ReviewCardDto {
   questionId: number | null; frontText: string; backText: string;
   state: number; due: string; stability: number; difficulty: number;
   reps: number; lapses: number; scheduledDays: number;
+  /** 错题卡片附带题型/选项/题干插图(已过滤解析图),供学生端完整审题再翻面 */
+  questionType?: QuestionType | null;
+  options?: { label: string; contentLatex: string }[];
+  figures?: QuestionFigure[];
+}
+export interface AiQaRequestDto {
+  questionId?: number | null;
+  attemptId?: number;
+  kpNodeId?: number;
+  slideSeq?: number;
+  beatSeq?: number;
+  message: string;
 }
 export interface TodayFlashcardsDto {
   dueCount: number;
@@ -479,9 +493,12 @@ export interface UnifiedLessonSlideDto {
   beats: UnifiedLessonBeatDto[];
 }
 
+export type DualLessonSource = 'llm' | 'template';
+
 export interface UnifiedLessonScriptDto {
   version: 1;
   kind: 'kp_lesson' | 'question_explainer';
+  source?: DualLessonSource;
   title: string;
   subject: string;
   kpCode?: string | null;
@@ -527,6 +544,23 @@ export interface StudentKpCatalogItemDto {
   mastery: number | null;
 }
 
+export interface StudentKpChapterSummaryDto {
+  grade: string | null;
+  chapter: string;
+  count: number;
+}
+
+export interface CheckKpExampleResultDto {
+  questionId: number;
+  judged: boolean;
+  isCorrect: boolean | null;
+  correctAnswer: QuestionAnswer | null;
+  analysisLatex: string | null;
+  analysisBriefLatex?: string;
+  analysisDetailLatex?: string;
+  analysisFigures?: QuestionFigure[];
+}
+
 export interface StudentKpHubDto {
   node: KpNodeDto;
   lesson: KpLessonDto | null;
@@ -550,7 +584,7 @@ export interface StudentKpHubDto {
 
 // ---------- 图谱二分自适应诊断(C-4)与出版级纸质讲义 PDF(C-5)(Stage 4,2026-11-26 批准) ----------
 export type DiagnosisStatus = 'in_progress' | 'completed';
-export type MasteryBand = 'mastered' | 'partial' | 'weak' | 'gap';
+export type MasteryBand = 'mastered' | 'partial' | 'weak' | 'gap' | 'untested';
 
 export interface DiagnosisScopeDto {
   subject: string;
@@ -567,6 +601,7 @@ export interface DiagnosisStepRecordDto {
   kpCode: string;
   kpName: string;
   isCorrect: boolean;
+  skipped?: boolean;
   timeSpentSec: number | null;
 }
 
@@ -628,8 +663,10 @@ export interface DiagnosisNextStateDto {
   lastFeedback?: {
     questionId: number;
     isCorrect: boolean;
-    correctAnswer: QuestionAnswer;
-    analysisLatex: string | null;
+    skipped?: boolean;
+    /** 诊断进行中恒为 null 防作弊;答案留到完卷报告复盘 */
+    correctAnswer?: QuestionAnswer | null;
+    analysisLatex?: string | null;
   } | null;
 }
 
@@ -678,4 +715,6 @@ export interface HandoutPdfResultDto {
   kind: HandoutKind;
   paperSize: HandoutPaperSize;
   qrAnchorCode: string;
+  degraded: boolean;
+  degradedQuestionIds?: number[];
 }

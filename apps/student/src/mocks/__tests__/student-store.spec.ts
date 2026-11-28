@@ -5,9 +5,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as D from '../data';
 import {
-  StoreError, createReviewAssignment, formatCorrectAnswer, getAttempt, isFormulaBlank, judge, lessonTimeline,
+  StoreError, checkKpExample, createReviewAssignment, formatCorrectAnswer, getAttempt,
+  getDiagnosisReport, isFormulaBlank, judge, lessonTimeline,
   listAssignments, listWrongBook, normalizeBlank, putAnswer, rateFlashcard, redoAll, redoOne, reportView,
-  resetStore, startAttempt, submitAttempt, todayFlashcards, todayView, updateWrongCause,
+  resetStore, startAttempt, startDiagnosisSession, submitAttempt, submitDiagnosisAnswer,
+  todayFlashcards, todayView, updateWrongCause,
 } from '../student-store';
 import { CLASS_SESSION_ID } from '../class-data';
 import { formatCorrectRate } from '../../lib/format';
@@ -278,10 +280,13 @@ describe('C3 #3:进课堂用该讲自己的 sessionId(发布即建会话)', () =
 });
 
 describe('Stage 2 · FSRS 闪卡与错因归类 mock store', () => {
-  it('todayFlashcards 返回含《53》数理化公式与错题复考卡，评分后推进 due 并同步错题 nextReviewAt', () => {
+  it('todayFlashcards 返回含《53》数理化公式与带选项/配图的错题复考卡，评分后推进 due 并同步错题 nextReviewAt', () => {
     const deck = todayFlashcards();
     expect(deck.dueCount).toBe(5);
-    expect(deck.cards.some((c) => c.cardKind === 'wrong_question' && c.questionId === 13)).toBe(true);
+    const wrongCard = deck.cards.find((c) => c.cardKind === 'wrong_question' && c.questionId === 13);
+    expect(wrongCard).toBeTruthy();
+    expect(wrongCard?.options?.length).toBe(4);
+    expect(wrongCard?.figures?.length).toBeGreaterThan(0);
 
     const res = rateFlashcard(4, 'good');
     expect(res.scheduledDays).toBeGreaterThanOrEqual(3);
@@ -290,12 +295,21 @@ describe('Stage 2 · FSRS 闪卡与错因归类 mock store', () => {
     expect(todayFlashcards().dueCount).toBe(4);
   });
 
-  it('createReviewAssignment 生成 kind=review 复考作业并出现在今日任务中', () => {
+  it('先刷完今日全部闪卡（due 推至未来、记录今日 lastReview）→ 再生成今日错题复考单 100% 成功；无到期且今日未刷学科返回 4503', () => {
+    const deck = todayFlashcards();
+    for (const c of deck.cards) {
+      rateFlashcard(c.id, 'easy');
+    }
+    // 全部已刷完，今日待刷为 0，但今日已复习过的错题卡仍满足 lastReview >= 今日零点
+    expect(todayFlashcards().dueCount).toBe(0);
     const asg = createReviewAssignment();
     expect(asg.kind).toBe('review');
     expect(asg.scoreCounted).toBe(false);
-    expect(asg.questionCount).toBeGreaterThan(0);
+    expect(asg.questionCount).toBe(2);
     expect(todayView().tasks.some((t) => t.assignmentId === asg.id && t.kind === 'review')).toBe(true);
+
+    // 物理学科无错题复考卡（不再用假兜底乱抓） → 4503
+    expect(() => createReviewAssignment('物理')).toThrowError(StoreError);
   });
 
   it('updateWrongCause 支持学生标记错因，教师定因不可覆盖（4090）', () => {
@@ -312,5 +326,51 @@ describe('Stage 2 · FSRS 闪卡与错因归类 mock store', () => {
     } catch (e) {
       expect((e as StoreError).code).toBe(4090);
     }
+  });
+});
+
+describe('防作弊与真实后端对齐（典例 check / 诊断默认值与未知学科 400 / 跳过与 untested）', () => {
+  it('checkKpExample 正常判分揭晓解析；当题目处于 in_progress 作业时抛 4030 防作弊', () => {
+    const okRes = checkKpExample(201, 901, { choice: 'B' });
+    expect(okRes.judged).toBe(true);
+    expect(okRes.isCorrect).toBe(true);
+    expect(okRes.correctAnswer).toEqual({ choice: 'B' });
+    expect(okRes.analysisFigures?.length).toBeGreaterThan(0);
+
+    // 开启含 q13 的订正作业（in_progress）后，典例 q13 被 4030 拦截
+    startAttempt(2);
+    try {
+      checkKpExample(102, 13, { choice: 'B' });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as StoreError).code).toBe(4030);
+    }
+  });
+
+  it('startDiagnosisSession 默认 maxQuestions=12，未知学科抛 4000，支持 skipped:true 且反馈不泄题', () => {
+    try {
+      startDiagnosisSession({ subject: '地理' });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as StoreError).code).toBe(4000);
+    }
+
+    const s0 = startDiagnosisSession({ subject: '数学', grade: '初三', chapter: '第二十二章 二次函数' });
+    expect(s0.maxQuestions).toBe(12);
+    const s1 = submitDiagnosisAnswer(s0.sessionId, {
+      questionId: s0.currentQuestion!.questionId,
+      skipped: true,
+      timeSpentSec: 9,
+    });
+    expect(s1.lastFeedback).toMatchObject({
+      isCorrect: false,
+      skipped: true,
+      correctAnswer: null,
+      analysisLatex: null,
+    });
+    const rep = getDiagnosisReport(s0.sessionId);
+    expect(rep.scope.grade).toBe('初三');
+    expect(rep.scope.chapter).toBe('第二十二章 二次函数');
+    expect(rep.nodes.some((n) => n.band === 'untested')).toBe(true);
   });
 });

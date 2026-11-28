@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /**
- * Stage 2 · 每日 3 分钟速刷闪卡 (FlashcardDeckCard) RTL 交互测试:
+ * Stage 2 · 每日 3 分钟速刷闪卡 (FlashcardDeckCard) 交互与端到端闭环单测:
  * 1. 拉取 GET /student/flashcards/today，展示学科/知识点与 KaTeX 公式正面
- * 2. 点击「翻看答案」展开背面答案与四档记忆反馈按钮
- * 3. 打分后调用 POST /student/flashcards/{id}/rate 并推进进度条，全部刷完展示打卡完成态
- * 4. 含错题复考卡时展示「生成今日错题复考单」，点击调用 POST /student/flashcards/review-assignment
+ * 2. 错题复考卡正面完整展示 figures 配图与 A/B/C/D 选项，支持先预选选项再翻面核对
+ * 3. 首次点击「忘了 · 重来 (Again)」调用一次 /rate 后追加到本轮队尾二次巩固，二次翻面确认不再重复调用 /rate
+ * 4. 真实语义 MSW 闭环：先刷完今日全部闪卡（due 已推远）→ 打卡完成页点击「生成今日错题复考单」100% 成功
  */
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssignmentDto, TodayFlashcardsDto } from '@jingyun/contracts';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createClient, type AssignmentDto, type TodayFlashcardsDto } from '@jingyun/contracts';
 import { ToastProvider } from '@jingyun/ui';
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -17,9 +18,12 @@ const apiPost = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({
   api: { get: apiGet, post: apiPost },
   errorMessage: (_: unknown, f: string) => f,
+  resolveFigureSrc: async (k: string) => `https://cdn.example.com/${k}`,
 }));
 
 import { FlashcardDeckCard } from '../today/FlashcardDeckCard';
+import { handlers } from '../../mocks/handlers';
+import { resetStore } from '../../mocks/student-store';
 
 const mockDeck: TodayFlashcardsDto = {
   dueCount: 2,
@@ -36,8 +40,18 @@ const mockDeck: TodayFlashcardsDto = {
       id: 4, cardKey: 'wrong:13', cardKind: 'wrong_question',
       kpNodeId: 104, kpCode: 'PEP-19-4', kpName: '图象的平移', subject: '数学',
       questionId: 13,
+      questionType: 'single',
       frontText: '直线 $y=2x-1$ 向下平移 $2$ 个单位后的解析式？',
-      backText: '口诀「上加下减」：$y=2x-3$。',
+      backText: '口诀「上加下减」：$y=2x-3$（选 B）。',
+      options: [
+        { label: 'A', contentLatex: '$y=2x+1$' },
+        { label: 'B', contentLatex: '$y=2x-3$' },
+        { label: 'C', contentLatex: '$y=4x-1$' },
+        { label: 'D', contentLatex: '$y=-2x-1$' },
+      ],
+      figures: [
+        { ossKey: 'demo/figures/q13-stem.png', position: 1, anchor: { target: 'stem' } },
+      ],
       state: 3, due: '2026-06-01T00:00:00.000Z', stability: 1, difficulty: 6, reps: 2, lapses: 1, scheduledDays: 1,
     },
   ],
@@ -91,7 +105,7 @@ describe('每日速刷闪卡 FlashcardDeckCard', () => {
     });
   });
 
-  it('翻卡 → 四档评分 → 进度推进 → 今日打卡完成态', async () => {
+  it('翻卡 → 错题卡正面渲染配图与选项并支持预选 → 四档评分 → 今日打卡完成态', async () => {
     const { host } = await renderCard();
     expect(apiGet).toHaveBeenCalledWith('/student/flashcards/today');
     expect(host.textContent).toContain('一元二次方程求根公式');
@@ -105,7 +119,7 @@ describe('每日速刷闪卡 FlashcardDeckCard', () => {
     expect(host.textContent).toContain('掌握 (Good)');
     expect(host.textContent).toContain('秒答 (Easy)');
 
-    // 评分第 1 张 → 切到第 2 张
+    // 评分第 1 张 → 切到第 2 张（错题复考卡）
     await clickByText(host, '掌握 (Good)');
     expect(apiPost).toHaveBeenCalledWith('/student/flashcards/{id}/rate', {
       params: { id: 1 },
@@ -114,21 +128,83 @@ describe('每日速刷闪卡 FlashcardDeckCard', () => {
     expect(host.textContent).toContain('已刷 1 / 2');
     expect(host.textContent).toContain('图象的平移');
 
-    // 翻看并评分第 2 张 → 完成态
+    // 验证错题复考卡正面渲染了 A/B/C/D 选项及配图容器，且支持先点选 B 再翻面核对
+    const optGroup = host.querySelector('[aria-label="错题复考选项"]');
+    expect(optGroup).toBeTruthy();
+    expect(optGroup?.querySelectorAll('button').length).toBe(4);
+    expect(host.querySelectorAll('img').length).toBeGreaterThanOrEqual(1);
+
+    await clickByText(optGroup as HTMLElement, 'B');
     await clickByText(host, '翻看答案');
+    expect(host.textContent).toContain('你的预选：B');
+
     await clickByText(host, '秒答 (Easy)');
     expect(apiPost).toHaveBeenCalledWith('/student/flashcards/{id}/rate', {
       params: { id: 4 },
       body: { rating: 'easy' },
     });
-    expect(host.textContent).toContain('已刷 2 / 2');
     expect(host.textContent).toContain('今日记忆打卡完成');
   });
 
-  it('存在错题复考卡时支持一键生成今日错题复考单', async () => {
-    const { host, onReviewCreated } = await renderCard();
-    await clickByText(host, '生成今日错题复考单');
-    expect(apiPost).toHaveBeenCalledWith('/student/flashcards/review-assignment', { body: {} });
-    expect(onReviewCreated).toHaveBeenCalledWith(createdAssignment);
+  it('首次点「忘了 · 重来 (Again)」调一次 /rate 并追加队尾二次巩固，重现确认不再重复调 /rate', async () => {
+    const { host } = await renderCard();
+
+    // 第 1 张点 Again → 调一次 /rate(id=1, again)，总队列变为 3 张
+    await clickByText(host, '翻看答案');
+    await clickByText(host, '重来 (Again)');
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(apiPost).toHaveBeenLastCalledWith('/student/flashcards/{id}/rate', {
+      params: { id: 1 },
+      body: { rating: 'again' },
+    });
+    expect(host.textContent).toContain('已刷 1 / 3');
+
+    // 第 2 张点 Easy → 调一次 /rate(id=4, easy)
+    await clickByText(host, '翻看答案');
+    await clickByText(host, '秒答 (Easy)');
+    expect(apiPost).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('已刷 2 / 3');
+
+    // 队尾重现第 1 张（带「二次巩固」标记）→ 翻面确认，本地过卡不再调 /rate
+    expect(host.textContent).toContain('二次巩固');
+    expect(host.textContent).toContain('一元二次方程求根公式');
+    await clickByText(host, '翻看答案');
+    await clickByText(host, '已巩固，继续下一张');
+    expect(apiPost).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('今日记忆打卡完成');
+  });
+
+  it('真实语义 MSW 闭环：先刷完今日全部闪卡 → 再点「生成今日错题复考单」100% 成功', async () => {
+    resetStore();
+    const server = setupServer(...handlers);
+    server.listen({ onUnhandledRequest: 'error' });
+    try {
+      const realClient = createClient({
+        baseUrl: 'http://localhost/api/v1',
+        getToken: () => 'mock-token-student',
+      });
+      apiGet.mockImplementation((p: string, o?: unknown) => realClient.get(p as never, o as never));
+      apiPost.mockImplementation((p: string, o?: unknown) => realClient.post(p as never, o as never));
+
+      const { host, onReviewCreated } = await renderCard();
+      expect(host.textContent).toContain('已刷 0 / 5');
+
+      // 连续刷完今日全部 5 张闪卡（全部点 Good，将 due 推到 3+ 天后）
+      for (let i = 0; i < 5; i++) {
+        await clickByText(host, '翻看答案');
+        await clickByText(host, '掌握 (Good)');
+      }
+
+      expect(host.textContent).toContain('今日记忆打卡完成');
+      // 打卡完成页点击「生成今日错题复考单」，依托 lastReview >= 今日零点 100% 成功
+      await clickByText(host, '生成今日错题复考单');
+      expect(onReviewCreated).toHaveBeenCalledTimes(1);
+      expect(onReviewCreated.mock.calls[0][0]).toMatchObject({
+        kind: 'review',
+        questionCount: 2,
+      });
+    } finally {
+      server.close();
+    }
   });
 });

@@ -18,6 +18,7 @@ import { BizException, ERR_ATTEMPT_STATE } from '../grading/business.exception';
 import { questionNeedsReview } from '../grading/formula-blank.util';
 import { GradingService } from '../grading/grading.service';
 import { PreGradingQueueService } from '../grading/pre-grading.queue';
+import { stripAnalysisFigures } from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertOssKeyOwned } from '../upload/oss-key.util';
 import { SubmitAnswerDto } from './attempt.dto';
@@ -29,16 +30,42 @@ export interface SubmitAnswerResultDto {
   analysisLatex: string | null;
 }
 
-/** blank 归一化(任务卡 A5):全角→半角,再去全部空白 */
+/**
+ * blank 归一化(A5 + Wave1 客观填空等价扩展):
+ * - 全角→半角、去除外层/内联 $ 包裹与空白(含 LaTeX 间距符)
+ * - FormulaKeypad 常见符号与 Unicode 数学符号等价归一：
+ *   ^{\circ}/\circ → °, \% → %, \pm → ±, \times → ×, \div → ÷, ∶ → :, − → -, \pi → π
+ * - 简单无嵌套分式 \frac{a}{b} → a/b(与 1/2 等价；多项式分子分母自动加括号防歧义)
+ */
 export function normalizeBlank(s: string): string {
-  return [...s]
+  const halfWidth = [...s]
     .map((ch) => {
       const c = ch.charCodeAt(0);
       if (c === 0x3000) return ' '; // 全角空格
       if (c >= 0xff01 && c <= 0xff5e) return String.fromCharCode(c - 0xfee0);
       return ch;
     })
-    .join('')
+    .join('');
+
+  return halfWidth
+    .replace(/(?<!\\)\$+/g, '')
+    .replace(/\\(?:quad|qquad|,|;|:|!|\s)/g, '')
+    .replace(/\\left(?=[\(\[\{|.])/g, '')
+    .replace(/\\right(?=[\)\]\}|.])/g, '')
+    .replace(/\s+/g, '')
+    .replace(/\^\{\\circ\}|\^\\circ|\\circ(?![A-Za-z])/g, '°')
+    .replace(/\\%/g, '%')
+    .replace(/\\pm(?![A-Za-z])/g, '±')
+    .replace(/\\times(?![A-Za-z])/g, '×')
+    .replace(/\\div(?![A-Za-z])/g, '÷')
+    .replace(/\\pi(?![A-Za-z])/g, 'π')
+    .replace(/\u2236/g, ':')
+    .replace(/\u2212/g, '-')
+    .replace(/\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, rawNum: string, rawDen: string) => {
+      const n = /^-?[0-9A-Za-zπ°%.]+$/.test(rawNum) ? rawNum : `(${rawNum})`;
+      const d = /^[0-9A-Za-zπ°%.]+$/.test(rawDen) ? rawDen : `(${rawDen})`;
+      return `${n}/${d}`;
+    })
     .replace(/\s+/g, '');
 }
 
@@ -433,9 +460,13 @@ export class AttemptService {
           ...(comment ? { teacherComment: comment } : {}),
         };
       }),
-      // 该题已判定(客观题即时判分)或整卷已交卷 → 下发正确答案 + 解析
+      // 该题已判定(客观题即时判分)或整卷已交卷 → 下发正确答案 + 解析;解析附图仅在交卷后(attemptRevealed)下发
       questions: pqs.map((pq): AttemptQuestionView =>
-        this.toQuestionView(pq, attemptRevealed || byQuestion.get(String(pq.questionId))?.isCorrect != null),
+        this.toQuestionView(
+          pq,
+          attemptRevealed || byQuestion.get(String(pq.questionId))?.isCorrect != null,
+          attemptRevealed,
+        ),
       ),
     };
   }
@@ -443,16 +474,22 @@ export class AttemptService {
   /**
    * 卷面行 → 学生题面视图(AttemptQuestionView)。toDto 与课堂随堂练共用此口径。
    * @param revealed 是否下发 correctAnswer/analysisLatex(false 时两者恒为 null,防作弊)。
+   * @param figuresRevealed 是否下发 anchor.target='analysis' 的解析附图(in_progress 未交卷时为 false,防 view-url 偷看解析图)。
    */
-  private toQuestionView(pq: PaperQuestionViewRow, revealed: boolean): AttemptQuestionView {
+  private toQuestionView(
+    pq: PaperQuestionViewRow,
+    revealed: boolean,
+    figuresRevealed = revealed,
+  ): AttemptQuestionView {
+    const rawFigures = (pq.question.figures ?? []) as unknown as QuestionFigure[];
+    const figures = figuresRevealed ? rawFigures : stripAnalysisFigures(rawFigures);
     return {
       seq: pq.seq,
       questionId: num(pq.questionId),
       score: dec(pq.score) ?? 0,
       type: pq.question.type,
       stemLatex: pq.question.stemLatex,
-      // figures 题目级 Json,原样下发(含 anchor)
-      figures: (pq.question.figures ?? []) as unknown as QuestionFigure[],
+      figures,
       // 学生视图:不含 isCorrect(沿用题目域学生序列化口径)
       options: pq.question.options.map(
         (o): QuestionOptionDto => ({ label: o.label, contentLatex: o.contentLatex }),

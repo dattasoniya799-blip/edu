@@ -26,7 +26,8 @@ export function signStorageUrl(
 ): string {
   const exp = Date.now() + ttlMs;
   const sig = storageSig(secret, ossKey, exp);
-  return `${base}/api/v1/storage/${ossKey}?exp=${exp}&sig=${sig}`;
+  const cleanBase = base.replace(/\/+$/, '');
+  return `${cleanBase}/api/v1/storage/${ossKey}?exp=${exp}&sig=${sig}`;
 }
 
 /** 校验签名 + 时效(过期或签名不匹配 → false;恒定时间比较防时序侧信道) */

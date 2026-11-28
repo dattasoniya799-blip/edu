@@ -51,6 +51,14 @@ import { UploadModule } from './upload/upload.module';
           paths: ['req.headers.authorization', 'req.headers.cookie'],
           censor: '[redacted]',
         },
+        serializers: {
+          req(req: Record<string, unknown>) {
+            return {
+              ...req,
+              url: typeof req.url === 'string' ? maskSensitive(req.url) : req.url,
+            };
+          },
+        },
         hooks: {
           logMethod(args: unknown[], method: (...a: unknown[]) => void) {
             method.apply(

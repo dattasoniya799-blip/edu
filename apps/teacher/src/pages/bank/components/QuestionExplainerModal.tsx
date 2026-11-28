@@ -41,7 +41,7 @@ export function QuestionExplainerModal({ question, open, onClose }: QuestionExpl
     api.get('/lecture/questions/{questionId}', { params: { questionId: question.id } })
       .then((res) => {
         if (!alive) return;
-        const found = res.data.explainer as QuestionExplainerDto | null;
+        const found = res.data.explainer;
         setExplainer(found);
         setSkin(found?.script.defaultSkin ?? 'academic');
       })
@@ -65,7 +65,7 @@ export function QuestionExplainerModal({ question, open, onClose }: QuestionExpl
         params: { questionId: question.id },
         body: { defaultSkin: skin },
       });
-      const created = res.data as QuestionExplainerDto;
+      const created = res.data;
       setExplainer(created);
       setSkin(created.script.defaultSkin);
       toast('已生成「审题三色拆解 → 推导 → 收束」双模讲解草稿');
@@ -84,7 +84,7 @@ export function QuestionExplainerModal({ question, open, onClose }: QuestionExpl
         params: { id: explainer.id },
         body: { script: { ...explainer.script, defaultSkin: skin } },
       });
-      const published = res.data as QuestionExplainerDto;
+      const published = res.data;
       setExplainer(published);
       toast('题目双模讲解已发布，学生交卷后与错题本内可查看', { variant: 'success' });
     } catch (e) {

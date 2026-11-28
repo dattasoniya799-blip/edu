@@ -1,5 +1,6 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
 import type { Namespace, Socket } from 'socket.io';
 import type {
@@ -33,6 +34,7 @@ import { REDIS } from '../redis/redis.module';
 import { isOssKeyOwned } from '../upload/oss-key.util';
 import { signStorageUrl } from '../upload/storage/storage-sign.util';
 import {
+  clsPrefix,
   kEvents,
   kEventsCursor,
   kInClassLock,
@@ -48,6 +50,15 @@ export class ClsError extends Error {}
 
 /** 课堂实时助教(class:ai_ask)等待 AI 回复上限:超过即给兜底引导,绝不让 WS 处理器挂死 */
 const AI_ASK_TIMEOUT_MS = 20_000;
+/** 课堂热状态键滚动过期(48 小时):防止无人点击下课的僵尸课堂在 Redis 中永久泄漏 */
+const SESSION_KEY_TTL_SEC = 48 * 3600;
+const RELEASE_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
 /** 超时 / 限流 / 上游异常时的兜底引导(不泄答案,保证助教总有响应) */
 const AI_ASK_FALLBACK =
   '我先陪你理一理思路:把题目的已知条件逐条列出来,再看要求的是什么、它和已知之间差哪一步。你先试着写一写,卡在具体哪一步再告诉我~';
@@ -89,16 +100,21 @@ interface RosterThrottle {
  */
 @Injectable()
 export class ClassroomService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(ClassroomService.name);
   private nsp: Namespace | null = null;
   /** 本实例正在服务的课堂(消费者/回写循环的工作集) */
   private readonly active = new Set<number>();
+  private readonly consuming = new Set<number>();
+  private readonly hotStateInflight = new Map<number, Promise<void>>();
   private readonly roster = new Map<number, RosterThrottle>();
+  private readonly teacherDisconnectTimers = new Map<number, NodeJS.Timeout>();
   private consumerTimer: NodeJS.Timeout | null = null;
   private writebackTimer: NodeJS.Timeout | null = null;
 
   private readonly throttleMs: number;
   private readonly consumerMs: number;
   private readonly writebackMs: number;
+  private readonly teacherDisconnectGraceMs: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -113,6 +129,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     this.throttleMs = Number(cfg.get('CLS_ROSTER_THROTTLE_MS', '5000'));
     this.consumerMs = Number(cfg.get('CLS_CONSUMER_INTERVAL_MS', '1000'));
     this.writebackMs = Number(cfg.get('CLS_WRITEBACK_INTERVAL_MS', '30000'));
+    this.teacherDisconnectGraceMs = Number(cfg.get('CLS_TEACHER_DISCONNECT_GRACE_MS', '15000'));
   }
 
   setServer(nsp: Namespace) {
@@ -123,9 +140,11 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     this.consumerTimer = setInterval(() => {
       for (const sid of this.active) this.consumeSessionEvents(sid).catch(() => undefined);
     }, this.consumerMs);
+    this.consumerTimer.unref();
     this.writebackTimer = setInterval(() => {
       for (const sid of this.active) this.writebackSession(sid).catch(() => undefined);
     }, this.writebackMs);
+    this.writebackTimer.unref();
   }
 
   onModuleDestroy() {
@@ -133,6 +152,8 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     if (this.writebackTimer) clearInterval(this.writebackTimer);
     for (const st of this.roster.values()) if (st.timer) clearTimeout(st.timer);
     this.roster.clear();
+    for (const timer of this.teacherDisconnectTimers.values()) clearTimeout(timer);
+    this.teacherDisconnectTimers.clear();
   }
 
   // ================= C→S 事件处理(均已处于 runAsUser 租户上下文) =================
@@ -178,6 +199,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       });
       if (hit.count > 0) {
         await this.redis.hset(kMeta(sid), { status: 'live', started_at: String(now.getTime()) });
+        await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
       }
       meta = await this.getMeta(sid);
     }
@@ -185,6 +207,11 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     socket.data.sessionId = sid;
     await socket.join(ROOM(sid));
     if (user.role === 'teacher') {
+      const pendingTimer = this.teacherDisconnectTimers.get(sid);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        this.teacherDisconnectTimers.delete(sid);
+      }
       await socket.join(TEACHER_ROOM(sid));
       this.markDirty(sid); // 教师进场即推一帧 roster(节流内)
       return this.buildSnapshot(sid, user);
@@ -216,6 +243,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         ai_ask_count: '0', name, online: '1', wrong_qids: '[]', ai_chat_tail: '[]',
       });
     }
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     await this.xadd(sid, 'join', user.uid, {});
     this.markDirty(sid);
 
@@ -233,7 +261,9 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     const segments = JSON.parse(meta.segments) as { seq: number }[];
     if (!segments.some((s) => s.seq === seq)) throw new ClsError('环节不存在');
 
-    await this.redis.hset(kStu(sid, user.uid), { segment: String(seq) });
+    const stuKey = kStu(sid, user.uid);
+    await this.redis.hset(stuKey, { segment: String(seq) });
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     await this.xadd(sid, 'segment_enter', user.uid, { segmentSeq: seq });
     socket.emit('class:state', await this.selfState(sid, user.uid));
     this.markDirty(sid);
@@ -262,7 +292,9 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
 
     // 计数热状态以 PG 为准重算(re-answer/重连都收敛)
     await this.refreshCounters(sid, user.uid, BigInt(meta.lesson_id));
-    await this.redis.hset(kStu(sid, user.uid), { q_index: String(questionId) });
+    const stuKey = kStu(sid, user.uid);
+    await this.redis.hset(stuKey, { q_index: String(questionId) });
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     await this.xadd(sid, 'answer_submit', user.uid, {
       questionId,
       judged: r.judged,
@@ -316,12 +348,17 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     // done=false),前端可据此渲染「助教思考中」;取回全文后按原分块方式续发。
     socket.emit('class:ai_chunk', { requestId, delta: '', done: false });
     let text: string;
+    let timeoutHandle: NodeJS.Timeout | null = null;
     try {
       const r = await Promise.race([
         this.qa.ask(user, { questionId: p?.questionId ?? null, message }),
-        new Promise<{ text: string }>((_, reject) =>
-          setTimeout(() => reject(new Error('AI_ASK_TIMEOUT')), AI_ASK_TIMEOUT_MS),
-        ),
+        new Promise<{ text: string }>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error('AI_ASK_TIMEOUT')),
+            AI_ASK_TIMEOUT_MS,
+          );
+          timeoutHandle.unref?.();
+        }),
       ]);
       text = r.text;
     } catch (e) {
@@ -331,6 +368,8 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         throw e;
       }
       text = AI_ASK_FALLBACK; // 超时 / 上游异常 → 兜底引导
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
     }
 
     const step = Math.max(1, Math.ceil(text.length / 3));
@@ -348,6 +387,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     tail.push({ role: 'user', text: message }, { role: 'assistant', text });
     await this.redis.hset(stuKey, { ai_chat_tail: JSON.stringify(tail.slice(-10)) });
     await this.redis.hincrby(stuKey, 'ai_ask_count', 1);
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     await this.xadd(sid, 'ai_ask', user.uid, { questionId: p?.questionId ?? null, message, reply: text });
     this.markDirty(sid);
   }
@@ -358,6 +398,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     this.requireStudent(user);
     const stuKey = kStu(sid, user.uid);
     await this.redis.hset(stuKey, { state: 'hand_up' });
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     const name = (await this.redis.hget(stuKey, 'name')) ?? '';
     this.emitTeacher(sid, 'monitor:alert', {
       studentId: user.uid,
@@ -372,14 +413,15 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   /**
    * class:heartbeat:10s 一次,驱动卡住检测——idleSec 超 mode.stuckAlertMin
    * → 进 stuck ZSET(score=开始停留时间,7.4)并向教师房间发 monitor:alert(去重:ZADD NX)。
+   * 重连早期若尚未完成 class:join，静默忽略而非抛 exception 中断前端重连状态机。
    */
   async heartbeat(
     user: JwtUser,
     socket: Socket,
     p: { currentQuestion: number | null; idleSec: number },
   ): Promise<void> {
-    const sid = this.requireJoined(socket);
-    this.requireStudent(user);
+    const sid = socket.data.sessionId as number | undefined;
+    if (!sid || user.role !== 'student') return;
     await this.ensureHotState(sid); // Redis 故障后由心跳/join 触发自动重建
     const idleSec = Math.max(0, Number(p?.idleSec) || 0);
     const stuKey = kStu(sid, user.uid);
@@ -392,6 +434,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     };
     if (p?.currentQuestion != null) fields.q_index = String(Number(p.currentQuestion));
     await this.redis.hset(stuKey, fields);
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
 
     const meta = await this.getMeta(sid);
     const mode = JSON.parse(meta.mode) as { stuckAlertMin: number };
@@ -399,6 +442,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     if (idleSec >= thresholdSec) {
       const stuckSince = Math.round(now / 1000 - idleSec);
       const added = await this.redis.zadd(kStuck(sid), 'NX', stuckSince, String(user.uid));
+      await this.redis.expire(kStuck(sid), SESSION_KEY_TTL_SEC);
       if (added) {
         await this.redis.hset(stuKey, { state: 'stuck' });
         const name = (await this.redis.hget(stuKey, 'name')) ?? '';
@@ -435,6 +479,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       case 'pause': {
         await this.transition(sid, ['live'], 'paused');
         await this.redis.hset(kMeta(sid), { status: 'paused', paused_at: String(now) });
+        await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
         this.broadcast(sid, { action: 'pause' });
         return;
       }
@@ -445,6 +490,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         await this.redis.hset(kMeta(sid), {
           status: 'live', paused_at: '', paused_total_sec: String(total),
         });
+        await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
         this.broadcast(sid, { action: 'resume' });
         return;
       }
@@ -454,6 +500,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         const segments = JSON.parse(meta.segments) as { seq: number }[];
         if (!segments.some((s) => s.seq === seq)) throw new ClsError('环节不存在');
         await this.redis.hset(kMeta(sid), { current_segment: String(seq) });
+        await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
         await this.xadd(sid, 'segment_enter', null, { segmentSeq: seq, forced: true });
         this.broadcast(sid, { action: 'force_segment', segmentSeq: seq });
         this.markDirty(sid);
@@ -473,17 +520,31 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
         }
 
         const curMode = this.parseJson<Record<string, unknown>>(meta.mode, {});
+        const resolvedSlideSeq =
+          p.slideSeq !== undefined
+            ? Number(p.slideSeq)
+            : curMode.slideSeq !== undefined && Number.isFinite(Number(curMode.slideSeq))
+              ? Number(curMode.slideSeq)
+              : undefined;
+        const resolvedBeatSeq =
+          p.beatSeq !== undefined
+            ? Number(p.beatSeq)
+            : curMode.beatSeq !== undefined && Number.isFinite(Number(curMode.beatSeq))
+              ? Number(curMode.beatSeq)
+              : undefined;
+
         const nextMode: Record<string, unknown> = {
           ...curMode,
           viewMode: p.viewMode,
           viewPolicy: p.viewPolicy,
         };
-        if (p.slideSeq !== undefined) nextMode.slideSeq = Number(p.slideSeq);
+        if (resolvedSlideSeq !== undefined) nextMode.slideSeq = resolvedSlideSeq;
         else delete nextMode.slideSeq;
-        if (p.beatSeq !== undefined) nextMode.beatSeq = Number(p.beatSeq);
+        if (resolvedBeatSeq !== undefined) nextMode.beatSeq = resolvedBeatSeq;
         else delete nextMode.beatSeq;
 
         await this.redis.hset(kMeta(sid), { mode: JSON.stringify(nextMode) });
+        await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
         await this.prisma.client.classSession.updateMany({
           where: { id: BigInt(sid) },
           data: { mode: nextMode as object },
@@ -492,16 +553,33 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
           action: 'view_mode',
           viewMode: p.viewMode,
           viewPolicy: p.viewPolicy,
-          ...(p.slideSeq !== undefined ? { slideSeq: Number(p.slideSeq) } : {}),
-          ...(p.beatSeq !== undefined ? { beatSeq: Number(p.beatSeq) } : {}),
+          ...(resolvedSlideSeq !== undefined ? { slideSeq: resolvedSlideSeq } : {}),
+          ...(resolvedBeatSeq !== undefined ? { beatSeq: resolvedBeatSeq } : {}),
         });
         return;
       }
       case 'end': {
-        await this.transition(sid, ['live', 'paused'], 'ended', { actualEnd: new Date() });
-        await this.redis.hset(kMeta(sid), { status: 'ended' });
+        // 可重入收尾：若前次 settle 中途异常导致 DB 已 ended 但 kMeta 仍残留，允许幂等重跑 settle 清理；
+        // 且先完成 settle(发布课后作业)再向房间广播 end，保证学生进入总结页立即可见新课后作业。
+        if (meta.status !== 'ended') {
+          const hit = await this.prisma.client.classSession.updateMany({
+            where: { id: BigInt(sid), status: { in: ['live', 'paused'] as never } },
+            data: { status: 'ended', actualEnd: new Date() },
+          });
+          if (!hit.count) {
+            const dbRow = await this.prisma.client.classSession.findFirst({
+              where: { id: BigInt(sid) },
+              select: { status: true },
+            });
+            if (dbRow?.status !== 'ended') {
+              throw new ClsError('非法状态切换:仅 live/paused 可 → ended');
+            }
+          }
+          await this.redis.hset(kMeta(sid), { status: 'ended' });
+          await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
+        }
+        await this.settle(sid, { ...meta, status: 'ended' }, user);
         this.broadcast(sid, { action: 'end' });
-        await this.settle(sid, meta, user);
         return;
       }
       default:
@@ -509,18 +587,128 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** 断线:热状态下线 + leave 事件 + 参与者 leaveAt(作答本体在 PG,课堂还在,7.1) */
+  /**
+   * 断线处理:
+   * - 学生断线:仅当该生在本课堂已无其他活跃 socket 时才置下线与 leaveAt(兼容多标签页/重连交叠)
+   * - 教师断线:若本课已无其他在线教师连接且宽限期(默认 15s)内未重连,且当前处于 follow_teacher,
+   *   自动降级为 student_free 并向全班广播,避免全班画面永久锁死。
+   */
   async onDisconnect(user: JwtUser, socket: Socket): Promise<void> {
     const sid = socket.data.sessionId as number | undefined;
-    if (!sid || user.role !== 'student') return;
+    if (!sid) return;
+
+    if (user.role === 'teacher') {
+      const stillOnline = await this.hasOnlineTeacherInRoom(sid, socket.id);
+      if (stillOnline) return;
+
+      const prev = this.teacherDisconnectTimers.get(sid);
+      if (prev) clearTimeout(prev);
+
+      const timer = setTimeout(() => {
+        this.teacherDisconnectTimers.delete(sid);
+        this.releaseFollowLockIfTeacherAbsent(sid).catch(() => undefined);
+      }, this.teacherDisconnectGraceMs);
+      timer.unref();
+      this.teacherDisconnectTimers.set(sid, timer);
+      return;
+    }
+
+    if (user.role !== 'student') return;
+    if (await this.hasOnlineStudentInRoom(sid, user.uid, socket.id)) return;
     await this.prisma.client.sessionParticipant.updateMany({
       where: { sessionId: BigInt(sid), studentId: BigInt(user.uid) },
       data: { leaveAt: new Date() },
     });
     if (!(await this.redis.exists(kMeta(sid)))) return; // 已结算/已清键
-    await this.redis.hset(kStu(sid, user.uid), { online: '0', state: 'offline' });
+    const stuKey = kStu(sid, user.uid);
+    await this.redis.hset(stuKey, { online: '0', state: 'offline' });
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     await this.xadd(sid, 'leave', user.uid, {});
     this.markDirty(sid);
+  }
+
+  private async hasOnlineStudentInRoom(
+    sid: number,
+    studentUid: number,
+    excludeSocketId?: string,
+  ): Promise<boolean> {
+    if (!this.nsp) return false;
+    try {
+      const sockets = await this.nsp.in(ROOM(sid)).fetchSockets();
+      return sockets.some(
+        (s) =>
+          s.id !== excludeSocketId &&
+          (s.data?.user as JwtUser | undefined)?.role === 'student' &&
+          (s.data?.user as JwtUser | undefined)?.uid === studentUid &&
+          s.data?.sessionId === sid,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private async hasOnlineTeacherInRoom(sid: number, excludeSocketId?: string): Promise<boolean> {
+    if (!this.nsp) return false;
+    try {
+      const sockets = await this.nsp.in(TEACHER_ROOM(sid)).fetchSockets();
+      return sockets.some((s) => s.id !== excludeSocketId);
+    } catch {
+      const room = (
+        this.nsp.adapter as unknown as { rooms?: Map<string, Set<string>> } | undefined
+      )?.rooms?.get(TEACHER_ROOM(sid));
+      if (!room) return false;
+      for (const id of room) {
+        if (id !== excludeSocketId) return true;
+      }
+      return false;
+    }
+  }
+
+  private async releaseFollowLockIfTeacherAbsent(sid: number): Promise<void> {
+    if (await this.hasOnlineTeacherInRoom(sid)) return;
+    if (!(await this.redis.exists(kMeta(sid)))) return;
+
+    const meta = (await this.redis.hgetall(kMeta(sid))) as unknown as MetaState;
+    if (!meta.org_id || meta.status === 'ended') return;
+
+    const curMode = this.parseJson<Record<string, unknown>>(meta.mode, {});
+    if (curMode.viewPolicy !== 'follow_teacher') return;
+
+    const viewMode: DualViewMode =
+      curMode.viewMode === 'ppt' || curMode.viewMode === 'board' || curMode.viewMode === 'split'
+        ? curMode.viewMode
+        : 'ppt';
+    const slideSeq =
+      curMode.slideSeq !== undefined && Number.isFinite(Number(curMode.slideSeq))
+        ? Number(curMode.slideSeq)
+        : undefined;
+    const beatSeq =
+      curMode.beatSeq !== undefined && Number.isFinite(Number(curMode.beatSeq))
+        ? Number(curMode.beatSeq)
+        : undefined;
+
+    const nextMode: Record<string, unknown> = {
+      ...curMode,
+      viewMode,
+      viewPolicy: 'student_free',
+    };
+
+    await this.redis.hset(kMeta(sid), { mode: JSON.stringify(nextMode) });
+    await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
+    await this.runAsOrgSystem(meta, () =>
+      this.prisma.client.classSession.updateMany({
+        where: { id: BigInt(sid) },
+        data: { mode: nextMode as object },
+      }),
+    );
+
+    this.broadcast(sid, {
+      action: 'view_mode',
+      viewMode,
+      viewPolicy: 'student_free',
+      ...(slideSeq !== undefined ? { slideSeq } : {}),
+      ...(beatSeq !== undefined ? { beatSeq } : {}),
+    });
   }
 
   // ================= 热状态:确保 / 从 PG 重建(7.4 落库策略 + 7.5) =================
@@ -530,7 +718,49 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       this.active.add(sid);
       return;
     }
-    await this.rebuildHotState(sid);
+    const existing = this.hotStateInflight.get(sid);
+    if (existing) {
+      await existing;
+      return;
+    }
+
+    const task = (async () => {
+      const lockKey = `${clsPrefix()}cls:${sid}:rebuild_lock`;
+      const token = randomUUID();
+      let locked = false;
+
+      for (let i = 0; i < 60; i++) {
+        if (await this.redis.exists(kMeta(sid))) {
+          this.active.add(sid);
+          return;
+        }
+        const ok = await this.redis.set(lockKey, token, 'PX', 15_000, 'NX').catch(() => 'OK');
+        if (ok === 'OK') {
+          locked = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+
+      try {
+        if (await this.redis.exists(kMeta(sid))) {
+          this.active.add(sid);
+          return;
+        }
+        await this.rebuildHotState(sid);
+      } finally {
+        if (locked) {
+          await this.redis.eval(RELEASE_LOCK_LUA, 1, lockKey, token).catch(() => undefined);
+        }
+      }
+    })();
+
+    this.hotStateInflight.set(sid, task);
+    try {
+      await task;
+    } finally {
+      this.hotStateInflight.delete(sid);
+    }
   }
 
   /**
@@ -590,10 +820,13 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       segments: JSON.stringify(segments),
     };
     await this.redis.hset(kMeta(sid), meta as unknown as Record<string, string>);
+    await this.redis.expire(kMeta(sid), SESSION_KEY_TTL_SEC);
 
     for (const p of participants) {
       const hash = await this.buildStudentHashFromPg(sid, session.lessonId, p);
-      await this.redis.hset(kStu(sid, num(p.studentId)), hash);
+      const stuKey = kStu(sid, num(p.studentId));
+      await this.redis.hset(stuKey, hash);
+      await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
     }
     this.active.add(sid);
   }
@@ -870,12 +1103,14 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   private async refreshCounters(sid: number, studentId: number, lessonId: bigint): Promise<void> {
     const answers = await this.studentSessionAnswers(lessonId, studentId);
     const correct = answers.filter((a) => a.isCorrect === true).length;
-    await this.redis.hset(kStu(sid, studentId), {
+    const stuKey = kStu(sid, studentId);
+    await this.redis.hset(stuKey, {
       answered: String(answers.length),
       correct: String(correct),
       wrong: String(answers.length - correct),
       wrong_qids: JSON.stringify(answers.filter((a) => a.isCorrect === false).map((a) => a.questionId)),
     });
+    await this.redis.expire(stuKey, SESSION_KEY_TTL_SEC);
   }
 
   private async selfState(sid: number, studentId: number): Promise<ParticipantSelfState> {
@@ -903,6 +1138,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
       st!.lastEmit = Date.now();
       this.emitRoster(sid).catch(() => undefined);
     }, delay);
+    st.timer.unref();
   }
 
   private async emitRoster(sid: number): Promise<void> {
@@ -940,33 +1176,39 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
 
   // ================= STREAM 消费者 / participants 回写 / 结算 =================
 
-  /** events STREAM → 批量落 session_events(7.4 落库策略;游标推进,settle 前最后一次 drain) */
+  /** events STREAM → 批量落 session_events(7.4 落库策略;游标推进,防周期重叠,settle 前最后一次 drain) */
   async consumeSessionEvents(sid: number): Promise<void> {
-    const meta = await this.redis.hgetall(kMeta(sid));
-    if (!meta.org_id) return;
-    const cursorKey = kEventsCursor(sid);
-    const cursor = (await this.redis.get(cursorKey)) ?? null;
-    const entries = (await this.redis.xrange(
-      kEvents(sid), cursor ? `(${cursor}` : '-', '+', 'COUNT', 500,
-    )) as [string, string[]][];
-    if (!entries.length) return;
+    if (this.consuming.has(sid)) return;
+    this.consuming.add(sid);
+    try {
+      const meta = await this.redis.hgetall(kMeta(sid));
+      if (!meta.org_id) return;
+      const cursorKey = kEventsCursor(sid);
+      const cursor = (await this.redis.get(cursorKey)) ?? null;
+      const entries = (await this.redis.xrange(
+        kEvents(sid), cursor ? `(${cursor}` : '-', '+', 'COUNT', 500,
+      )) as [string, string[]][];
+      if (!entries.length) return;
 
-    const rows = entries.map(([, fields]) => {
-      const f: Record<string, string> = {};
-      for (let i = 0; i < fields.length; i += 2) f[fields[i]] = fields[i + 1];
-      return {
-        sessionId: BigInt(sid),
-        studentId: f.student_id ? BigInt(f.student_id) : null,
-        type: f.type,
-        payload: this.parseJson<object>(f.payload, {}),
-        ts: new Date(Number(f.ts) || Date.now()),
-      };
-    });
-    // 周期任务无请求上下文 → 以 meta 记录的 org 建租户上下文(机制同 ContextMiddleware/runAsUser)
-    await this.runAsOrgSystem(meta, () =>
-      this.prisma.client.sessionEvent.createMany({ data: rows as never }),
-    );
-    await this.redis.set(cursorKey, entries[entries.length - 1][0]);
+      const rows = entries.map(([, fields]) => {
+        const f: Record<string, string> = {};
+        for (let i = 0; i < fields.length; i += 2) f[fields[i]] = fields[i + 1];
+        return {
+          sessionId: BigInt(sid),
+          studentId: f.student_id ? BigInt(f.student_id) : null,
+          type: f.type,
+          payload: this.parseJson<object>(f.payload, {}),
+          ts: new Date(Number(f.ts) || Date.now()),
+        };
+      });
+      // 周期任务无请求上下文 → 以 meta 记录的 org 建租户上下文(机制同 ContextMiddleware/runAsUser)
+      await this.runAsOrgSystem(meta, () =>
+        this.prisma.client.sessionEvent.createMany({ data: rows as never }),
+      );
+      await this.redis.set(cursorKey, entries[entries.length - 1][0], 'EX', SESSION_KEY_TTL_SEC);
+    } finally {
+      this.consuming.delete(sid);
+    }
   }
 
   /** participants 周期回写 PG(默认 30s;结算时附带 leaveAt 归档) */
@@ -1007,6 +1249,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
    * 幂等:已存在同卷 homework assignment 则跳过)→ 事件流最后一次 drain → 清本会话 Redis 键。
    */
   private async settle(sid: number, meta: MetaState, byUser: JwtUser): Promise<void> {
+    this.active.delete(sid);
     await this.writebackSession(sid, { leaveAt: new Date() });
 
     const lessonId = BigInt(meta.lesson_id);
@@ -1026,25 +1269,41 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
     });
     const teacherUser: JwtUser = { uid: Number(meta.teacher_id), orgId: byUser.orgId, role: 'teacher' };
     for (const seg of hwSegments) {
-      const exists = await this.prisma.client.assignment.findFirst({
-        where: { lessonId, kind: 'homework', paperId: seg.paperId! },
-        select: { id: true },
-      });
-      if (exists) continue;
-      await this.assignments.create(teacherUser, {
-        paperId: num(seg.paperId!),
-        lessonId: num(lessonId),
-        kind: 'homework',
-        target: { courseId: Number(meta.course_id) },
-      } as never);
+      try {
+        const existing = await this.prisma.client.assignment.findMany({
+          where: { lessonId, kind: 'homework', paperId: seg.paperId! },
+          select: { id: true, target: true },
+        });
+        const targetCourseId = Number(meta.course_id);
+        const hasCourseHw = existing.some(
+          (row) => Number((row.target as { courseId?: number } | null)?.courseId) === targetCourseId,
+        );
+        if (hasCourseHw) continue;
+        await this.assignments.create(teacherUser, {
+          paperId: num(seg.paperId!),
+          lessonId: num(lessonId),
+          kind: 'homework',
+          target: { courseId: targetCourseId },
+        } as never);
+      } catch (err) {
+        this.logger.error(
+          `settle homework publish failed (session=${sid}, lesson=${lessonId}, paper=${seg.paperId})`,
+          err instanceof Error ? err.stack : String(err),
+        );
+      }
     }
 
+    for (let waitIdx = 0; waitIdx < 50 && this.consuming.has(sid); waitIdx++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
     await this.consumeSessionEvents(sid).catch(() => undefined);
     await this.delSessionKeys(sid);
-    this.active.delete(sid);
     const st = this.roster.get(sid);
     if (st?.timer) clearTimeout(st.timer);
     this.roster.delete(sid);
+    const tdTimer = this.teacherDisconnectTimers.get(sid);
+    if (tdTimer) clearTimeout(tdTimer);
+    this.teacherDisconnectTimers.delete(sid);
   }
 
   // ================= 内部工具 =================
@@ -1062,7 +1321,7 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   private async getMeta(sid: number): Promise<MetaState> {
     const meta = (await this.redis.hgetall(kMeta(sid))) as unknown as MetaState;
     if (!meta.org_id) {
-      await this.rebuildHotState(sid);
+      await this.ensureHotState(sid);
       return (await this.redis.hgetall(kMeta(sid))) as unknown as MetaState;
     }
     return meta;
@@ -1188,13 +1447,15 @@ export class ClassroomService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async xadd(sid: number, type: string, studentId: number | null, payload: object): Promise<void> {
+    const key = kEvents(sid);
     await this.redis.xadd(
-      kEvents(sid), '*',
+      key, '*',
       'type', type,
       'student_id', studentId != null ? String(studentId) : '',
       'payload', JSON.stringify(payload),
       'ts', String(Date.now()),
     );
+    await this.redis.expire(key, SESSION_KEY_TTL_SEC);
   }
 
   private broadcast(sid: number, payload: ClassControl): void {

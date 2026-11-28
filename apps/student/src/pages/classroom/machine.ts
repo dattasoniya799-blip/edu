@@ -89,6 +89,7 @@ export type ClassAction =
   | { type: 'answered'; questionId: number; response: AnswerResponse; result: AnswerResult }
   | { type: 'ai_user'; text: string }
   | { type: 'ai_chunk'; requestId: string; delta: string; done: boolean }
+  | { type: 'ai_error'; requestId?: string; message: string }
   | { type: 'control'; control: ClassControl }
   | { type: 'view_mode'; viewMode: DualViewMode }
   | { type: 'state'; self: ParticipantSelfState };
@@ -202,6 +203,7 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
     case 'narration':
       return { ...s, narration: a.text };
     case 'segment': {
+      if (s.session?.mode.syncSegments) return s;
       const max = Math.max(1, s.session?.segments.length ?? 4);
       return { ...s, seg: Math.min(max, Math.max(1, a.seq)) };
     }
@@ -232,6 +234,33 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
       return { ...s, chat: [...s.chat, { role: 'user', text: a.text }] };
     case 'ai_chunk':
       return { ...s, chat: applyAiChunk(s.chat, a.requestId, a.delta, a.done) };
+    case 'ai_error': {
+      const errText = `⚠ ${a.message}`;
+      if (a.requestId) {
+        const idx = s.chat.findIndex((m) => m.requestId === a.requestId);
+        if (idx !== -1) {
+          return {
+            ...s,
+            chat: s.chat.map((m, i) =>
+              i === idx ? { ...m, text: m.text ? `${m.text}\n${errText}` : errText, streaming: false } : m,
+            ),
+          };
+        }
+      }
+      const last = s.chat[s.chat.length - 1];
+      if (last?.streaming) {
+        return {
+          ...s,
+          chat: s.chat.map((m, i) =>
+            i === s.chat.length - 1 ? { ...m, text: m.text ? `${m.text}\n${errText}` : errText, streaming: false } : m,
+          ),
+        };
+      }
+      if (last?.role === 'user') {
+        return { ...s, chat: [...s.chat, { role: 'assistant', text: errText, streaming: false }] };
+      }
+      return s;
+    }
     case 'view_mode':
       if (s.viewPolicy === 'follow_teacher') return s;
       return { ...s, viewMode: a.viewMode };
@@ -241,15 +270,36 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
       if (c.action === 'resume') return { ...s, paused: false };
       if (c.action === 'end') return { ...s, ended: true, paused: false, seg: Math.max(1, s.session?.segments.length ?? 4) };
       if (c.action === 'view_mode') {
+        const nextSlideSeq = c.slideSeq ?? s.teacherSlideSeq;
+        const nextBeatSeq =
+          c.beatSeq ?? (c.slideSeq != null && c.slideSeq !== s.teacherSlideSeq ? 1 : s.teacherBeatSeq);
         return {
           ...s,
+          session: s.session
+            ? {
+                ...s.session,
+                mode: {
+                  ...s.session.mode,
+                  viewPolicy: c.viewPolicy,
+                  viewMode: c.viewMode,
+                  slideSeq: nextSlideSeq,
+                  beatSeq: nextBeatSeq,
+                },
+              }
+            : s.session,
           viewPolicy: c.viewPolicy,
           viewMode: c.viewPolicy === 'follow_teacher' ? c.viewMode : s.viewMode,
-          teacherSlideSeq: c.slideSeq ?? s.teacherSlideSeq,
-          teacherBeatSeq: c.beatSeq ?? s.teacherBeatSeq,
+          teacherSlideSeq: nextSlideSeq,
+          teacherBeatSeq: nextBeatSeq,
         };
       }
-      return reduceClass(s, { type: 'segment', seq: c.segmentSeq });
+      const max = Math.max(1, s.session?.segments.length ?? 4);
+      const nextSeg = Math.min(max, Math.max(1, c.segmentSeq));
+      return {
+        ...s,
+        seg: nextSeg,
+        session: s.session ? { ...s.session, currentSegmentSeq: nextSeg } : s.session,
+      };
     }
     case 'state':
       return { ...s, self: a.self };

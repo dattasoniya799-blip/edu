@@ -12,9 +12,21 @@ import { APP_ROLE, ROLE_LABEL, useAuth } from '../auth/AuthProvider';
 const ROLE_NOTES: Record<Role, string> = {
   admin: '管理员使用电脑浏览器登录,管理机构内的教师与学生账号。',
   teacher: '教师使用电脑浏览器登录,维护题库、课件并发布作业。',
-  student: '学生端为平板设计,扫码或输入登录码即可在 iPad / 安卓平板登录。',
+  student: '学生端为平板设计,使用学号 + 密码即可在 iPad / 安卓平板登录。',
 };
 const APP_PORTS: Record<Role, string> = { admin: '5173', teacher: '5174', student: '5175' };
+
+/** 跨角色入口地址:开发环境指向对应本地端口,生产环境走同源子路径(/admin/login · /teacher/login · /) */
+export function rolePortalHref(target: Role, isDev = import.meta.env.DEV): string {
+  if (isDev) {
+    return target === 'student'
+      ? `http://localhost:${APP_PORTS.student}/`
+      : `http://localhost:${APP_PORTS[target]}/login`;
+  }
+  if (target === 'admin') return '/admin/login';
+  if (target === 'teacher') return '/teacher/login';
+  return '/';
+}
 
 const BRAND_POINTS = [
   { ic: '✎', t: '专业题库,教师主导', s: 'LaTeX 公式录题、题干配图,支持初高中数理化全学科' },
@@ -22,7 +34,7 @@ const BRAND_POINTS = [
   { ic: '✦', t: 'AI 学情与引导式答疑', s: '错题归因到知识点,AI 助教只引导、不报答案' },
 ];
 
-export function LoginPage() {
+export function LoginPage({ isDev = import.meta.env.DEV }: { isDev?: boolean } = {}) {
   const { loginWithPassword } = useAuth();
   const navigate = useNavigate();
   const [role, setRole] = useState<Role>(APP_ROLE);
@@ -98,10 +110,24 @@ export function LoginPage() {
           </div>
 
           {role === 'student' ? (
-            <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] text-ink-2">
-              请在平板上打开学生端(本机调试:
-              <span className="font-mono text-primary">localhost:{APP_PORTS.student}</span>
-              ),输入家长手机收到的登录码即可。
+            <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] leading-relaxed text-ink-2">
+              <div>请在平板上打开学生端,使用学号 + 密码登录。</div>
+              <a
+                href={rolePortalHref('student', isDev)}
+                className="mt-2.5 inline-flex items-center font-semibold text-primary hover:underline"
+              >
+                前往学生端 ({isDev ? `localhost:${APP_PORTS.student}` : '/'}) →
+              </a>
+            </div>
+          ) : role !== APP_ROLE ? (
+            <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] leading-relaxed text-ink-2">
+              <div>当前为{ROLE_LABEL[APP_ROLE]}端登录入口,请前往{ROLE_LABEL[role]}端登录。</div>
+              <a
+                href={rolePortalHref(role, isDev)}
+                className="mt-2.5 inline-flex items-center font-semibold text-primary hover:underline"
+              >
+                前往{ROLE_LABEL[role]}端 ({isDev ? `localhost:${APP_PORTS[role]}` : rolePortalHref(role, false)}) →
+              </a>
             </div>
           ) : (
             <form onSubmit={onSubmit}>

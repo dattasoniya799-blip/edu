@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   AssignmentDto,
   AssignmentKind,
@@ -12,6 +12,7 @@ import { AssignmentService } from '../assignment/assignment.service';
 import type { JwtUser } from '../auth/auth.service';
 import { BizException, ERR_WRONG_NOT_REDOABLE } from '../grading/business.exception';
 import { questionNeedsReview } from '../grading/formula-blank.util';
+import { getInFlightHomeworkQuestionIds } from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { WrongBookCauseDto, WrongBookQueryDto } from './wrongbook.dto';
 
@@ -30,6 +31,8 @@ export interface AccountItem {
   needsReview: boolean;
   /** AI 预批错因(主观题 / 公式填空) */
   errorTags: string[];
+  /** 复核暂存的教师错因(finalize 出分时一并落错题本) */
+  teacherErrorCause?: ErrorCause | null;
 }
 
 /** redo 类作业(答对累计 correct_redo_count) */
@@ -57,23 +60,18 @@ function toFsrsCard(row: {
   stability: number;
   difficulty: number;
   scheduledDays: number;
+  learningSteps?: number | null;
   reps: number;
   lapses: number;
   state: number;
   lastReview: Date | null;
 }): Card {
-  const learningSteps =
-    row.state === State.Learning &&
-    row.lastReview != null &&
-    row.due.getTime() - row.lastReview.getTime() >= 8 * 60_000
-      ? 1
-      : 0;
   return {
     due: row.due,
     stability: row.stability,
     difficulty: row.difficulty,
     scheduled_days: row.scheduledDays,
-    learning_steps: learningSteps,
+    learning_steps: row.learningSteps ?? 0,
     reps: row.reps,
     lapses: row.lapses,
     state: row.state as State,
@@ -91,6 +89,8 @@ function toFsrsCard(row: {
  */
 @Injectable()
 export class WrongBookService {
+  private readonly logger = new Logger(WrongBookService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly assignments: AssignmentService,
@@ -101,7 +101,7 @@ export class WrongBookService {
     const page = q.page ?? 1;
     const size = q.size ?? 20;
     const where = { studentId: BigInt(user.uid), ...(q.status ? { status: q.status } : {}) };
-    const [total, rows] = await Promise.all([
+    const [total, rows, inFlightIds] = await Promise.all([
       this.prisma.client.wrongBookEntry.count({ where }),
       this.prisma.client.wrongBookEntry.findMany({
         where,
@@ -114,6 +114,7 @@ export class WrongBookService {
           },
         },
       }),
+      getInFlightHomeworkQuestionIds(this.prisma, user.uid),
     ]);
     const qIds = [...new Set(rows.map((r) => r.questionId))];
     const questions = qIds.length
@@ -156,18 +157,20 @@ export class WrongBookService {
     }
     return {
       items: rows.map((r) => {
+        const qidNum = num(r.questionId);
+        const inFlight = inFlightIds.has(qidNum);
         const question = qMap.get(String(r.questionId));
         const aiTags = (r.errorTags as string[]) ?? [];
         const errorTags = aiTags.length ? aiTags : (kpNamesByQ.get(String(r.questionId)) ?? []);
         const nextReviewAt = dueByQ.get(String(r.questionId));
         return {
           id: num(r.id),
-          questionId: num(r.questionId),
+          questionId: qidNum,
           type: (question?.type ?? 'single') as WrongBookItemDto['type'],
           stemLatex: question?.stemLatex ?? '',
-          analysisLatex: question?.analysisLatex ?? null,
-          analysisBriefLatex: question?.analysisBriefLatex ?? undefined,
-          analysisDetailLatex: question?.analysisDetailLatex ?? undefined,
+          analysisLatex: inFlight ? null : (question?.analysisLatex ?? null),
+          analysisBriefLatex: inFlight ? undefined : (question?.analysisBriefLatex ?? undefined),
+          analysisDetailLatex: inFlight ? undefined : (question?.analysisDetailLatex ?? undefined),
           wrongCount: r.wrongCount,
           correctRedoCount: r.correctRedoCount,
           errorTags,
@@ -237,10 +240,12 @@ export class WrongBookService {
     studentId: bigint,
     kind: AssignmentKind,
     items: AccountItem[],
+    assignmentId?: bigint,
   ): Promise<void> {
     const isRedo = REDO_KINDS.includes(kind);
     const wrongQuestionIds: bigint[] = [];
     const reviewCorrectQuestionIds: bigint[] = [];
+    const clearedQuestionIds: bigint[] = [];
     for (const item of items) {
       // 需复核题(solution / 公式填空):对错由复核分判;客观题:由 is_correct 判
       const wrong = item.needsReview
@@ -251,9 +256,22 @@ export class WrongBookService {
         : item.isCorrect === true;
 
       if (wrong) {
+        const teacherCausePatch = item.teacherErrorCause
+          ? {
+              errorCause: item.teacherErrorCause,
+              errorCauseBy: 'teacher',
+              errorCauseAt: new Date(),
+            }
+          : {};
         await this.prisma.client.wrongBookEntry.upsert({
           where: { studentId_questionId: { studentId, questionId: item.questionId } },
-          update: { wrongCount: { increment: 1 }, status: 'open', correctRedoCount: 0 },
+          update: {
+            wrongCount: { increment: 1 },
+            status: 'open',
+            correctRedoCount: 0,
+            lastRedoAssignmentId: null,
+            ...teacherCausePatch,
+          },
           create: {
             studentId,
             questionId: item.questionId,
@@ -261,6 +279,7 @@ export class WrongBookService {
             wrongCount: 1,
             errorTags: item.errorTags,
             status: 'open',
+            ...teacherCausePatch,
           } as never,
         });
         wrongQuestionIds.push(item.questionId);
@@ -269,13 +288,33 @@ export class WrongBookService {
           where: { studentId, questionId: item.questionId, status: 'open' },
         });
         if (entry) {
-          const redoCount = entry.correctRedoCount + 1;
-          await this.prisma.client.wrongBookEntry.update({
-            where: { id: entry.id },
-            data: { correctRedoCount: redoCount, status: redoCount >= 2 ? 'cleared' : 'open' },
-          });
+          // 防同一张复考单(review)或同一份课后订正单(correction)连续交两次直接消错；
+          // wrong_redo 保留 A5 契约兼容(支持同单 attemptNo=2 续练消错)。
+          const sameRedoAssignment =
+            (kind === 'review' || kind === 'correction') &&
+            assignmentId != null &&
+            entry.lastRedoAssignmentId != null &&
+            entry.lastRedoAssignmentId === assignmentId;
+          if (!sameRedoAssignment) {
+            const redoCount = entry.correctRedoCount + 1;
+            const nextStatus = redoCount >= 2 ? 'cleared' : 'open';
+            await this.prisma.client.wrongBookEntry.update({
+              where: { id: entry.id },
+              data: {
+                correctRedoCount: redoCount,
+                status: nextStatus,
+                ...(assignmentId != null ? { lastRedoAssignmentId: assignmentId } : {}),
+              },
+            });
+            if (nextStatus === 'cleared') {
+              clearedQuestionIds.push(item.questionId);
+            } else if (kind === 'review') {
+              reviewCorrectQuestionIds.push(item.questionId);
+            }
+          }
+        } else if (kind === 'review') {
+          reviewCorrectQuestionIds.push(item.questionId);
         }
-        if (kind === 'review') reviewCorrectQuestionIds.push(item.questionId);
       }
     }
 
@@ -284,6 +323,16 @@ export class WrongBookService {
     }
     if (reviewCorrectQuestionIds.length) {
       await this.advanceReviewCardsOnPass(studentId, reviewCorrectQuestionIds);
+    }
+    if (clearedQuestionIds.length) {
+      const farFuture = new Date(Date.now() + 3650 * 86400_000);
+      await this.prisma.client.reviewCard.updateMany({
+        where: {
+          studentId,
+          cardKey: { in: [...new Set(clearedQuestionIds)].map((id) => `wq:${id}`) },
+        },
+        data: { due: farFuture },
+      });
     }
   }
 
@@ -339,6 +388,7 @@ export class WrongBookService {
             difficulty: next.difficulty,
             elapsedDays,
             scheduledDays: next.scheduled_days,
+            learningSteps: next.learning_steps,
             reps: next.reps,
             lapses: next.lapses,
             lastReview: next.last_review ?? now,
@@ -362,17 +412,25 @@ export class WrongBookService {
               difficulty: empty.difficulty,
               elapsedDays: 0,
               scheduledDays: empty.scheduled_days,
+              learningSteps: empty.learning_steps,
               reps: empty.reps,
               lapses: empty.lapses,
               lastReview: null,
             } as never,
           })
-          .catch(() => undefined); // 并发幂等保护
+          .catch((err: unknown) => {
+            if ((err as { code?: string } | null)?.code === 'P2002') return undefined;
+            this.logger.error(
+              `syncWrongReviewCards create failed (${cardKey}, student=${studentId})`,
+              err instanceof Error ? err.stack : String(err),
+            );
+            throw err;
+          });
       }
     }
   }
 
-  /** review 复考单答对时顺带推进对应错题卡(Rating.Good) */
+  /** review 复考单答对时顺带推进对应错题卡(Rating.Good;当日刚评过尚未到期的卡不重复推进) */
   private async advanceReviewCardsOnPass(studentId: bigint, questionIds: bigint[]): Promise<void> {
     const uniqKeys = [...new Set(questionIds)].map((id) => `wq:${id}`);
     const cards = await this.prisma.client.reviewCard.findMany({
@@ -381,6 +439,7 @@ export class WrongBookService {
     if (!cards.length) return;
     const now = new Date();
     for (const cur of cards) {
+      if (cur.reps > 0 && cur.due.getTime() > now.getTime() + 60_000) continue;
       const elapsedDays = cur.lastReview
         ? Math.max(0, Math.floor((now.getTime() - cur.lastReview.getTime()) / 86400_000))
         : 0;
@@ -394,6 +453,7 @@ export class WrongBookService {
           difficulty: next.difficulty,
           elapsedDays,
           scheduledDays: next.scheduled_days,
+          learningSteps: next.learning_steps,
           reps: next.reps,
           lapses: next.lapses,
           lastReview: next.last_review ?? now,
@@ -480,21 +540,36 @@ export class WrongBookService {
     if (!redoable.length)
       throw new BizException(ERR_WRONG_NOT_REDOABLE, '错题均为主观题/公式填空,暂不支持重做');
 
-    // 来源卷面分:source_answer → attempt → assignment.paper 的 paper_questions.score
-    const scores: number[] = [];
-    for (const e of redoable) {
-      const src = await this.prisma.client.answer.findFirst({
-        where: { id: e.sourceAnswerId },
-        select: { attempt: { select: { assignment: { select: { paperId: true } } } } },
-      });
-      const pq = src
-        ? await this.prisma.client.paperQuestion.findFirst({
-            where: { paperId: src.attempt.assignment.paperId, questionId: e.questionId },
-            select: { score: true },
+    // 来源卷面分:批量查询 source_answer → attempt → assignment.paper 的 paper_questions.score(消除 2N 循环查询)
+    const srcAnswerIds = [...new Set(redoable.map((e) => e.sourceAnswerId))];
+    const srcAnswers = srcAnswerIds.length
+      ? await this.prisma.client.answer.findMany({
+          where: { id: { in: srcAnswerIds } },
+          select: {
+            id: true,
+            attempt: { select: { assignment: { select: { paperId: true } } } },
+          },
+        })
+      : [];
+    const paperIdByAnswer = new Map(
+      srcAnswers.map((a) => [String(a.id), a.attempt.assignment.paperId]),
+    );
+    const srcPaperIds = [...new Set(srcAnswers.map((a) => a.attempt.assignment.paperId))];
+    const redoQIds = [...new Set(redoable.map((e) => e.questionId))];
+    const srcPqs =
+      srcPaperIds.length && redoQIds.length
+        ? await this.prisma.client.paperQuestion.findMany({
+            where: { paperId: { in: srcPaperIds }, questionId: { in: redoQIds } },
+            select: { paperId: true, questionId: true, score: true },
           })
-        : null;
-      scores.push(dec(pq?.score) ?? 5);
-    }
+        : [];
+    const pqScoreMap = new Map(
+      srcPqs.map((p) => [`${p.paperId}:${p.questionId}`, dec(p.score) ?? 5]),
+    );
+    const scores = redoable.map((e) => {
+      const pid = paperIdByAnswer.get(String(e.sourceAnswerId));
+      return pid != null ? (pqScoreMap.get(`${pid}:${e.questionId}`) ?? 5) : 5;
+    });
     const totalScore = scores.reduce((s, x) => s + x, 0);
     const paper = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.paper.create({

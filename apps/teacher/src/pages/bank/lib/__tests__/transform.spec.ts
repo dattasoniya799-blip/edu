@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { QuestionDto } from '@jingyun/contracts';
 import {
-  canPublishQuestion, emptyForm, formToInput, formatDateCn, normalizeOptionLatex, questionToForm,
+  canPublishQuestion, emptyForm, formToInput, formatDateCn, normalizeOptionLatex,
+  pruneFiguresForType, pruneFiguresOnOptionClear, pruneFiguresOnRubricRemove, pruneOrphanedFigures, questionToForm,
 } from '../transform';
 
 describe('canPublishQuestion(round3 #3:仅草稿/新题可"提交入库")', () => {
@@ -183,5 +184,41 @@ describe('图片插图 anchor(方案 A)往返', () => {
     const form = questionToForm(q);
     expect(form.figures[0].anchor).toEqual({ target: 'option', ref: 'A' });
     expect(form.figures[1].anchor).toBeUndefined(); // 缺省=题干
+  });
+
+  it('EditorPage 孤儿插图清理:切题型 / 删 rubric 步骤 / 清空选项自动剥离孤儿插图并重排 step ref', () => {
+    const figs = [
+      { ossKey: 'k/stem.png', position: 1 },
+      { ossKey: 'k/optA.png', position: 2, anchor: { target: 'option' as const, ref: 'A' } },
+      { ossKey: 'k/optD.png', position: 3, anchor: { target: 'option' as const, ref: 'D' } },
+      { ossKey: 'k/rub1.png', position: 4, anchor: { target: 'rubric' as const, ref: '1' } },
+      { ossKey: 'k/rub2.png', position: 5, anchor: { target: 'rubric' as const, ref: '2' } },
+    ];
+
+    // 1) 切到填空题:移除 option 与 rubric 插图,保留 stem
+    const forBlank = pruneFiguresForType(figs, 'blank');
+    expect(forBlank.kept.map((x) => x.ossKey)).toEqual(['k/stem.png']);
+    expect(forBlank.removed).toHaveLength(4);
+
+    // 2) 删除第 1 条 rubric:移除 rub1,且 rub2 的 ref 自动从 '2' 移为 '1'
+    const afterRubDel = pruneFiguresOnRubricRemove(figs, 1);
+    expect(afterRubDel.removed.map((x) => x.ossKey)).toEqual(['k/rub1.png']);
+    expect(afterRubDel.kept.find((x) => x.ossKey === 'k/rub2.png')?.anchor).toEqual({
+      target: 'rubric',
+      ref: '1',
+    });
+
+    // 3) 清空选项 D:移除 optD,保留 optA
+    const afterOptClear = pruneFiguresOnOptionClear(figs, 'D');
+    expect(afterOptClear.removed.map((x) => x.ossKey)).toEqual(['k/optD.png']);
+    expect(afterOptClear.kept.some((x) => x.ossKey === 'k/optA.png')).toBe(true);
+
+    // 4) pruneOrphanedFigures 收口:空选项 D 的插图与非 solution 的 rubric 插图一并剔除
+    const form = emptyForm();
+    form.type = 'single';
+    form.options[0].contentLatex = '$1$'; // A 非空,D 为空
+    form.figures = figs;
+    const cleaned = pruneOrphanedFigures(form);
+    expect(cleaned.figures.map((x) => x.ossKey)).toEqual(['k/stem.png', 'k/optA.png']);
   });
 });

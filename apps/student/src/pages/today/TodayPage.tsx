@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState, Skeleton, useToast } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
 import { useAuth } from '../../auth/AuthProvider';
+import { FEATURE_FLASHCARD_FSRS, FEATURE_GRAPH_DIAGNOSIS, useFeatures } from '../../features/FeaturesProvider';
 import { formatCorrectRate } from '../../lib/format';
 import { FlashcardDeckCard } from './FlashcardDeckCard';
 import { TaskRow } from './TaskRow';
@@ -24,6 +25,7 @@ const fmtDay = (iso: string) => {
 
 export function TodayPage() {
   const { me } = useAuth();
+  const features = useFeatures();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [data, setData] = useState<TodayData | null>(null);
@@ -95,22 +97,26 @@ export function TodayPage() {
 
       <div className="grid grid-cols-[1fr_300px] items-start gap-4">
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4 shadow-card">
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
-              <p className="mt-1 text-xs leading-5 text-ink-2">
-                沿《53》前置知识图谱二分探测，快速锁定根源薄弱断点并生成专属提分双模课处方
-              </p>
+          {features.has(FEATURE_GRAPH_DIAGNOSIS) && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4 shadow-card">
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
+                <p className="mt-1 text-xs leading-5 text-ink-2">
+                  沿《53》前置知识图谱二分探测，快速锁定根源薄弱断点并生成专属提分双模课处方
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                className="min-h-touch shrink-0 !border-violet !bg-violet"
+                onClick={() => navigate('/diagnosis')}
+              >
+                开始摸底
+              </Button>
             </div>
-            <Button
-              variant="primary"
-              className="min-h-touch shrink-0 !border-violet !bg-violet"
-              onClick={() => navigate('/diagnosis')}
-            >
-              开始摸底
-            </Button>
-          </div>
-          <FlashcardDeckCard onReviewCreated={(a) => navigate(`/homework/${a.id}`)} />
+          )}
+          {features.has(FEATURE_FLASHCARD_FSRS) && (
+            <FlashcardDeckCard onReviewCreated={(a) => navigate(`/homework/${a.id}`)} />
+          )}
           <Card title="学习任务">
             {!data ? (
               <Skeleton className="h-16" lines={2} />
@@ -121,7 +127,7 @@ export function TodayPage() {
                 {data.tasks.map((t) => (
                   <TaskRow key={t.assignmentId} task={t}
                     onOpen={(id) => navigate(`/homework/${id}`)}
-                    onReview={() => navigate('/wrong-book')} />
+                    onReview={() => navigate(`/homework/${t.assignmentId}`)} />
                 ))}
               </div>
             )}

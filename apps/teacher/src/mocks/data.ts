@@ -454,7 +454,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原方向错误 —— 向下平移过的直线要把 b 加回去,应为 $b=4+4=8$,学生写成 $4-4$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null, studentErrorCause: 'reading',
   },
   {
     answerId: 42, studentId: 5, studentName: '周子航', questionId: 4,
@@ -489,7 +489,7 @@ export const gradingAnswers: GradingItemDto[] = [
       { step: 2, ok: true },
       { step: 3, ok: false, comment: '还原时少加了平移量,应为 $y=5x+8$' },
     ],
-    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null,
+    aiErrorTags: ['还原平移方向'], finalScore: null, comment: null, errorCause: null, studentErrorCause: 'reading',
   },
   // 公式填空(含 LaTeX 参考答案)→ 与解答题同管线进待复核列表;作答用 TexText 渲染
   {
@@ -1203,9 +1203,25 @@ export function buildKpLessonScript(
   const qc = node.meta?.quickCheck;
   const noteSuffix = focusNote?.trim() ? `（备课侧重：${focusNote.trim()}）` : '';
 
+  const labTemplateId =
+    subject === '物理'
+      ? node.name.includes('欧姆')
+        ? 'phys-ohm-circuit'
+        : node.name.includes('透镜')
+          ? 'phys-convex-lens'
+          : node.name.includes('浮力')
+            ? 'phys-buoyancy-archimedes'
+            : 'phys-motion-st-graph'
+      : node.name.includes('一次函数') || node.name.includes('正比例')
+        ? 'math-linear-function'
+        : node.name.includes('勾股')
+          ? 'math-pythagorean'
+          : 'math-plot-functions';
+
   return {
     version: 1,
     kind: 'kp_lesson',
+    source: 'template',
     title: `${node.name} · 同源双模精讲`,
     subject,
     kpCode: node.code,
@@ -1276,7 +1292,7 @@ export function buildKpLessonScript(
         subtitle: node.meta?.imageSummary ?? '观察图像随参数变化的趋势',
         boardColumnTitle: '三、动态规律',
         anim: {
-          templateId: subject === '物理' ? 'phys-motion-st-graph' : 'math-plot-functions',
+          templateId: labTemplateId,
           title: `${node.name} 交互演示`,
           stepByBeat: ['init', 'compare'],
         },
@@ -1426,27 +1442,64 @@ export function buildKpLessonScript(
 }
 
 export const kpLessons: Record<number, KpLessonDto> = ((): Record<number, KpLessonDto> => {
-  const seedNode = kpNodes.find((n) => n.id === 402);
-  if (!seedNode) return {};
-  return {
-    402: {
+  const out: Record<number, KpLessonDto> = {};
+  const seedNode402 = kpNodes.find((n) => n.id === 402);
+  if (seedNode402) {
+    out[402] = {
       id: 1,
       kpNodeId: 402,
       version: 1,
       status: 'published',
-      title: `${seedNode.name} · 同源双模精讲`,
+      title: `${seedNode402.name} · 同源双模精讲`,
       defaultSkin: 'academic',
-      script: buildKpLessonScript(seedNode, 'academic'),
+      script: buildKpLessonScript(seedNode402, 'academic'),
       publishedAt: '2026-11-25T10:00:00.000Z',
       updatedAt: '2026-11-25T10:00:00.000Z',
-    },
-  };
+    };
+  }
+  const seedNode102 = kpNodes.find((n) => n.id === 102);
+  if (seedNode102) {
+    out[102] = {
+      id: 2,
+      kpNodeId: 102,
+      version: 1,
+      status: 'published',
+      title: `${seedNode102.name} · 同源双模精讲`,
+      defaultSkin: 'academic',
+      script: buildKpLessonScript(seedNode102, 'academic'),
+      publishedAt: '2026-11-25T10:00:00.000Z',
+      updatedAt: '2026-11-25T10:00:00.000Z',
+    };
+  }
+  return out;
 })();
 
-let nextKpLessonId = 2;
+let nextKpLessonId = 3;
 
 export function findKpLessonById(id: number): KpLessonDto | undefined {
   return Object.values(kpLessons).find((l) => l.id === id);
+}
+
+export function updateKpLessonMock(
+  id: number,
+  patch?: { defaultSkin?: SlideSkin; title?: string; script?: UnifiedLessonScriptDto },
+): KpLessonDto | null {
+  const lesson = findKpLessonById(id);
+  if (!lesson) return null;
+  const now = new Date().toISOString();
+  const nextSkin = patch?.defaultSkin ?? lesson.defaultSkin;
+  const nextTitle = patch?.title ?? patch?.script?.title ?? lesson.title;
+  const baseScript = patch?.script ?? lesson.script;
+  const updated: KpLessonDto = {
+    ...lesson,
+    status: 'draft',
+    defaultSkin: nextSkin,
+    title: nextTitle,
+    script: { ...baseScript, defaultSkin: nextSkin, title: nextTitle },
+    updatedAt: now,
+  };
+  kpLessons[lesson.kpNodeId] = updated;
+  return updated;
 }
 
 export function generateKpLessonMock(
@@ -2234,5 +2287,6 @@ export function buildHandoutPdfMock(req: GenerateHandoutReq): HandoutPdfResultDt
     kind,
     paperSize,
     qrAnchorCode,
+    degraded: false,
   };
 }

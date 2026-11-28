@@ -24,6 +24,8 @@ const CLASS_TYPE_LABEL = { group: '班课', one_on_one: '一对一', one_on_thre
 function RailDot({ lesson, isNext }: { lesson: LessonDto; isNext: boolean }) {
   if (lesson.status === 'finished')
     return <div className="flex h-8 w-8 items-center justify-center rounded-pill bg-green-soft text-[13px] font-bold text-green">✓</div>;
+  if (lesson.status === 'in_progress')
+    return <div className="flex h-8 w-8 items-center justify-center rounded-pill bg-orange text-[13px] font-bold text-card">{lesson.seq}</div>;
   if (isNext || lesson.status === 'ready')
     return <div className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary text-[13px] font-bold text-card">{lesson.seq}</div>;
   return <div className="flex h-8 w-8 items-center justify-center rounded-pill bg-bg text-[13px] font-bold text-ink-3">{lesson.seq}</div>;
@@ -259,13 +261,28 @@ export function CourseLessonsPage() {
                       <Link className={LINK_CLS} to="/grading">作业批改</Link>
                       <Link className={LINK_CLS} to={`/analytics?courseId=${courseId}`}>本讲学情</Link>
                     </>
+                  ) : lesson.status === 'ready' || lesson.status === 'in_progress' ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        className="!px-3.5 !py-[7px]"
+                        onClick={() => navigate(`/lessons/${lesson.id}/monitor`)}
+                      >
+                        进入课堂监控
+                      </Button>
+                      {lesson.status !== 'in_progress' && (
+                        <button type="button" className={LINK_CLS} onClick={() => navigate(`/lessons/${lesson.id}/arrange`)}>
+                          查看编排
+                        </button>
+                      )}
+                    </>
                   ) : isNext ? (
                     <Button variant="primary" className="!px-3.5 !py-[7px]" onClick={() => navigate(`/lessons/${lesson.id}/arrange`)}>
                       编排课堂流程
                     </Button>
                   ) : (
                     <button type="button" className={LINK_CLS} onClick={() => navigate(`/lessons/${lesson.id}/arrange`)}>
-                      {lesson.status === 'ready' ? '查看编排' : '开始备课'}
+                      开始备课
                     </button>
                   )}
                   {/* 排课(MVP 手动逐讲):上课中/已结课不可改时间 */}

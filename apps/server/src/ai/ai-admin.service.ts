@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
 import type {
@@ -33,6 +33,60 @@ function maskApiKey(key: string): string {
   if (!key) return '';
   if (key.length <= 8) return '****';
   return `${key.slice(0, 3)}****${key.slice(-4)}`;
+}
+
+function isPrivateOrLoopbackHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0'
+  ) {
+    return true;
+  }
+  if (
+    host === '::1' ||
+    host === '::' ||
+    /^(fe80|fc|fd)/i.test(host) ||
+    host.startsWith('::ffff:')
+  ) {
+    return true;
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (m) {
+    const [a, b, c, d] = m.slice(1).map(Number);
+    if ([a, b, c, d].some((n) => n > 255)) return true;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  return false;
+}
+
+/** 校验 AI 接口 baseUrl 合法性与生产环境 SSRF 防护 */
+export function assertSafeAiBaseUrl(rawUrl: string, nodeEnv = process.env.NODE_ENV): URL {
+  let u: URL;
+  try {
+    u = new URL(rawUrl.trim());
+  } catch {
+    throw new BadRequestException('baseUrl 必须为合法的 HTTP(S) URL');
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new BadRequestException('baseUrl 仅支持 http 或 https 协议');
+  }
+  if (nodeEnv === 'production') {
+    if (u.protocol !== 'https:') {
+      throw new BadRequestException('生产环境 AI 接口 baseUrl 必须使用 https 协议');
+    }
+    if (isPrivateOrLoopbackHost(u.hostname)) {
+      throw new BadRequestException('生产环境禁止将 AI 接口 baseUrl 指向本机、内网或链路本地地址');
+    }
+  }
+  return u;
 }
 
 /**
@@ -87,11 +141,25 @@ export class AiAdminService {
   }
 
   async putConfig(user: JwtUser, dto: AiProviderConfigInput, ip?: string): Promise<null> {
-    // apiKey 留空/缺省 → 保留现有(运行态优先,否则 env);绝不写空覆盖
+    const nextUrl = assertSafeAiBaseUrl(dto.baseUrl);
+    // apiKey 留空/缺省 → 仅当新旧 baseUrl 同 host 时保留现有 key,防换指向第三方主机时把旧 key 盗发出去
     const provided = typeof dto.apiKey === 'string' ? dto.apiKey.trim() : '';
-    const apiKey = provided !== '' ? provided : await this.currentApiKey();
+    let apiKey = '';
+    if (provided !== '') {
+      apiKey = provided;
+    } else {
+      const prevBase = await this.currentBaseUrl();
+      let prevHost = '';
+      try {
+        prevHost = new URL(prevBase).host.toLowerCase();
+      } catch {
+        prevHost = '';
+      }
+      apiKey = prevHost && prevHost === nextUrl.host.toLowerCase() ? await this.currentApiKey() : '';
+    }
     const concurrency = Number(dto.concurrency) > 0 ? Math.floor(Number(dto.concurrency)) : DEFAULT_CONCURRENCY;
-    const config = { baseUrl: dto.baseUrl, model: dto.model, apiKey, concurrency };
+    const baseUrl = dto.baseUrl.trim();
+    const config = { baseUrl, model: dto.model, apiKey, concurrency };
     await this.redis.set(PROVIDER_CONFIG_KEY, JSON.stringify(config));
     this.gateway.setConcurrency(concurrency);
     await this.audit.log({
@@ -99,10 +167,24 @@ export class AiAdminService {
       orgId: user.orgId,
       action: 'admin.ai_config.update',
       targetType: 'ai_provider',
-      detail: { baseUrl: dto.baseUrl, model: dto.model, concurrency, apiKeyChanged: provided !== '' },
+      detail: { baseUrl, model: dto.model, concurrency, apiKeyChanged: provided !== '' || apiKey === '' },
       ip,
     });
     return null;
+  }
+
+  /** 现有 baseUrl:运行态 a7:ai:provider 优先,否则 env */
+  private async currentBaseUrl(): Promise<string> {
+    const raw = await this.redis.get(PROVIDER_CONFIG_KEY).catch(() => null);
+    if (raw) {
+      try {
+        const b = (JSON.parse(raw) as { baseUrl?: unknown }).baseUrl;
+        if (typeof b === 'string' && b.trim()) return b.trim();
+      } catch {
+        // ignore
+      }
+    }
+    return this.envBaseUrl();
   }
 
   /** 现有 key:运行态 a7:ai:provider 优先,否则 env(不读则回空) */
@@ -145,9 +227,11 @@ export class AiAdminService {
         { feature: 'courseware', envVar: 'IMAGE_API_KEY' },
       );
     }
+    const currentModes = dto.lecture === undefined ? await this.getRoutes() : null;
     const routes: Record<string, RouteEntry> = {};
     for (const f of FEATURES) {
-      const mode: AiFeatureMode = f === 'lecture' ? (dto.lecture ?? 'mock') : dto[f];
+      const mode: AiFeatureMode =
+        f === 'lecture' ? (dto.lecture ?? currentModes?.lecture ?? 'mock') : dto[f];
       routes[f] = this.entryFor(f, mode);
     }
     // 保留现有 pricing 覆盖(若有);仅改 routes

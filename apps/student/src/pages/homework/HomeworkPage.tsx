@@ -2,7 +2,7 @@
  * 课后答题器(作业/订正/错题重做共用,原型 s-homework 段)
  * 进度条 + 答题卡 + 单选/填空/拍照交互 + 即时判分反馈 + 断点续答(?attempt= → GET 快照恢复)
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { AnswerResponse, AssignmentDto, AssignmentKind } from '@jingyun/contracts';
 import { Button, Modal, ProgressBar, Skeleton, useToast } from '@jingyun/ui';
@@ -31,6 +31,8 @@ export function HomeworkPage() {
   const [assignment, setAssignment] = useState<AssignmentDto | null>(null);
   const [drafts, setDrafts] = useState<Record<number, AnswerResponse | null>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const confirmingRef = useRef(false);
 
   const at = useAttempt(assignmentId, attemptInUrl, (id) => {
     // 把 attemptId 固定进 URL:刷新后从 /student/attempts/{id} 恢复(断点续答)
@@ -134,21 +136,32 @@ export function HomeworkPage() {
   const item = quiz.items[idx];
   const draft = drafts[q.questionId] ?? null;
   const confirmed = item.response != null;
+  const unjudged = q.type === 'solution' || (item.feedback != null && !item.feedback.judged);
+  const canConfirmDraft = !confirmed || (unjudged && draft != null);
   const unanswered = quiz.items.length - answeredCount(quiz);
 
   const onConfirm = async () => {
-    if (!draft) return;
+    if (!draft || confirmingRef.current) return;
+    confirmingRef.current = true;
+    setConfirming(true);
     try {
       await at.confirm(q.questionId, draft, item.flagged);
       setDrafts((d) => ({ ...d, [q.questionId]: null }));
     } catch {
       toast('提交失败,请重试');
+    } finally {
+      confirmingRef.current = false;
+      setConfirming(false);
     }
   };
 
   const doSubmit = async () => {
     setConfirmOpen(false);
     try {
+      if (unjudged && draft != null && !confirmingRef.current) {
+        await at.confirm(q.questionId, draft, item.flagged);
+        setDrafts((d) => ({ ...d, [q.questionId]: null }));
+      }
       await at.submit();
     } catch {
       toast('交卷失败,请重试');
@@ -178,14 +191,14 @@ export function HomeworkPage() {
             </Button>
             <Button className="min-h-touch" disabled={idx === 0} onClick={() => at.goTo(idx - 1)}>← 上一题</Button>
             <div className="flex-1" />
-            {!confirmed ? (
-              <Button variant="primary" className="min-h-touch min-w-[140px]" disabled={!draft} onClick={onConfirm}>
-                确认答案
+            {canConfirmDraft ? (
+              <Button variant="primary" className="min-h-touch min-w-[140px]" disabled={!draft || confirming} loading={confirming} onClick={onConfirm}>
+                {confirming ? '提交中…' : '确认答案'}
               </Button>
             ) : idx < quiz.items.length - 1 ? (
               <Button variant="primary" className="min-h-touch min-w-[140px]" onClick={at.next}>下一题 →</Button>
             ) : (
-              <Button variant="primary" className="min-h-touch min-w-[140px]" disabled={at.submitting}
+              <Button variant="primary" className="min-h-touch min-w-[140px]" disabled={at.submitting || confirming}
                 onClick={() => (allAnswered(quiz) ? doSubmit() : setConfirmOpen(true))}>
                 交卷
               </Button>
@@ -195,7 +208,7 @@ export function HomeworkPage() {
 
         <div className="flex flex-col gap-4">
           <AnswerCard quiz={quiz} onGoto={at.goTo} />
-          <Button variant={allAnswered(quiz) ? 'primary' : 'secondary'} block className="min-h-touch" disabled={at.submitting}
+          <Button variant={allAnswered(quiz) ? 'primary' : 'secondary'} block className="min-h-touch" disabled={at.submitting || confirming}
             onClick={() => (allAnswered(quiz) ? doSubmit() : setConfirmOpen(true))}>
             {at.submitting ? '交卷中…' : '交卷'}
           </Button>

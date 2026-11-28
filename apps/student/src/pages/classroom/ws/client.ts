@@ -124,6 +124,7 @@ export class ClassroomWsClient {
     this.stopHeartbeat();
     this.clearTimers();
     this.socket.disconnect();
+    this.socket.sendBuffer = [];
   }
 
   // ---------------- C2S(事件名/负载逐字契约) ----------------
@@ -131,12 +132,17 @@ export class ClassroomWsClient {
   /** 切环节(可点步进器) */
   segment(segmentSeq: number): void {
     this.markActivity();
-    this.socket.emit('class:segment', { segmentSeq });
+    if (this.conn.phase === 'live' && this.socket.connected) {
+      this.socket.emit('class:segment', { segmentSeq });
+    }
   }
 
   /** 随堂作答(等价 REST 的 WS 通道,ack = AnswerResult) */
   answer(questionId: number, response: AnswerResponse): Promise<AnswerResult> {
     this.markActivity(questionId);
+    if (this.conn.phase !== 'live' || !this.socket.connected) {
+      return Promise.reject(new Error('网络重连中,请稍后重试'));
+    }
     return new Promise<AnswerResult>((resolve, reject) => {
       let settled = false;
       const timer = setTimeout(() => {
@@ -154,12 +160,16 @@ export class ClassroomWsClient {
   /** AI 答疑(回复以 class:ai_chunk 流式下发) */
   aiAsk(message: string, questionId: number | null): void {
     this.markActivity();
-    this.socket.emit('class:ai_ask', { questionId, message });
+    if (this.conn.phase === 'live' && this.socket.connected) {
+      this.socket.emit('class:ai_ask', { questionId, message });
+    }
   }
 
   handUp(): void {
     this.markActivity();
-    this.socket.emit('class:hand_up', {});
+    if (this.conn.phase === 'live' && this.socket.connected) {
+      this.socket.emit('class:hand_up', {});
+    }
   }
 
   /** 作答/翻题/提问时调用:重置 idle 计时,并同步心跳的 currentQuestion */
@@ -194,7 +204,7 @@ export class ClassroomWsClient {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.hbTimer = setInterval(() => {
-      if (this.socket.connected) {
+      if (this.conn.phase === 'live' && this.socket.connected) {
         this.socket.emit('class:heartbeat', { currentQuestion: this.currentQuestion, idleSec: this.idleSec() });
       }
     }, this.heartbeatMs);
@@ -204,14 +214,16 @@ export class ClassroomWsClient {
     if (this.hbTimer != null) { clearInterval(this.hbTimer); this.hbTimer = null; }
   }
 
-  /** 服务端 'exception':joining 阶段 = join 业务拒绝 → 停止重连;其余阶段仅透传 */
+  /** 服务端 'exception':joining 阶段(排除未 join 前置提示)= join 业务拒绝 → 停止重连;其余阶段仅透传 */
   private onException(p: WsExceptionPayload): void {
-    const rejected = this.conn.phase === 'joining';
+    const isPreJoinNoise = Boolean(p?.message?.includes('请先 class:join'));
+    const rejected = this.conn.phase === 'joining' && !isPreJoinNoise;
     if (rejected) {
       this.clearJoinTimer(); // join 超时是断线路径,业务拒绝在此终止,两者不混
       this.stopHeartbeat();
       this.transition({ type: 'rejected' });
       this.socket.disconnect();
+      this.socket.sendBuffer = [];
     }
     this.handlers.onException?.(p, { rejected });
   }
@@ -222,6 +234,12 @@ export class ClassroomWsClient {
     // 快照当前 phase 做前置判定(用局部变量,避免收窄 this.conn.phase 影响 transition 后的类型)
     const phase = this.conn.phase;
     if (phase !== 'connecting' && phase !== 'joining' && phase !== 'live') return;
+    // join 超时或半开假连接时底层 socket 可能仍处于 connected/active,必须主动断开并清空发送缓冲,
+    // 否则后续 retryTimer 的 socket.connect() 会成为空操作导致卡死在 connecting,或抢在 class:join 前冲刷旧心跳
+    if (this.socket.connected || this.socket.active) {
+      this.socket.disconnect();
+    }
+    this.socket.sendBuffer = [];
     this.transition({ type: 'lost' });
     if (this.conn.phase !== 'waiting') return; // 重试超限 → failed:不再排程,等手动 retry()
     const delay = this.conn.delayMs ?? 0;

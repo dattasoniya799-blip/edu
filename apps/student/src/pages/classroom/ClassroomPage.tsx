@@ -34,7 +34,9 @@ export function ClassroomPage() {
 function ClassroomInner({ sessionId }: { sessionId: number }) {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const cls = useClassroom(sessionId);
+  const cls = useClassroom(sessionId, {
+    onLiveException: (msg) => toast(msg, { variant: 'error' }),
+  });
   const { state } = cls;
   // E1:大题预批展示按 photo_pregrade 门禁(当前 off = 谁都看不到预批卡)
   const preGrade = useFeatures().has(FEATURE_PHOTO_PREGRADE);
@@ -48,16 +50,40 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
       .catch(() => setWarmup([]));
   }, []);
 
-  // ④小结:课后任务
+  // 下课后一律进小结:不管最后一个环节是什么类型(讲次没编排小结段时,此前 end 会把学生停在随堂练上继续答题;2026-09-02 复查发现)
   const lastSeq = Math.max(1, state.session?.segments.length ?? 4);
-  const atSummary = state.seg >= lastSeq;
+  const segType = state.ended
+    ? 'summary'
+    : (state.session?.segments.find((s) => s.seq === state.seg)?.type ?? 'summary');
+  // ④小结/作业/休息段(含非末尾段)均触发待办拉取;state.ended 由 false → true 时强制重拉新发布的课后作业
+  const atSummary =
+    state.session != null && (
+      segType === 'summary'
+      || segType === 'homework'
+      || segType === 'break_time'
+      || state.ended
+      || state.seg >= lastSeq
+    );
   const [pendingTasks, setPendingTasks] = useState<AssignmentDto[] | null>(null);
+  const [tasksFetchedForEnd, setTasksFetchedForEnd] = useState(false);
   useEffect(() => {
-    if (!atSummary || pendingTasks != null) return;
+    if (!atSummary) return;
+    if (pendingTasks != null && (!state.ended || tasksFetchedForEnd)) return;
+    let alive = true;
+    const fetchedEnd = state.ended;
     api.get('/student/assignments', { query: { status: 'pending' } })
-      .then((r) => setPendingTasks(r.data))
-      .catch(() => setPendingTasks([]));
-  }, [atSummary, pendingTasks]);
+      .then((r) => {
+        if (!alive) return;
+        setPendingTasks(r.data);
+        if (fetchedEnd) setTasksFetchedForEnd(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setPendingTasks((prev) => prev ?? []);
+        if (fetchedEnd) setTasksFetchedForEnd(true);
+      });
+    return () => { alive = false; };
+  }, [atSummary, state.ended, pendingTasks, tasksFetchedForEnd]);
 
   const exit = () => {
     cls.leave();
@@ -114,11 +140,10 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
     );
   }
 
-  // 下课后一律进小结:不管最后一个环节是什么类型(讲次没编排小结段时,此前 end 会把学生停在随堂练上继续答题;2026-09-02 复查发现)
-  const segType = state.ended ? 'summary' : (state.session.segments.find((s) => s.seq === state.seg)?.type ?? 'summary');
   // [2026-10-05 批准·M0-4] 一讲多个随堂练环节时只出本环节的题(快照没给归属 → 照旧全出)
   const practice = practiceScope(state, state.seg);
   const dualLesson = dualLessonForSegment(state.dualLessons, state.seg);
+  const syncSegments = state.session.mode.syncSegments;
 
   return (
     <Stage>
@@ -129,13 +154,14 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
           seg={state.seg}
           elapsedSec={state.session.elapsedSec}
           reconnectAttempt={state.conn === 'reconnecting' ? state.reconnectAttempt : 0}
+          syncSegments={syncSegments}
           onStep={(seq) => cls.gotoSegment(seq)}
           onExit={exit}
         />
 
         <div className="min-h-0 flex-1 overflow-auto p-6">
           {segType === 'warmup' && (
-            <WarmupSegment items={warmup} reviewed={reviewed}
+            <WarmupSegment items={warmup} reviewed={reviewed} syncSegments={syncSegments}
               onReview={(id) => { setReviewed((r) => [...r, id]); cls.touch(); }}
               onNext={() => cls.gotoSegment(state.seg + 1)} />
           )}
@@ -146,18 +172,20 @@ function ClassroomInner({ sessionId }: { sessionId: number }) {
               dualLesson={dualLesson}
               viewMode={state.viewMode}
               viewPolicy={state.viewPolicy}
+              syncSegments={syncSegments}
               onViewModeChange={(m) => cls.setViewMode(m)}
-              activeSlideSeq={state.teacherSlideSeq}
-              activeBeatSeq={state.teacherBeatSeq}
+              activeSlideSeq={state.teacherSlideSeq ?? state.session.mode.slideSeq}
+              activeBeatSeq={state.teacherBeatSeq ?? state.session.mode.beatSeq}
               chat={state.chat}
               guideOnly={state.session.mode.guideOnly}
               onAskAi={(t) => cls.aiAsk(t)}
+              onHandUpAsk={(req) => cls.aiHandUpAsk(req)}
               onTouch={() => cls.touch()}
               onDone={() => cls.gotoSegment(state.seg + 1)}
             />
           )}
           {segType === 'practice' && (
-            <PracticeSegment key={`practice-${state.seg}`} state={practice.state} preGrade={preGrade}
+            <PracticeSegment key={`practice-${state.seg}`} state={practice.state} preGrade={preGrade} syncSegments={syncSegments}
               onAnswer={(qid, r) => cls.answer(qid, r)}
               onGoto={(i) => cls.gotoQuestion(practice.toGlobal(i))}
               onFlag={(qid) => cls.flag(qid)}

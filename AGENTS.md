@@ -15,6 +15,7 @@
 - 在 `task/<名字>` 分支施工;仓库根 `npm run check:all` + `npm run test:mock` 绿(后端波次另跑 `npm run e2e`)才合 `main`;
   **push 前必须得到用户确认**。
 - 只改任务负责目录;不做任务之外的「顺手优化」。
+- **每次修改代码后必须维护 Archify 可视化视图**:交付/合并前重跑架构体检刷新 `../docs/views/jingyun-analysis/analysis/repo.analysis.html`;若涉及新增/下线模块、接口或数据流边界变化、或闭环进度推进,同步更新 `../docs/views/jingyun-overview/candidate.json` 并重新编译全景图。
 
 ## 常用命令(仓库根)
 
@@ -24,6 +25,10 @@ npm run check:all                # 契约 / ui / 三端 / server 全量门禁
 npm run test:mock                # 三端 mock 冒烟
 npm run e2e                      # 后端 e2e(需 dev 库 + seed,见 docs/01 第九章)
 npm run check:labs               # 实验区 labs/playground 自检(不在门禁内)
+# 每次改完代码刷新 Archify 架构体检(必跑):
+node ~/.gemini/config/skills/archify/bin/archify.mjs code-analysis prepare "$PWD" --out ../docs/views/jingyun-analysis --locale zh-CN --ir ../docs/views/jingyun-overview/candidate.json
+# 结构/边界/进度有变化时同步重编全景图(在工作区根 ../ 执行):
+(cd .. && node ~/.gemini/config/skills/archify/bin/archify.mjs finalize architecture docs/views/jingyun-overview/candidate.json docs/views/jingyun-overview/jingyun-architecture.html --repo-root jingyun --quality showcase --json)
 ```
 
 `CLAUDE.md` 与本文同义,只是给 Claude Code 的入口名。

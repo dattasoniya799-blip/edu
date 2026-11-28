@@ -33,11 +33,12 @@ beforeEach(() => F.resetFeatures());
 const myFeatures = async (): Promise<MyFeatureDto[]> => (await api.get('/features/my')).data.features;
 
 describe('GET /features/my 下发口径', () => {
-  it('beta + 白名单内 → 下发 ai_courseware(含名称与说明)', async () => {
+  it('beta + 白名单内 → 下发 ai_courseware(含名称与说明)及默认 ga 教师功能', async () => {
     const list = await myFeatures();
-    expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ key: 'ai_courseware', name: 'AI 生成课件', stage: 'beta' });
-    expect(list[0].description).toContain('逐页生图');
+    const cw = list.find((f) => f.key === 'ai_courseware')!;
+    expect(cw).toMatchObject({ key: 'ai_courseware', name: 'AI 生成课件', stage: 'beta' });
+    expect(cw.description).toContain('逐页生图');
+    expect(list.map((f) => f.key)).toEqual(['ai_courseware', 'dual_classroom', 'handout_typst']);
   });
 
   it('photo_pregrade=off → 任何角色都拿不到(学生也不出现)', async () => {
@@ -45,26 +46,27 @@ describe('GET /features/my 下发口径', () => {
     const stu = await api.post('/auth/student/login', { body: { studentNo: 'S-0001', password: 'Student@123' } });
     const before = token;
     token = stu.data.accessToken;
-    expect(await myFeatures()).toEqual([]);
+    expect((await myFeatures()).some((f) => f.key === 'photo_pregrade')).toBe(false);
+    expect((await myFeatures()).map((f) => f.key)).toEqual(['flashcard_fsrs', 'graph_diagnosis']);
     token = before;
   });
 
-  it('beta + 白名单外 → 不下发', async () => {
+  it('beta + 白名单外 → ai_courseware 不下发', async () => {
     F.featureWhitelist.ai_courseware = [];
-    expect(await myFeatures()).toEqual([]);
+    expect((await myFeatures()).some((f) => f.key === 'ai_courseware')).toBe(false);
   });
 
   it('切 ga → 角色匹配即全量下发(不再看白名单)', async () => {
     F.featureWhitelist.ai_courseware = [];
     F.featureStages.ai_courseware = 'ga';
     const list = await myFeatures();
-    expect(list.map((f) => f.key)).toEqual(['ai_courseware']);
-    expect(list[0].stage).toBe('ga');
+    const cw = list.find((f) => f.key === 'ai_courseware')!;
+    expect(cw.stage).toBe('ga');
   });
 
   it('切 off → 白名单内也不下发', async () => {
     F.featureStages.ai_courseware = 'off';
-    expect(await myFeatures()).toEqual([]);
+    expect((await myFeatures()).some((f) => f.key === 'ai_courseware')).toBe(false);
   });
 });
 
@@ -109,7 +111,14 @@ describe('管理端目录与改动', () => {
 
   it('GET /admin/features:目录全量 + 当前阶段 + 白名单 + 登记说明', async () => {
     const list = (await api.get('/admin/features')).data;
-    expect(list.map((f) => f.key)).toEqual(['ai_courseware', 'photo_pregrade']);
+    expect(list.map((f) => f.key)).toEqual([
+      'ai_courseware',
+      'photo_pregrade',
+      'flashcard_fsrs',
+      'dual_classroom',
+      'graph_diagnosis',
+      'handout_typst',
+    ]);
     const cw = list[0];
     expect(cw).toMatchObject({ audienceRole: 'teacher', defaultStage: 'beta', stage: 'beta' });
     expect(cw.whitelist).toEqual([{ userId: 2, name: '张明', role: 'teacher' }]);

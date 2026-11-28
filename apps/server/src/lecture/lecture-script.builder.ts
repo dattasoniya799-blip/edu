@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type {
   BoardBeatCardDto,
   KpNodeMetaDto,
   QuestionAnswer,
+  QuestionFigure,
   QuestionType,
   RubricStep,
   SlideAnimEmbedDto,
@@ -18,7 +19,7 @@ import type {
 import { BizException } from '../ai/ai.codes';
 import { LlmGatewayService } from '../ai/llm/llm-gateway.service';
 
-const VALID_TEMPLATES = new Set<SlideTemplateCode>([
+export const VALID_TEMPLATES = new Set<SlideTemplateCode>([
   'hook_prereq',
   'formula_anatomy',
   'split_live_lab',
@@ -29,9 +30,171 @@ const VALID_TEMPLATES = new Set<SlideTemplateCode>([
   'four_quadrant_summary',
 ]);
 
+export const SUPPORTED_ANIM_TEMPLATES = new Set<string>([
+  'math-quadratic-parabola',
+  'math-linear-function',
+  'math-pythagorean',
+  'phys-buoyancy-archimedes',
+  'phys-ohm-circuit',
+  'phys-convex-lens',
+  'chem-acid-base-ph',
+]);
+
 const VALID_GUIDE_STYLES = new Set<SlideGuideStyle>(['circle', 'laser', 'accent_bar']);
-const VALID_CARD_KINDS = new Set<BoardBeatCardDto['kind']>(['heading', 'formula', 'points', 'mistake', 'summary']);
-const VALID_TONES = new Set<NonNullable<SlideBlockDto['tone']>>(['primary', 'green', 'orange', 'red', 'violet']);
+const VALID_CARD_KINDS = new Set<BoardBeatCardDto['kind']>([
+  'heading',
+  'formula',
+  'points',
+  'mistake',
+  'summary',
+]);
+const VALID_TONES = new Set<NonNullable<SlideBlockDto['tone']>>([
+  'primary',
+  'green',
+  'orange',
+  'red',
+  'violet',
+]);
+
+/**
+ * 统一深校验同源双模剧本结构（生成、保存草稿、发布双模课及发布讲题剧本共用）。
+ */
+export function validateUnifiedScript(
+  raw: unknown,
+  expectedKind?: 'kp_lesson' | 'question_explainer',
+): UnifiedLessonScriptDto {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new BadRequestException('script 必须为合法对象');
+  }
+  const script = raw as UnifiedLessonScriptDto;
+  if (expectedKind && script.kind && script.kind !== expectedKind) {
+    throw new BadRequestException(`script.kind 必须为 ${expectedKind}`);
+  }
+  if (!Array.isArray(script.slides) || script.slides.length === 0) {
+    throw new BadRequestException('script.slides 必须为非空数组');
+  }
+
+  for (let idx = 0; idx < script.slides.length; idx++) {
+    const s = script.slides[idx];
+    const prefix = `第 ${idx + 1} 页幻灯片`;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) {
+      throw new BadRequestException(`${prefix}结构无效`);
+    }
+    if (!VALID_TEMPLATES.has(s.template)) {
+      throw new BadRequestException(`${prefix}的 template 非法`);
+    }
+    if (typeof s.title !== 'string' || !s.title.trim()) {
+      throw new BadRequestException(`${prefix}缺少有效的 title`);
+    }
+    if (typeof s.boardColumnTitle !== 'string' || !s.boardColumnTitle.trim()) {
+      throw new BadRequestException(`${prefix}缺少有效的 boardColumnTitle`);
+    }
+    if (!Array.isArray(s.blocks) || s.blocks.length === 0) {
+      throw new BadRequestException(`${prefix}的 blocks 必须为非空数组`);
+    }
+    for (let bIdx = 0; bIdx < s.blocks.length; bIdx++) {
+      const b = s.blocks[bIdx];
+      if (
+        !b ||
+        typeof b !== 'object' ||
+        typeof b.id !== 'string' ||
+        !b.id.trim() ||
+        typeof b.revealAtBeat !== 'number' ||
+        !Number.isFinite(b.revealAtBeat) ||
+        b.revealAtBeat < 0 ||
+        typeof b.bodyLatex !== 'string' ||
+        !b.bodyLatex.trim()
+      ) {
+        throw new BadRequestException(`${prefix}的第 ${bIdx + 1} 个内容块字段无效`);
+      }
+      if (b.tone !== undefined && !VALID_TONES.has(b.tone)) {
+        throw new BadRequestException(`${prefix}的第 ${bIdx + 1} 个内容块 tone 非法`);
+      }
+    }
+
+    if (!Array.isArray(s.beats) || s.beats.length === 0) {
+      throw new BadRequestException(`${prefix}的 beats 必须为非空数组`);
+    }
+    for (let btIdx = 0; btIdx < s.beats.length; btIdx++) {
+      const bt = s.beats[btIdx];
+      if (
+        !bt ||
+        typeof bt !== 'object' ||
+        typeof bt.narration !== 'string' ||
+        !bt.narration.trim()
+      ) {
+        throw new BadRequestException(`${prefix}的第 ${btIdx + 1} 个节拍缺少有效旁白`);
+      }
+      if (bt.guideStyle !== undefined && !VALID_GUIDE_STYLES.has(bt.guideStyle)) {
+        throw new BadRequestException(`${prefix}的第 ${btIdx + 1} 个节拍 guideStyle 非法`);
+      }
+      const bc = bt.boardCard;
+      if (
+        !bc ||
+        typeof bc !== 'object' ||
+        typeof bc.id !== 'string' ||
+        !bc.id.trim() ||
+        !VALID_CARD_KINDS.has(bc.kind) ||
+        typeof bc.label !== 'string' ||
+        !bc.label.trim() ||
+        typeof bc.bodyLatex !== 'string' ||
+        !bc.bodyLatex.trim()
+      ) {
+        throw new BadRequestException(`${prefix}的第 ${btIdx + 1} 个节拍缺少有效同源白板卡`);
+      }
+    }
+
+    if (s.template === 'active_checkpoint' || s.checkpoint != null) {
+      const cp = s.checkpoint;
+      if (
+        !cp ||
+        typeof cp !== 'object' ||
+        typeof cp.stemLatex !== 'string' ||
+        !cp.stemLatex.trim() ||
+        !Array.isArray(cp.options) ||
+        cp.options.length < 2 ||
+        typeof cp.correctLabel !== 'string' ||
+        !cp.correctLabel.trim() ||
+        !cp.options.some(
+          (o) =>
+            o &&
+            typeof o.label === 'string' &&
+            o.label === cp.correctLabel &&
+            typeof o.contentLatex === 'string' &&
+            o.contentLatex.trim().length > 0,
+        ) ||
+        typeof cp.explanationLatex !== 'string' ||
+        !cp.explanationLatex.trim()
+      ) {
+        throw new BadRequestException(`${prefix}的秒测题 checkpoint 结构无效`);
+      }
+    }
+
+    if (s.template === 'split_live_lab' || s.anim != null) {
+      const anim = s.anim;
+      if (
+        !anim ||
+        typeof anim !== 'object' ||
+        typeof anim.templateId !== 'string' ||
+        !anim.templateId.trim() ||
+        typeof anim.title !== 'string' ||
+        !anim.title.trim()
+      ) {
+        throw new BadRequestException(`${prefix}的互动实验 anim 结构无效`);
+      }
+    }
+  }
+
+  return script;
+}
+
+export interface RealCheckpointQuestionInput {
+  id: number;
+  stemLatex: string;
+  options: { label: string; contentLatex: string }[];
+  correctLabel: string;
+  analysisLatex: string | null;
+}
 
 export interface KpLessonBuildInput {
   orgId: number;
@@ -54,6 +217,7 @@ export interface KpLessonBuildInput {
     name: string;
     crossSubject: boolean;
   }[];
+  checkpointQuestion?: RealCheckpointQuestionInput | null;
   defaultSkin: SlideSkin;
   focusNote?: string;
 }
@@ -68,6 +232,7 @@ export interface QuestionExplainerBuildInput {
     subject: string;
     chapter: string | null;
     stemLatex: string;
+    figures: QuestionFigure[];
     options: { label: string; contentLatex: string; isCorrect?: boolean }[];
     answer: QuestionAnswer | null;
     rubric: RubricStep[];
@@ -83,8 +248,9 @@ export interface QuestionExplainerBuildInput {
  * 同源双模课（HTML 动态 PPT ⇄ AI 演算白板）与讲题剧本生成器（Stage 3 C-3）：
  * - 基于八大母版（T1–T8）与三类引导（circle / laser / accent_bar）构建同源剧本；
  * - 经 LlmGatewayService.complete({ feature: 'lecture', ... }) 调用并落账 ai_calls（额度熔断真生效）；
- * - mock 路由或模型输出未通过结构校验时，使用基于《53知识清单》/真题字段构造的确定性高质量剧本，
- *   保障 E2E_LLM_ISOLATION=1 与真实模型下均 100% 稳定产出合法 UnifiedLessonScriptDto。
+ * - LLM 成功生成标 source: 'llm'，回退模板生成标 source: 'template'；
+ * - 模板模式下仅当挂载真实已发布 single 客观例题时才生成 active_checkpoint 秒测页，严禁拼凑假干扰项；
+ * - 互动实验 templateId 严格映射到播放器真实支持的 7 大实验模板。
  */
 @Injectable()
 export class LectureScriptBuilder {
@@ -109,12 +275,17 @@ export class LectureScriptBuilder {
         meta: {
           aiIntuition: input.node.meta.aiIntuition ?? null,
           imageSummary: input.node.meta.imageSummary ?? null,
-          quickCheck: input.node.meta.quickCheck ?? null,
           sides: (input.node.meta.sides ?? []).slice(0, 4),
         },
+        checkpointQuestion: input.checkpointQuestion ?? null,
+        supportedAnimTemplates: [...SUPPORTED_ANIM_TEMPLATES],
         prereqs: input.prereqs,
         focusNote: input.focusNote ?? null,
-        baseOutlineTemplates: base.slides.map((s) => ({ seq: s.seq, template: s.template, title: s.title })),
+        baseOutlineTemplates: base.slides.map((s) => ({
+          seq: s.seq,
+          template: s.template,
+          title: s.title,
+        })),
       },
     );
     if (!llmRaw) return base;
@@ -133,12 +304,17 @@ export class LectureScriptBuilder {
         subject: input.question.subject,
         chapter: input.question.chapter,
         stemLatex: input.question.stemLatex,
+        figures: input.question.figures,
         options: input.question.options,
         answer: input.question.answer,
         rubric: input.question.rubric,
         analysisLatex: input.question.analysisLatex,
         tags: input.question.tags,
-        baseOutlineTemplates: base.slides.map((s) => ({ seq: s.seq, template: s.template, title: s.title })),
+        baseOutlineTemplates: base.slides.map((s) => ({
+          seq: s.seq,
+          template: s.template,
+          title: s.title,
+        })),
       },
     );
     if (!llmRaw) return base;
@@ -159,12 +335,14 @@ export class LectureScriptBuilder {
             '你是中国初中教研专家，负责生成《同源双模课堂剧本》JSON（UnifiedLessonScriptDto）。',
             '必须严格输出合法 JSON（不含 markdown 代码块），包含 slides 数组。',
             '母版枚举仅限: hook_prereq, formula_anatomy, split_live_lab, derivation_chain, misconception_duel, problem_3color, active_checkpoint, four_quadrant_summary。',
+            `若使用 split_live_lab，anim.templateId 仅限: ${[...SUPPORTED_ANIM_TEMPLATES].join(', ')}。`,
+            '若 checkpointQuestion 为 null，请勿生成 active_checkpoint 母版；严禁捏造虚假选项。',
             '每个 slide 含 seq, template, title, boardColumnTitle, blocks, beats；每个 beat 含 seq, narration, focusBlockId, guideStyle(circle|laser|accent_bar), boardCard({id,kind,label,bodyLatex,circleSnippet})。',
             '所有数学/理化公式必须使用标准 KaTeX $...$ 语法。',
           ].join('\n')
         : [
             '你是中国初中名师讲题专家，负责生成《同源双模讲题剧本》JSON（UnifiedLessonScriptDto）。',
-            '必须严格输出合法 JSON（不含 markdown 代码块），第 1 页 template 必须为 problem_3color（审题三色拆解），第 2 页为 derivation_chain，第 3 页为 four_quadrant_summary。',
+            '必须严格输出合法 JSON（不含 markdown 代码块），第 1 页 template 必须为 problem_3color（审题三色拆解，若含 figures 须提示结合题图读条件），第 2 页为 derivation_chain，第 3 页为 four_quadrant_summary。',
             'guideStyle 仅限 circle | laser | accent_bar，每个 beat 都须配同源 boardCard（含 circleSnippet）。',
             '所有公式必须使用标准 KaTeX $...$ 语法。',
           ].join('\n');
@@ -182,7 +360,6 @@ export class LectureScriptBuilder {
         ],
       });
     } catch (e) {
-      // 额度熔断/限流等业务异常原样上抛，确保门禁真实生效
       if (e instanceof BizException) throw e;
       this.logger.warn(`lecture LLM 调用异常，回落确定性剧本: ${(e as Error).message}`);
       return null;
@@ -210,6 +387,50 @@ export class LectureScriptBuilder {
     return null;
   }
 
+  private isValidCheckpoint(cp: unknown): cp is SlideCheckpointDto {
+    if (!cp || typeof cp !== 'object') return false;
+    const o = cp as SlideCheckpointDto;
+    return (
+      typeof o.stemLatex === 'string' &&
+      o.stemLatex.trim().length > 0 &&
+      Array.isArray(o.options) &&
+      o.options.length >= 2 &&
+      typeof o.correctLabel === 'string' &&
+      o.options.some(
+        (opt) =>
+          opt &&
+          typeof opt.label === 'string' &&
+          opt.label === o.correctLabel &&
+          typeof opt.contentLatex === 'string' &&
+          opt.contentLatex.trim().length > 0,
+      ) &&
+      typeof o.explanationLatex === 'string' &&
+      o.explanationLatex.trim().length > 0
+    );
+  }
+
+  private normalizeAnim(rawAnim: unknown, fallback?: SlideAnimEmbedDto | null): SlideAnimEmbedDto | null {
+    if (rawAnim && typeof rawAnim === 'object') {
+      const a = rawAnim as Record<string, unknown>;
+      const tid = typeof a.templateId === 'string' ? a.templateId.trim() : '';
+      const title = typeof a.title === 'string' ? a.title.trim() : '';
+      if (SUPPORTED_ANIM_TEMPLATES.has(tid) && title) {
+        return {
+          templateId: tid,
+          title,
+          ...(a.params && typeof a.params === 'object' ? { params: a.params as Record<string, unknown> } : {}),
+          ...(Array.isArray(a.stepByBeat)
+            ? { stepByBeat: a.stepByBeat.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number') }
+            : {}),
+        };
+      }
+    }
+    if (fallback && SUPPORTED_ANIM_TEMPLATES.has(fallback.templateId)) {
+      return fallback;
+    }
+    return null;
+  }
+
   private mergeScript(
     base: UnifiedLessonScriptDto,
     raw: Record<string, unknown>,
@@ -224,7 +445,7 @@ export class LectureScriptBuilder {
       if (!s || typeof s !== 'object') return base;
       const obj = s as Record<string, unknown>;
       const rawTemplate = String(obj.template ?? '');
-      const template = VALID_TEMPLATES.has(rawTemplate as SlideTemplateCode)
+      let template = VALID_TEMPLATES.has(rawTemplate as SlideTemplateCode)
         ? (rawTemplate as SlideTemplateCode)
         : null;
       if (!template) return base;
@@ -232,7 +453,31 @@ export class LectureScriptBuilder {
         return base;
       }
 
-      const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : base.slides[idx]?.title;
+      const baseSlide = base.slides.find((bs) => bs.template === template);
+      let resolvedAnim: SlideAnimEmbedDto | null = null;
+      if (template === 'split_live_lab') {
+        resolvedAnim = this.normalizeAnim(obj.anim, baseSlide?.anim ?? null);
+        if (!resolvedAnim) {
+          template = 'derivation_chain';
+        }
+      }
+
+      let resolvedCheckpoint: SlideCheckpointDto | null = null;
+      if (template === 'active_checkpoint') {
+        if (baseSlide?.checkpoint) {
+          resolvedCheckpoint = baseSlide.checkpoint;
+        } else if (this.isValidCheckpoint(obj.checkpoint)) {
+          resolvedCheckpoint = obj.checkpoint;
+        } else {
+          // 无有效真题秒测配置时跳过该幻灯片，禁止下发残缺或假选项秒测
+          continue;
+        }
+      }
+
+      const title =
+        typeof obj.title === 'string' && obj.title.trim()
+          ? obj.title.trim()
+          : base.slides[idx]?.title;
       const boardColumnTitle =
         typeof obj.boardColumnTitle === 'string' && obj.boardColumnTitle.trim()
           ? obj.boardColumnTitle.trim()
@@ -244,7 +489,10 @@ export class LectureScriptBuilder {
         .filter((b): b is Record<string, unknown> => !!b && typeof b === 'object')
         .map((b, bIdx) => ({
           id: typeof b.id === 'string' && b.id.trim() ? b.id.trim() : `s${idx + 1}-b${bIdx + 1}`,
-          revealAtBeat: Number.isInteger(b.revealAtBeat) ? Number(b.revealAtBeat) : bIdx,
+          revealAtBeat:
+            typeof b.revealAtBeat === 'number' && Number.isFinite(b.revealAtBeat) && b.revealAtBeat >= 0
+              ? Math.floor(b.revealAtBeat)
+              : bIdx,
           ...(typeof b.label === 'string' && b.label.trim() ? { label: b.label.trim() } : {}),
           bodyLatex: typeof b.bodyLatex === 'string' ? b.bodyLatex : '',
           ...(typeof b.noteLatex === 'string' && b.noteLatex.trim() ? { noteLatex: b.noteLatex.trim() } : {}),
@@ -298,11 +546,17 @@ export class LectureScriptBuilder {
           return {
             seq: btIdx + 1,
             narration,
-            speechText: typeof bt.speechText === 'string' && bt.speechText.trim() ? bt.speechText.trim() : narration,
+            speechText:
+              typeof bt.speechText === 'string' && bt.speechText.trim()
+                ? bt.speechText.trim()
+                : narration,
             focusBlockId: focusId,
             guideStyle: guide,
             boardCard: {
-              id: typeof bcObj.id === 'string' && bcObj.id.trim() ? bcObj.id.trim() : `s${idx + 1}-c${btIdx + 1}`,
+              id:
+                typeof bcObj.id === 'string' && bcObj.id.trim()
+                  ? bcObj.id.trim()
+                  : `s${idx + 1}-c${btIdx + 1}`,
               kind,
               label: bcLabel,
               bodyLatex: bcBody,
@@ -314,36 +568,32 @@ export class LectureScriptBuilder {
 
       if (!beats.length) return base;
 
-      const baseSlide = base.slides.find((bs) => bs.template === template);
       normalizedSlides.push({
-        seq: idx + 1,
+        seq: normalizedSlides.length + 1,
         template,
         title,
         subtitle: typeof obj.subtitle === 'string' ? obj.subtitle : baseSlide?.subtitle ?? null,
         boardColumnTitle,
-        ...(idx === 0 && base.slides[0]?.prereqChips ? { prereqChips: base.slides[0].prereqChips } : {}),
+        ...(normalizedSlides.length === 0 && base.slides[0]?.prereqChips
+          ? { prereqChips: base.slides[0].prereqChips }
+          : {}),
         ...(typeof obj.formulaHeroLatex === 'string' && obj.formulaHeroLatex.trim()
           ? { formulaHeroLatex: obj.formulaHeroLatex.trim() }
           : baseSlide?.formulaHeroLatex
             ? { formulaHeroLatex: baseSlide.formulaHeroLatex }
             : {}),
         blocks,
-        ...(obj.anim && typeof obj.anim === 'object'
-          ? { anim: obj.anim as SlideAnimEmbedDto }
-          : baseSlide?.anim
-            ? { anim: baseSlide.anim }
-            : {}),
-        ...(obj.checkpoint && typeof obj.checkpoint === 'object'
-          ? { checkpoint: obj.checkpoint as SlideCheckpointDto }
-          : baseSlide?.checkpoint
-            ? { checkpoint: baseSlide.checkpoint }
-            : {}),
+        ...(resolvedAnim ? { anim: resolvedAnim } : {}),
+        ...(resolvedCheckpoint ? { checkpoint: resolvedCheckpoint } : {}),
         beats,
       });
     }
 
+    if (normalizedSlides.length < 3) return base;
+
     return {
       ...base,
+      source: 'llm',
       title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : base.title,
       slides: normalizedSlides,
     };
@@ -352,7 +602,7 @@ export class LectureScriptBuilder {
   // ---------------- 确定性《53》知识点双模课生成器 ----------------
 
   private buildDeterministicKpLesson(input: KpLessonBuildInput): UnifiedLessonScriptDto {
-    const { node, prereqs, defaultSkin, focusNote } = input;
+    const { node, prereqs, checkpointQuestion, defaultSkin, focusNote } = input;
     const meta = node.meta ?? {};
     const textPool = [node.summary, node.content, meta.imageSummary, meta.aiIntuition]
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
@@ -514,7 +764,7 @@ export class LectureScriptBuilder {
             kind: 'formula',
             label: formulaHero ? '核心公式' : '核心定义',
             bodyLatex: formulaHero ? `$${formulaHero}$` : this.clip(point1, 80),
-            circleSnippet: formulaHero ? formulaHero.split('=')[0]?.trim() || node.name : node.name,
+            circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
           },
         },
         {
@@ -548,91 +798,156 @@ export class LectureScriptBuilder {
       ],
     };
 
-    // T3: split_live_lab
-    const animMeta = this.matchAnimTemplate(node.subject, `${node.name} ${textPool}`);
-    const labSummary = meta.imageSummary?.trim() || `通过动态调节关键参数，直观观察「${node.name}」的连续变化过程。`;
-    const slide3: UnifiedLessonSlideDto = {
-      seq: 3,
-      template: 'split_live_lab',
-      title: `${node.name} · 左讲右演动态实验`,
-      subtitle: '边调控参数、边看实时演化',
-      boardColumnTitle: '实验观察与归纳',
-      anim: {
-        templateId: animMeta.templateId,
-        title: animMeta.title,
-        params: { subject: node.subject, kpCode: node.code, kpName: node.name },
-        stepByBeat: [0, 4, 10],
-      },
-      blocks: [
-        {
-          id: 't3-step1',
-          revealAtBeat: 0,
-          label: '阶段 1 · 初始状态',
-          bodyLatex: `观察初始状态下的核心变量关系：${this.clip(labSummary, 80)}`,
-          tone: 'primary',
+    const slides: UnifiedLessonSlideDto[] = [slide1, slide2];
+
+    // T3: split_live_lab（仅在匹配到播放器真实支持的 7 大互动实验模板时生成；否则使用 derivation_chain 推演页）
+    const animMeta = this.matchAnimTemplate(
+      node.subject,
+      `${node.chapter ?? ''} ${node.section ?? ''} ${node.name} ${textPool}`,
+    );
+    const labSummary =
+      meta.imageSummary?.trim() || `通过动态调节关键参数，直观观察「${node.name}」的连续变化过程。`;
+
+    if (animMeta) {
+      slides.push({
+        seq: slides.length + 1,
+        template: 'split_live_lab',
+        title: `${node.name} · 左讲右演动态实验`,
+        subtitle: '边调控参数、边看实时演化',
+        boardColumnTitle: '实验观察与归纳',
+        anim: {
+          templateId: animMeta.templateId,
+          title: animMeta.title,
+          params: { subject: node.subject, kpCode: node.code, kpName: node.name },
+          stepByBeat: [0, 4, 10],
         },
-        {
-          id: 't3-step2',
-          revealAtBeat: 1,
-          label: '阶段 2 · 控制变量变化',
-          bodyLatex: '单步增大/改变自变量，对比现象或图像斜率、截距、受力的同步变化。',
-          tone: 'orange',
-        },
-        {
-          id: 't3-step3',
-          revealAtBeat: 2,
-          label: '阶段 3 · 定量结论收敛',
-          bodyLatex: formulaHero
-            ? `实验数据与 $${formulaHero}$ 完全吻合，体现定量因果关系。`
-            : `归纳出「${node.name}」在典型场景中的定性与定量变化规律。`,
-          tone: 'green',
-        },
-      ],
-      beats: [
-        {
-          seq: 1,
-          narration: `先看实验初始态（步进 0）：明确要控制哪些量不变，观察哪个量变化。`,
-          speechText: `看右侧演示，初始状态时，我们先确定控制变量。`,
-          focusBlockId: 't3-step1',
-          guideStyle: 'accent_bar',
-          boardCard: {
-            id: 'c3-1',
-            kind: 'points',
-            label: '初始设定',
-            bodyLatex: this.clip(labSummary, 75),
-            circleSnippet: '控制变量',
+        blocks: [
+          {
+            id: 't3-step1',
+            revealAtBeat: 0,
+            label: '阶段 1 · 初始状态',
+            bodyLatex: `观察初始状态下的核心变量关系：${this.clip(labSummary, 80)}`,
+            tone: 'primary',
           },
-        },
-        {
-          seq: 2,
-          narration: `推进到中段（步进 4）：注意看右侧数值与图像趋势，思考为什么会这样变化。`,
-          speechText: `现在把参数调到中间位置，观察图形和读数的同步变化。`,
-          focusBlockId: 't3-step2',
-          guideStyle: 'laser',
-          boardCard: {
-            id: 'c3-2',
-            kind: 'points',
-            label: '动态变化',
-            bodyLatex: '单变量改变 → 目标量按规律单调/分段响应',
-            circleSnippet: '同步响应',
+          {
+            id: 't3-step2',
+            revealAtBeat: 1,
+            label: '阶段 2 · 控制变量变化',
+            bodyLatex: '单步增大/改变自变量，对比现象或图像斜率、截距、受力的同步变化。',
+            tone: 'orange',
           },
-        },
-        {
-          seq: 3,
-          narration: `到达终态（步进 10）：把观察到的现象翻译成考场可用的定量结论。`,
-          speechText: `到最后一步，我们把现象收敛成可以做题用的定量结论。`,
-          focusBlockId: 't3-step3',
-          guideStyle: 'circle',
-          boardCard: {
-            id: 'c3-3',
-            kind: 'summary',
-            label: '实验结论',
-            bodyLatex: formulaHero ? `$${formulaHero}$ 规律成立` : `${node.name} 核心变化规律成立`,
-            circleSnippet: formulaHero ? formulaHero : node.name,
+          {
+            id: 't3-step3',
+            revealAtBeat: 2,
+            label: '阶段 3 · 定量结论收敛',
+            bodyLatex: formulaHero
+              ? `实验数据与 $${formulaHero}$ 完全吻合，体现定量因果关系。`
+              : `归纳出「${node.name}」在典型场景中的定性与定量变化规律。`,
+            tone: 'green',
           },
-        },
-      ],
-    };
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: '先看实验初始态（步进 0）：明确要控制哪些量不变，观察哪个量变化。',
+            speechText: '看右侧演示，初始状态时，我们先确定控制变量。',
+            focusBlockId: 't3-step1',
+            guideStyle: 'accent_bar',
+            boardCard: {
+              id: 'c3-1',
+              kind: 'points',
+              label: '初始设定',
+              bodyLatex: this.clip(labSummary, 75),
+              circleSnippet: '控制变量',
+            },
+          },
+          {
+            seq: 2,
+            narration: '推进到中段（步进 4）：注意看右侧数值与图像趋势，思考为什么会这样变化。',
+            speechText: '现在把参数调到中间位置，观察图形和读数的同步变化。',
+            focusBlockId: 't3-step2',
+            guideStyle: 'laser',
+            boardCard: {
+              id: 'c3-2',
+              kind: 'points',
+              label: '动态变化',
+              bodyLatex: '单变量改变 → 目标量按规律单调/分段响应',
+              circleSnippet: '同步响应',
+            },
+          },
+          {
+            seq: 3,
+            narration: '到达终态（步进 10）：把观察到的现象翻译成考场可用的定量结论。',
+            speechText: '到最后一步，我们把现象收敛成可以做题用的定量结论。',
+            focusBlockId: 't3-step3',
+            guideStyle: 'circle',
+            boardCard: {
+              id: 'c3-3',
+              kind: 'summary',
+              label: '实验结论',
+              bodyLatex: formulaHero ? `$${formulaHero}$ 规律成立` : `${node.name} 核心变化规律成立`,
+              circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
+            },
+          },
+        ],
+      });
+    } else {
+      slides.push({
+        seq: slides.length + 1,
+        template: 'derivation_chain',
+        title: `${node.name} · 典型情境与应用推演`,
+        subtitle: '由核心概念走向标准解题步骤',
+        boardColumnTitle: '应用推演板书',
+        blocks: [
+          {
+            id: 't3-scene',
+            revealAtBeat: 0,
+            label: '步骤 1 · 识别题眼',
+            bodyLatex: `从题干或图表中提取关键条件：${this.clip(labSummary, 80)}`,
+            tone: 'primary',
+          },
+          {
+            id: 't3-apply',
+            revealAtBeat: 1,
+            label: '步骤 2 · 匹配规律',
+            bodyLatex: formulaHero
+              ? `验证适用条件后代入 $${formulaHero}$ 进行严密推演。`
+              : `对照「${node.name}」的判定标准逐步核验。`,
+            tone: 'green',
+          },
+        ],
+        beats: [
+          {
+            seq: 1,
+            narration: `遇到考查「${node.name}」的问题，第一步先圈出关键条件与研究对象。`,
+            speechText: `在具体题目中，第一步先锁定研究对象与已知条件。`,
+            focusBlockId: 't3-scene',
+            guideStyle: 'accent_bar',
+            boardCard: {
+              id: 'c3-1',
+              kind: 'points',
+              label: '识别题眼',
+              bodyLatex: this.clip(labSummary, 75),
+              circleSnippet: node.name,
+            },
+          },
+          {
+            seq: 2,
+            narration: '第二步将条件与本节规律逐一对应，完成规范推导。',
+            speechText: '第二步代入本节核心规律得出结论。',
+            focusBlockId: 't3-apply',
+            guideStyle: 'laser',
+            boardCard: {
+              id: 'c3-2',
+              kind: 'summary',
+              label: '规律匹配',
+              bodyLatex: formulaHero ? `代入 $${formulaHero}$ 求解` : `对照「${node.name}」判据核验`,
+              circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
+            },
+          },
+        ],
+      });
+    }
 
     // T5: misconception_duel
     const sides = Array.isArray(meta.sides) ? meta.sides : [];
@@ -649,8 +964,8 @@ export class LectureScriptBuilder {
       ? tipSide.body.trim()
       : `做题时先圈出限定条件与参考量，再代入「${node.name}」对应的公式或判据检验。`;
 
-    const slide4: UnifiedLessonSlideDto = {
-      seq: 4,
+    slides.push({
+      seq: slides.length + 1,
       template: 'misconception_duel',
       title: `${node.name} · 正误对决与避坑指南`,
       subtitle: '对比高频误区与标准解法',
@@ -701,25 +1016,40 @@ export class LectureScriptBuilder {
           },
         },
       ],
-    };
+    });
 
-    const slides: UnifiedLessonSlideDto[] = [slide1, slide2, slide3, slide4];
+    // Optional T7: active_checkpoint —— 仅当存在真实已发布 single 客观例题时生成（绝不拼凑假选项）
+    if (
+      checkpointQuestion &&
+      checkpointQuestion.options.length >= 2 &&
+      checkpointQuestion.options.some((o) => o.label === checkpointQuestion.correctLabel)
+    ) {
+      const explanation =
+        checkpointQuestion.analysisLatex?.trim() ||
+        `依据「${node.name}」核心规律，正确选项为 ${checkpointQuestion.correctLabel}。`;
+      const checkpoint: SlideCheckpointDto = {
+        stemLatex: checkpointQuestion.stemLatex,
+        options: checkpointQuestion.options.map((o) => ({
+          label: o.label,
+          contentLatex: o.contentLatex,
+        })),
+        correctLabel: checkpointQuestion.correctLabel,
+        explanationLatex: explanation,
+      };
+      const correctOpt = checkpoint.options.find((o) => o.label === checkpoint.correctLabel);
 
-    // Optional T7: active_checkpoint when meta.quickCheck is present
-    if (meta.quickCheck?.q?.trim() && meta.quickCheck?.a?.trim()) {
-      const checkpoint = this.buildCheckpoint(node.id, node.name, meta.quickCheck.q.trim(), meta.quickCheck.a.trim());
       slides.push({
         seq: slides.length + 1,
         template: 'active_checkpoint',
-        title: `${node.name} · 预测秒测验`,
-        subtitle: '先独立预测作答，再核对解析',
-        boardColumnTitle: '随堂预测秒测',
+        title: `${node.name} · 真题秒测验`,
+        subtitle: '先独立作答，再核对解析',
+        boardColumnTitle: '随堂真题秒测',
         checkpoint,
         blocks: [
           {
             id: 't7-q',
             revealAtBeat: 0,
-            label: '秒测问题',
+            label: '真题秒测',
             bodyLatex: checkpoint.stemLatex,
             tone: 'primary',
           },
@@ -734,30 +1064,30 @@ export class LectureScriptBuilder {
         beats: [
           {
             seq: 1,
-            narration: `先别看答案，用刚才的规律预测一下：${this.clip(checkpoint.stemLatex, 70)}`,
-            speechText: `来做一道 10 秒预测小测：${this.clip(checkpoint.stemLatex, 60)}`,
+            narration: `先独立思考作答这道真题：${this.clip(checkpoint.stemLatex, 70)}`,
+            speechText: `来做一道随堂真题检测：${this.clip(checkpoint.stemLatex, 60)}`,
             focusBlockId: 't7-q',
             guideStyle: 'accent_bar',
             boardCard: {
               id: 'c5-1',
               kind: 'points',
-              label: '预测秒测',
+              label: '真题秒测',
               bodyLatex: this.clip(checkpoint.stemLatex, 85),
-              circleSnippet: '预测',
+              circleSnippet: node.name,
             },
           },
           {
             seq: 2,
-            narration: `公布答案：选 ${checkpoint.correctLabel}。${checkpoint.explanationLatex}`,
-            speechText: `正确答案是 ${checkpoint.correctLabel}。${checkpoint.explanationLatex}`,
+            narration: `公布答案：选 ${checkpoint.correctLabel}。${this.clip(checkpoint.explanationLatex, 80)}`,
+            speechText: `正确答案是 ${checkpoint.correctLabel}。${this.clip(checkpoint.explanationLatex, 70)}`,
             focusBlockId: 't7-exp',
             guideStyle: 'circle',
             boardCard: {
               id: 'c5-2',
               kind: 'summary',
               label: `正解：${checkpoint.correctLabel}`,
-              bodyLatex: checkpoint.explanationLatex,
-              circleSnippet: meta.quickCheck.a.trim(),
+              bodyLatex: this.clip(checkpoint.explanationLatex, 90),
+              circleSnippet: correctOpt?.contentLatex ?? checkpoint.correctLabel,
             },
           },
         ],
@@ -797,7 +1127,7 @@ export class LectureScriptBuilder {
             kind: formulaHero ? 'formula' : 'heading',
             label: '① 核心定律',
             bodyLatex: q1Text,
-            circleSnippet: formulaHero || node.name,
+            circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
           },
         },
         {
@@ -848,6 +1178,7 @@ export class LectureScriptBuilder {
     return {
       version: 1,
       kind: 'kp_lesson',
+      source: 'template',
       title: `${node.name} · 双模精讲`,
       subject: node.subject,
       kpCode: node.code,
@@ -870,6 +1201,9 @@ export class LectureScriptBuilder {
     const answerText = this.formatAnswer(question.answer, question.options);
     const kpNames = question.tags.map((t) => t.name);
     const kpHint = kpNames.length ? kpNames.join('、') : `${question.subject}核心概念`;
+    const figCount = Array.isArray(question.figures) ? question.figures.length : 0;
+    const figHint =
+      figCount > 0 ? `本题附有 ${figCount} 幅题图，审题时须同步对照图形读取几何/实验状态。` : undefined;
 
     // Slide 1: 必为 problem_3color
     const slide1: UnifiedLessonSlideDto = {
@@ -884,6 +1218,7 @@ export class LectureScriptBuilder {
           revealAtBeat: 0,
           label: '原题干通读',
           bodyLatex: question.stemLatex,
+          ...(figHint ? { noteLatex: figHint } : {}),
           tone: 'primary',
           marks: allMarks,
         },
@@ -892,8 +1227,10 @@ export class LectureScriptBuilder {
           revealAtBeat: 1,
           label: '已知数据（蓝）',
           bodyLatex: dataMarks.length
-            ? `提取题面显式数据与关系：${dataMarks.map((m) => m.text).join('；')}`
-            : '从题干与选项中读取直接给出的数值、字母或图形关系。',
+            ? `提取题面显式数据与关系：${dataMarks.map((m) => m.text).join('；')}${figCount > 0 ? '（并结合附图核对标注量）' : ''}`
+            : figCount > 0
+              ? `结合题干与 ${figCount} 幅附图提取直接给出的数值、位置或实验读数。`
+              : '从题干与选项中读取直接给出的数值、字母或图形关系。',
           tone: 'primary',
           marks: dataMarks,
         },
@@ -919,7 +1256,10 @@ export class LectureScriptBuilder {
       beats: [
         {
           seq: 1,
-          narration: '先通读原题，不要急着动笔，用三色法把题目拆成「已知 / 限制 / 隐含」。',
+          narration:
+            figCount > 0
+              ? `先通读原题并观察 ${figCount} 幅题图，用三色法拆成「已知 / 限制 / 隐含」。`
+              : '先通读原题，不要急着动笔，用三色法把题目拆成「已知 / 限制 / 隐含」。',
           speechText: '我们先通读一遍题目，用三色审题法拆解条件。',
           focusBlockId: 'q1-stem',
           guideStyle: 'accent_bar',
@@ -935,7 +1275,7 @@ export class LectureScriptBuilder {
           seq: 2,
           narration: dataMarks.length
             ? `蓝色标出已知数据：${dataMarks.map((m) => m.text).join('、')}。`
-            : '蓝色标出题干给出的已知条件。',
+            : '蓝色标出题干与附图中给出的已知条件。',
           speechText: '第一步用蓝色抓出已知数据。',
           focusBlockId: 'q1-data',
           guideStyle: 'laser',
@@ -943,7 +1283,11 @@ export class LectureScriptBuilder {
             id: 'qc1-2',
             kind: 'points',
             label: '已知（蓝）',
-            bodyLatex: dataMarks.length ? dataMarks.map((m) => `· ${m.text}`).join('\n') : '· 见题干显式条件',
+            bodyLatex: dataMarks.length
+              ? dataMarks.map((m) => `· ${m.text}`).join('\n')
+              : figCount > 0
+                ? `· 结合 ${figCount} 幅题图提取显式条件`
+                : '· 见题干显式条件',
             circleSnippet: dataMarks[0]?.text ?? null,
           },
         },
@@ -959,7 +1303,9 @@ export class LectureScriptBuilder {
             id: 'qc1-3',
             kind: 'mistake',
             label: '限制（红）',
-            bodyLatex: keyMarks.length ? keyMarks.map((m) => `· ${m.text}`).join('\n') : '· 核对设问方向与边界',
+            bodyLatex: keyMarks.length
+              ? keyMarks.map((m) => `· ${m.text}`).join('\n')
+              : '· 核对设问方向与边界',
             circleSnippet: keyMarks[0]?.text ?? '限制',
           },
         },
@@ -991,9 +1337,10 @@ export class LectureScriptBuilder {
       ? question.rubric.map((r) => `步骤 ${r.step}（${r.score}分）：${r.desc}`)
       : this.extractKeyLines(rawAnalysis, 3);
     const step1 = stepLines[0] || rawAnalysis;
-    const step2 = stepLines[1] || `代入已知数值化简计算，核对符号与单位一致性。`;
+    const step2 = stepLines[1] || '代入已知数值化简计算，核对符号与单位一致性。';
 
-    const derivationFormula = this.extractCoreFormula(rawAnalysis) || this.extractCoreFormula(question.stemLatex);
+    const derivationFormula =
+      this.extractCoreFormula(rawAnalysis) || this.extractCoreFormula(question.stemLatex);
 
     const slide2: UnifiedLessonSlideDto = {
       seq: 2,
@@ -1037,7 +1384,7 @@ export class LectureScriptBuilder {
             kind: 'formula',
             label: '步骤 1',
             bodyLatex: this.clip(step1, 85),
-            circleSnippet: derivationFormula || kpNames[0] || null,
+            circleSnippet: derivationFormula ? this.wrapMath(derivationFormula) : kpNames[0] || null,
           },
         },
         {
@@ -1065,7 +1412,7 @@ export class LectureScriptBuilder {
             kind: 'summary',
             label: '标准答案',
             bodyLatex: answerText,
-            circleSnippet: answerText.slice(0, 20),
+            circleSnippet: this.clip(answerText, 20),
           },
         },
       ],
@@ -1135,7 +1482,9 @@ export class LectureScriptBuilder {
             id: 'qc3-2',
             kind: 'mistake',
             label: '② 易错坑点',
-            bodyLatex: keyMarks.length ? `限定词：${keyMarks.map((m) => m.text).join('、')}` : '符号与边界检验',
+            bodyLatex: keyMarks.length
+              ? `限定词：${keyMarks.map((m) => m.text).join('、')}`
+              : '符号与边界检验',
             circleSnippet: keyMarks[0]?.text ?? '检验',
           },
         },
@@ -1173,6 +1522,7 @@ export class LectureScriptBuilder {
     return {
       version: 1,
       kind: 'question_explainer',
+      source: 'template',
       title: `题目 #${question.id} · 三色审题精讲`,
       subject: question.subject,
       kpCode: question.tags[0]?.code ?? null,
@@ -1194,56 +1544,62 @@ export class LectureScriptBuilder {
   }
 
   private extractKeyLines(text: string, count: number): string[] {
-    const lines = text
+    const entities: string[] = [];
+    const normalized = text
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&[A-Za-z0-9#]{2,12};/g, (m) => {
+        const idx = entities.length;
+        entities.push(m);
+        return `\uE000ENT${idx}\uE001`;
+      });
+    const lines = normalized
       .split(/[\n。；;]+/)
-      .map((s) => s.replace(/^[-*·\d.\s]+/, '').trim())
+      .map((s) =>
+        s
+          .replace(/\uE000ENT(\d+)\uE001/g, (_, idxStr) => entities[Number(idxStr)] ?? '')
+          .replace(/^[-*·\d.\s]+/, '')
+          .trim(),
+      )
       .filter((s) => s.length >= 4);
     return lines.slice(0, count);
   }
 
-  private matchAnimTemplate(subject: string, text: string): { templateId: string; title: string } {
+  /**
+   * 互动实验模板精确映射（P1-7）：
+   * 仅映射到播放器真实注册支持的 7 个实验 ID，未命中返回 null（不塞不存在的假实验 ID）。
+   */
+  private matchAnimTemplate(subject: string, text: string): { templateId: string; title: string } | null {
+    if (subject === '数学') {
+      if (/二次函数|抛物线|顶点式|对称轴/.test(text)) {
+        return { templateId: 'math-quadratic-parabola', title: '二次函数抛物线动态实验' };
+      }
+      if (/一次函数|正比例|斜率|截距/.test(text)) {
+        return { templateId: 'math-linear-function', title: '一次函数与正比例动态实验' };
+      }
+      if (/勾股|直角三角形|弦图|斜边/.test(text)) {
+        return { templateId: 'math-pythagorean', title: '勾股定理几何推演实验' };
+      }
+      return null;
+    }
     if (subject === '物理') {
-      if (/浮力|阿基米德|排开|密度|沉浮/.test(text)) {
+      if (/浮力|压强|阿基米德|排开|帕斯卡|托里拆利|连通器|沉浮|浮沉/.test(text)) {
         return { templateId: 'phys-buoyancy-archimedes', title: '阿基米德浮力实时实验' };
       }
-      if (/电路|欧姆|电阻|电流|电压|电功|串联|并联/.test(text)) {
-        return { templateId: 'phys-circuit-ohm', title: '电学规律互动实验' };
+      if (/电流|电压|电阻|欧姆|电功|电功率|电路|串联|并联|焦耳|伏安/.test(text)) {
+        return { templateId: 'phys-ohm-circuit', title: '欧姆定律与电功率电路实验' };
       }
-      if (/光|透镜|折射|反射|成像/.test(text)) {
-        return { templateId: 'phys-optics-lab', title: '光学成像动态演示' };
+      if (/凸透镜|凹透镜|透镜|光学|折射|成像|焦点|焦距|放大镜|照相机|投影仪/.test(text)) {
+        return { templateId: 'phys-convex-lens', title: '凸透镜成像与光学折射实验' };
       }
-      return { templateId: 'phys-mechanics-lab', title: '物理受力与运动实验' };
+      return null;
     }
     if (subject === '化学') {
-      return { templateId: 'chem-reaction-balance', title: '化学反应与质量守恒演示' };
+      if (/酸|碱|盐|中和|pH|指示剂|石蕊|酚酞|复分解/.test(text)) {
+        return { templateId: 'chem-acid-base-ph', title: '酸碱中和与溶液 pH 动态实验' };
+      }
+      return null;
     }
-    return { templateId: 'math-plot-functions', title: '数形结合动态图像演示' };
-  }
-
-  private buildCheckpoint(
-    nodeId: number,
-    kpName: string,
-    q: string,
-    a: string,
-  ): SlideCheckpointDto {
-    const labels = ['A', 'B', 'C', 'D'];
-    const correctIdx = Math.abs(nodeId) % 4;
-    const distractors = [
-      `与「${kpName}」结论相反的常见误判情况`,
-      `忽略前提条件或符号方向时的错误结果`,
-      `混淆相关物理量/概念后得到的干扰结论`,
-    ];
-    let dIdx = 0;
-    const options = labels.map((label, i) => ({
-      label,
-      contentLatex: i === correctIdx ? a : distractors[dIdx++],
-    }));
-    return {
-      stemLatex: q,
-      options,
-      correctLabel: labels[correctIdx],
-      explanationLatex: `由「${kpName}」核心要点可知，正确结论为：${a}。`,
-    };
+    return null;
   }
 
   private extractThreeColorMarks(
@@ -1259,7 +1615,9 @@ export class LectureScriptBuilder {
     for (const m of stemLatex.matchAll(/\$[^$]+\$/g)) {
       if (m[0].length <= 40) dataSet.add(m[0]);
     }
-    for (const m of stemLatex.matchAll(/\b\d+(?:\.\d+)?(?:\s*(?:cm|m|km|g|kg|N|Pa|J|W|V|A|Ω|s|min|h|℃|%|度|个|倍|单位))?/g)) {
+    for (const m of stemLatex.matchAll(
+      /\b\d+(?:\.\d+)?(?:\s*(?:cm|m|km|g|kg|N|Pa|J|W|V|A|Ω|s|min|h|℃|%|度|个|倍|单位))?/g,
+    )) {
       if (m[0].trim()) dataSet.add(m[0].trim());
     }
     const dataMarks = [...dataSet].slice(0, 4).map((text) => ({ text, kind: 'data' as const }));
@@ -1299,13 +1657,136 @@ export class LectureScriptBuilder {
     return '见解析';
   }
 
+  private wrapMath(formula: string): string {
+    const t = formula.trim();
+    if (!t) return t;
+    if (t.startsWith('$') && t.endsWith('$')) return t;
+    return `$${t}$`;
+  }
+
   private clip(s: string, maxLen: number): string {
-    const clean = s.replace(/\s+/g, ' ').trim();
-    return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
+    return clipSafeLatex(s, maxLen);
   }
 
   private pickSnippet(text: string, fallback: string): string {
     const tokens = text.match(/\$[^$]+\$|[\u4e00-\u9fa5A-Za-z0-9]{2,8}/g);
     return tokens?.[0] ?? fallback;
   }
+}
+
+/**
+ * 公式/表格/实体感知的安全截断：
+ * 严禁在 `$...$` / `$$...$$` 数学定界符、`{...}` LaTeX 分组、`<table>...</table>` 或 `&...;` HTML 实体中间硬切，
+ * 避免白板卡片与摘要出现半截断裂公式。
+ */
+export function clipSafeLatex(s: string, maxLen: number): string {
+  const clean = s.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+
+  const spans: Array<[number, number]> = [];
+
+  // 1) <table>...</table> 整块保护(未闭合则保护至末尾)
+  const tableLower = clean.toLowerCase();
+  let tPos = 0;
+  while (tPos < tableLower.length) {
+    const open = tableLower.indexOf('<table', tPos);
+    if (open === -1) break;
+    const close = tableLower.indexOf('</table>', open + 6);
+    const end = close === -1 ? clean.length : close + 8;
+    spans.push([open, end]);
+    tPos = end;
+  }
+
+  // 2) HTML 标签与 HTML 实体保护
+  for (const m of clean.matchAll(/<\/?[A-Za-z][^>]*>|&[A-Za-z0-9#]{2,12};/g)) {
+    if (m.index !== undefined) spans.push([m.index, m.index + m[0].length]);
+  }
+
+  // 3) $$...$$ 与 $...$ 公式块保护(忽略转义 \$)
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '$' && clean[i - 1] !== '\\') {
+      const isDouble = clean[i + 1] === '$';
+      const step = isDouble ? 2 : 1;
+      let j = i + step;
+      let end = clean.length;
+      while (j < clean.length) {
+        if (clean[j] === '$' && clean[j - 1] !== '\\') {
+          if (!isDouble || clean[j + 1] === '$') {
+            end = j + step;
+            break;
+          }
+        }
+        j++;
+      }
+      spans.push([i, end]);
+      i = end - 1;
+    }
+  }
+
+  // 4) 裸 LaTeX 命令及 {...} 花括号分组保护(如 \frac{a}{b})
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '{' && clean[i - 1] !== '\\') {
+      let start = i;
+      // 向前吸附紧邻的 \command(如 \frac{1}{2})
+      let cmdScan = i - 1;
+      while (cmdScan >= 0 && /[A-Za-z]/.test(clean[cmdScan])) cmdScan--;
+      if (cmdScan >= 0 && clean[cmdScan] === '\\') start = cmdScan;
+
+      let depth = 1;
+      let j = i + 1;
+      while (j < clean.length && depth > 0) {
+        if (clean[j] === '{' && clean[j - 1] !== '\\') depth++;
+        else if (clean[j] === '}' && clean[j - 1] !== '\\') depth--;
+        j++;
+      }
+      // 连续参数组一并吸附(如 \frac{a}{b})
+      while (j < clean.length && clean[j] === '{') {
+        depth = 1;
+        j++;
+        while (j < clean.length && depth > 0) {
+          if (clean[j] === '{' && clean[j - 1] !== '\\') depth++;
+          else if (clean[j] === '}' && clean[j - 1] !== '\\') depth--;
+          j++;
+        }
+      }
+      spans.push([start, j]);
+      i = j - 1;
+    }
+  }
+
+  // 合并重叠保护区间
+  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [st, ed] of spans) {
+    const last = merged[merged.length - 1];
+    if (last && st <= last[1]) {
+      if (ed > last[1]) last[1] = ed;
+    } else {
+      merged.push([st, ed]);
+    }
+  }
+
+  let cut = maxLen;
+  for (const [st, ed] of merged) {
+    if (st < cut && cut < ed) {
+      const grace = Math.max(24, Math.floor(maxLen * 0.6));
+      if (ed <= maxLen + grace || st === 0) {
+        cut = ed;
+      } else {
+        cut = st;
+      }
+      break;
+    }
+  }
+
+  // 避免在裸反斜杠命令中间截断
+  if (cut < clean.length) {
+    const tailCmd = /\\[A-Za-z]*$/.exec(clean.slice(0, cut));
+    if (tailCmd && tailCmd.index > 0) {
+      cut = tailCmd.index;
+    }
+  }
+
+  if (cut >= clean.length) return clean;
+  return `${clean.slice(0, cut).trimEnd()}…`;
 }

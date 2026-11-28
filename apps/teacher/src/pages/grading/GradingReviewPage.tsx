@@ -14,6 +14,7 @@ import { Button, Card, EmptyState, Skeleton, Tag, TexText, useToast } from '@jin
 import { api } from '../../api';
 import { PageHead } from '../Shell';
 import { bizError, pendingAnswerIds } from '../lesson/lib/segments';
+import { collectPaperPages, paperQuestions } from '../paper/lib/paperLibrary';
 
 const ERROR_CAUSES: { key: ErrorCause; label: string }[] = [
   { key: 'reading', label: '审题失误' },
@@ -28,7 +29,18 @@ const ERROR_CAUSE_LABEL: Record<ErrorCause, string> = {
   method: '方法卡壳',
 };
 
-const fullScore = (g: GradingItemDto) => g.rubric.reduce((s, r) => s + r.score, 0);
+/**
+ * 判分满分解析:
+ * 1) 若拿到了本作业试卷中该题的卷面分值 pqScore(>0),优先取 pqScore(避免组卷改分后与题库默认 rubric 之和不一致);
+ * 2) 否则取 rubricSum = Σ r.score;
+ * 3) 若 rubricSum === 0(如公式填空未配 rubric 的防御性兜底),回退 pqScore ?? 5,绝不锁死在 0–0。
+ */
+export function resolveFullScore(g: GradingItemDto, pqScore?: number): number {
+  if (pqScore != null && pqScore > 0) return pqScore;
+  const rubricSum = (g.rubric ?? []).reduce((s, r) => s + r.score, 0);
+  if (rubricSum > 0) return rubricSum;
+  return pqScore ?? 5;
+}
 
 export function GradingReviewPage() {
   const { assignmentId: idParam } = useParams();
@@ -37,6 +49,7 @@ export function GradingReviewPage() {
   const { toast } = useToast();
 
   const [paperName, setPaperName] = useState('');
+  const [pqScoreMap, setPqScoreMap] = useState<Map<number, number>>(new Map());
   const [briefs, setBriefs] = useState<GradingAnswerBriefDto[]>([]);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [detail, setDetail] = useState<GradingItemDto | null>(null);
@@ -64,15 +77,35 @@ export function GradingReviewPage() {
 
   const init = async () => {
     // 名单是本页的命脉:它失败而被当成空态,页面会渲染「✓ 没有需要人工复核的题目,可直接出分」,
-    // 教师照着点就会撞服务端 4501 且没有重试入口。所以只有 paperName 允许静默失败。
-    const [pending, list] = await Promise.all([
+    // 教师照着点就会撞服务端 4501 且没有重试入口。所以只有 paperName / 试卷题目分值允许静默失败。
+    const [pending, allAssignments, list] = await Promise.all([
       api.get('/grading/pending').catch(() => null),
+      api.get('/assignments').catch(() => null),
       loadBriefs(),
     ]);
-    if (pending) {
-      const g = pending.data.find((x) => x.assignmentId === assignmentId);
-      if (g) setPaperName(g.paperName);
+    const matchedBrief = allAssignments?.data.find((x) => x.id === assignmentId);
+    const resolvedPaperName =
+      pending?.data.find((x) => x.assignmentId === assignmentId)?.paperName ??
+      matchedBrief?.paperName ??
+      '';
+    if (resolvedPaperName) setPaperName(resolvedPaperName);
+
+    const resolvedPaperId = (matchedBrief as { paperId?: number } | undefined)?.paperId;
+    if (resolvedPaperId != null) {
+      api.get('/papers/{id}', { params: { id: resolvedPaperId } })
+        .then((pr) => setPqScoreMap(new Map(paperQuestions(pr.data).map((pq) => [pq.questionId, pq.score]))))
+        .catch(() => undefined);
+    } else if (resolvedPaperName) {
+      collectPaperPages((page, size) => api.get('/papers', { query: { page, size } }).then((r) => r.data))
+        .then((allPapers) => {
+          const matchedPaper = allPapers.find((p) => p.name === resolvedPaperName);
+          if (matchedPaper) {
+            setPqScoreMap(new Map(paperQuestions(matchedPaper).map((pq) => [pq.questionId, pq.score])));
+          }
+        })
+        .catch(() => undefined);
     }
+
     setBriefs(list);
     const first = list.find((x) => x.status === 'pending') ?? list[0];
     setCurrentId(first ? first.answerId : null);
@@ -113,7 +146,7 @@ export function GradingReviewPage() {
   const pendingCount = briefs.filter((b) => b.status === 'pending').length;
   // 「只看 pending」客户端过滤(端点亦支持 ?status=pending);保留全量以维持准确计数
   const visible = pendingOnly ? briefs.filter((b) => b.status === 'pending') : briefs;
-  const full = detail ? fullScore(detail) : 10;
+  const full = detail ? resolveFullScore(detail, pqScoreMap.get(detail.questionId)) : 10;
   // 解答题 = 拍照/手写(photoUrl 有)→ 人工判分、隐藏 AI 预批卡;公式填空 = 文字作答 → 保留 AI 预批
   const isSolution = detail?.photoUrl != null;
 
@@ -132,7 +165,7 @@ export function GradingReviewPage() {
         body: {
           finalScore: value,
           ...(comment.trim() ? { comment: comment.trim() } : {}),
-          ...(errorCause ? { errorCause } : {}),
+          errorCause,
         },
       });
       // 复核后用端点重新拉名单:该项 pending→graded(与服务端口径一致)
@@ -375,15 +408,25 @@ export function GradingReviewPage() {
                 {detail.finalScore != null && <Tag tone="green" className="ml-auto">已复核</Tag>}
               </div>
               <div className="mt-3.5">
-                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-ink-2">
-                  <span>错因定性(可选)</span>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>错因定性(可选)</span>
+                    {detail.studentErrorCause && (
+                      <span
+                        data-testid="student-error-cause-badge"
+                        className="rounded-pill border border-line bg-bg px-2 py-0.5 text-[11px] font-normal text-ink-2"
+                      >
+                        学生自评：{ERROR_CAUSE_LABEL[detail.studentErrorCause]}
+                      </span>
+                    )}
+                  </div>
                   {errorCause && (
                     <button
                       type="button"
                       className="text-[11.5px] font-medium text-ink-3 hover:text-ink"
                       onClick={() => setErrorCause(null)}
                     >
-                      清除
+                      清除错因
                     </button>
                   )}
                 </div>

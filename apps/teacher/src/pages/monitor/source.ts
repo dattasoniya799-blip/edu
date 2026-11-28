@@ -28,15 +28,19 @@ type S2TWithException = S2TEvents & {
   'class:control': (c: ClassControl) => void;
 };
 
+export type MonitorConnState = 'connecting' | 'live' | 'disconnected' | 'error';
+
 export interface MonitorHandlers {
   onRoster: (e: RosterEvent) => void;
   onAlert: (e: AlertEvent) => void;
-  /** class:join 的 ack 快照(会话状态 / 环节表);2026-09-02 起用它判定「已连上」,不再只等首帧 roster */
+  /** class:join 的 ack 快照(会话状态 / 环节表 / 已发布双模课剧本);2026-09-02 起用它判定「已连上」 */
   onSnapshot?: (snap: ClassSnapshot) => void;
   /** 服务端广播的控场动作(自己发的也会回来),用于同步 paused / ended 态 */
   onControl?: (c: ClassControl) => void;
-  /** 服务端拒绝(如非本课教师、课堂已结束) */
+  /** 服务端拒绝(如非本课教师、课堂已结束)或底层连接异常 */
   onException?: (message: string) => void;
+  /** WS 连接状态变更(connecting / live / disconnected / error) */
+  onConnectionChange?: (state: MonitorConnState, detail?: string) => void;
 }
 
 export interface MonitorSource {
@@ -44,9 +48,9 @@ export interface MonitorSource {
   connect: (h: MonitorHandlers) => () => void;
   /**
    * [2026-09-02 走查 B-1] 教师控场:暂停 / 继续 / 强制切环节 / 下课。
-   * 协议 C2SEvents['class:control'] 与服务端状态机早已齐全,此前监控页只监听、从未发出,课堂永远结束不了。
+   * 返回指令是否已在已连接通道发出(未连上时返回 false,调用方不得乐观改状态)。
    */
-  control: (c: ClassControl) => void;
+  control: (c: ClassControl) => boolean;
 }
 
 export interface MonitorSourceOptions {
@@ -73,6 +77,7 @@ export function createMockMonitorSource(intervalMs = 5000): MonitorSource {
   return {
     connect(h) {
       handlers = h;
+      h.onConnectionChange?.('live');
       h.onSnapshot?.({
         session: {
           id: 1,
@@ -90,8 +95,10 @@ export function createMockMonitorSource(intervalMs = 5000): MonitorSource {
             stuckAlertMin: 3,
             lockdown: false,
             syncSegments: false,
-            viewMode: 'split',
+            viewMode: 'ppt',
             viewPolicy: 'student_free',
+            slideSeq: 1,
+            beatSeq: 1,
           },
         },
         me: {
@@ -113,42 +120,73 @@ export function createMockMonitorSource(intervalMs = 5000): MonitorSource {
       return () => { clearInterval(timer); handlers = null; };
     },
     // mock:控场直接回显(无服务端),页面状态机与真实模式同一条路
-    control(c) { handlers?.onControl?.(c); },
+    control(c) {
+      if (!handlers) return false;
+      handlers.onControl?.(c);
+      return true;
+    },
   };
 }
 
 /** 真实源:socket.io 接入 /classroom 网关,教师 class:join 进监控房,透传 monitor:roster/alert */
 export function createRealMonitorSource(opts: MonitorSourceOptions): MonitorSource {
   let socket: Socket<S2TWithException, C2SEvents> | null = null;
+  let joinedLive = false;
   return {
     connect(h) {
+      joinedLive = false;
+      h.onConnectionChange?.('connecting');
       socket = io(`${opts.url ?? ''}/classroom`, {
         path: opts.path,
         auth: { token: opts.token ?? '' },
         transports: ['websocket'],
       });
       const s = socket;
-      // 教师身份 class:join → 后端自动入监控房并推首帧 roster;ack 快照给页面(会话状态 / 环节表);
+      // 教师身份 class:join → 后端自动入监控房并推首帧 roster;ack 快照给页面(会话状态 / 环节表 / 双模课剧本);
       // 重连后 connect 再次触发,自动重入
       const joinMonitor = (): void => {
-        s.emit('class:join', { sessionId: opts.sessionId }, (snap) => { if (snap) h.onSnapshot?.(snap); });
+        h.onConnectionChange?.('connecting');
+        s.emit('class:join', { sessionId: opts.sessionId }, (snap) => {
+          if (snap) {
+            joinedLive = true;
+            h.onConnectionChange?.('live');
+            h.onSnapshot?.(snap);
+          }
+        });
       };
       s.on('connect', joinMonitor);
-      s.on('monitor:roster', h.onRoster);
+      s.on('monitor:roster', (e) => {
+        joinedLive = true;
+        h.onConnectionChange?.('live');
+        h.onRoster(e);
+      });
       s.on('monitor:alert', h.onAlert);
       s.on('class:control', (c) => h.onControl?.(c));
+      s.on('disconnect', (reason) => {
+        joinedLive = false;
+        h.onConnectionChange?.('disconnected', reason || '连接已断开');
+      });
       s.on('exception', (p) => {
-        // eslint-disable-next-line no-console
-        console.warn('[monitor] 服务端异常:', p?.message);
-        h.onException?.(String(p?.message ?? '服务端异常'));
+        const msg = String(p?.message ?? '服务端异常');
+        h.onException?.(msg);
       });
       s.on('connect_error', (err) => {
-        // eslint-disable-next-line no-console
-        console.warn('[monitor] 连接失败:', err.message);
+        joinedLive = false;
+        const msg = err?.message || '网络或鉴权异常';
+        h.onConnectionChange?.('error', msg);
+        h.onException?.(`课堂实时连接失败:${msg}`);
       });
-      return () => { s.disconnect(); if (socket === s) socket = null; };
+      return () => {
+        joinedLive = false;
+        s.disconnect();
+        if (socket === s) socket = null;
+      };
     },
-    control(c) { socket?.emit('class:control', c); },
+    control(c) {
+      if (!socket || !socket.connected || !joinedLive) return false;
+      socket.emit('class:control', c);
+      return true;
+    },
   };
 }
 

@@ -1,14 +1,15 @@
 /**
  * Graph-CAT 诊断星图与根源断点报告页（/diagnosis/:sessionId/report）
- * - 综合诊断概览（学科、答题数、正确率、综合掌握评分）
- * - 🚨 根源前置断点溯源链（rootGaps）
- * - 🧭 优先提分学习处方（recommendedPath，hasDualLesson 直跳 /kp/:nodeId）
- * - 🌟 全范围知识点四级掌握星图（掌握 green / 熟悉 primary / 薄弱 orange / 断点 red）
+ * - 综合诊断概览（学科、答题数、正确率、综合掌握评分，顶部明确说明已精准检测的知识点数）
+ * - 🚨 根源前置断点溯源链（通俗易懂的「掌握度评估」）
+ * - 🧭 优先提分学习处方（全站均可点击 Link to={`/kp/${item.nodeId}`}，无灰色死路胶囊）
+ * - 🌟 已检测知识点四级掌握星图（过滤掉 band === 'untested' 的未测节点，不污染薄弱列表）
  * - 右上角一键导出诊断报告 PDF（POST /handouts/pdf）
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type {
+  DiagnosisNodeStateDto,
   DiagnosisReportDto,
   HandoutPdfResultDto,
   MasteryBand,
@@ -27,7 +28,9 @@ import {
 import { api, errorMessage } from '../../api';
 import { HandoutPdfBanner } from '../../components/HandoutPdfBanner';
 
-const BAND_META: Record<MasteryBand, {
+type TestedBand = Exclude<MasteryBand, 'untested'>;
+
+const BAND_META: Record<TestedBand, {
   label: string;
   tone: 'green' | 'primary' | 'orange' | 'red';
   boxClass: string;
@@ -59,7 +62,7 @@ const BAND_META: Record<MasteryBand, {
   },
 };
 
-const BAND_ORDER: MasteryBand[] = ['gap', 'weak', 'partial', 'mastered'];
+const BAND_ORDER: TestedBand[] = ['gap', 'weak', 'partial', 'mastered'];
 
 function formatDuration(sec: number): string {
   if (sec < 60) return `${sec} 秒`;
@@ -77,7 +80,7 @@ export function DiagnosisReportPage() {
   const [report, setReport] = useState<DiagnosisReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const [bandFilter, setBandFilter] = useState<MasteryBand | 'all'>('all');
+  const [bandFilter, setBandFilter] = useState<TestedBand | 'all'>('all');
   const [exporting, setExporting] = useState(false);
   const [pdfResult, setPdfResult] = useState<HandoutPdfResultDto | null>(null);
 
@@ -100,19 +103,28 @@ export function DiagnosisReportPage() {
     return () => { alive = false; };
   }, [sessionId, reload]);
 
+  const testedNodes = useMemo(
+    () =>
+      (report?.nodes ?? []).filter(
+        (n): n is DiagnosisNodeStateDto & { band: TestedBand } => n.band !== 'untested',
+      ),
+    [report],
+  );
+
+  const untestedCount = (report?.nodes.length ?? 0) - testedNodes.length;
+
   const bandCounts = useMemo(() => {
-    const counts: Record<MasteryBand, number> = { mastered: 0, partial: 0, weak: 0, gap: 0 };
-    for (const n of report?.nodes ?? []) {
+    const counts: Record<TestedBand, number> = { mastered: 0, partial: 0, weak: 0, gap: 0 };
+    for (const n of testedNodes) {
       counts[n.band] += 1;
     }
     return counts;
-  }, [report]);
+  }, [testedNodes]);
 
   const visibleNodes = useMemo(() => {
-    const list = report?.nodes ?? [];
-    if (bandFilter === 'all') return list;
-    return list.filter((n) => n.band === bandFilter);
-  }, [report, bandFilter]);
+    if (bandFilter === 'all') return testedNodes;
+    return testedNodes.filter((n) => n.band === bandFilter);
+  }, [testedNodes, bandFilter]);
 
   const handleExportPdf = async () => {
     if (!report || exporting) return;
@@ -187,7 +199,9 @@ export function DiagnosisReportPage() {
             {report.subject} · Graph-CAT 知识断点星图报告
           </h2>
           <p className="mt-1 text-[13px] text-ink-2">
-            学生：{report.studentName} · 覆盖 {report.scope.candidateNodeCount} 个图谱节点 · 摸底用时 {formatDuration(report.totalDurationSec)}
+            学生：{report.studentName} · 本次精准检测了 {testedNodes.length} 个核心与关联先修知识点
+            {untestedCount > 0 ? `（其余 ${untestedCount} 个未触达节点暂不计入评估）` : ''}
+            {' '}· 摸底用时 {formatDuration(report.totalDurationSec)}
           </p>
         </div>
 
@@ -195,7 +209,7 @@ export function DiagnosisReportPage() {
           variant="primary"
           className="min-h-touch shrink-0"
           loading={exporting}
-          onClick={handleExportPdf}
+          onClick={() => void handleExportPdf()}
         >
           🖨 导出诊断报告 PDF
         </Button>
@@ -203,12 +217,22 @@ export function DiagnosisReportPage() {
 
       {/* PDF 导出结果条 */}
       {pdfResult && (
-        <HandoutPdfBanner result={pdfResult} onClose={() => setPdfResult(null)} />
+        <HandoutPdfBanner
+          result={pdfResult}
+          onRegenerate={() => void handleExportPdf()}
+          regenerating={exporting}
+          onClose={() => setPdfResult(null)}
+        />
       )}
 
       {/* 核心看板 1：综合诊断概览 */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard ribbon="primary" label="诊断学科" value={report.subject} delta={`范围：${report.scope.candidateNodeCount} 节点`} />
+        <StatCard
+          ribbon="primary"
+          label="诊断学科"
+          value={report.subject}
+          delta={`已测 ${testedNodes.length} / 范围 ${report.scope.candidateNodeCount} 节点`}
+        />
         <StatCard
           ribbon="violet"
           label="探测题数"
@@ -224,7 +248,7 @@ export function DiagnosisReportPage() {
         />
         <StatCard
           ribbon={report.overallScore >= 80 ? 'green' : report.overallScore >= 60 ? 'primary' : 'orange'}
-          label="综合掌握评分"
+          label="掌握度评估"
           value={`${report.overallScore}%`}
           delta={report.rootGaps.length > 0 ? `定位 ${report.rootGaps.length} 处根源断点` : '未发现明显断点'}
         />
@@ -253,7 +277,7 @@ export function DiagnosisReportPage() {
                       {gap.rootCode} · {gap.rootName}
                     </span>
                   </div>
-                  <Tag tone="red">后验掌握概率 {gap.prob}%</Tag>
+                  <Tag tone="red">掌握度评估 {gap.prob}%</Tag>
                 </div>
 
                 {gap.affectedNodes.length > 0 && (
@@ -280,7 +304,7 @@ export function DiagnosisReportPage() {
         )}
       </Card>
 
-      {/* 核心看板 3：🧭 优先提分学习处方 */}
+      {/* 核心看板 3：🧭 优先提分学习处方（消灭灰色死路胶囊，每站均可点击直达 /kp/:nodeId） */}
       <Card
         title="🧭 优先提分学习处方（按拓扑先修顺序）"
         extra={report.recommendedPath.length > 0 ? `共 ${report.recommendedPath.length} 个推荐补强节点` : undefined}
@@ -303,7 +327,7 @@ export function DiagnosisReportPage() {
                       {item.code} · {item.name}
                     </span>
                     <Tag tone={item.prob < 40 ? 'red' : item.prob < 60 ? 'orange' : 'primary'}>
-                      当前掌握 {item.prob}%
+                      掌握度评估 {item.prob}%
                     </Tag>
                   </div>
                   <div className="mt-2 max-w-[360px]">
@@ -312,15 +336,19 @@ export function DiagnosisReportPage() {
                 </div>
 
                 {item.hasDualLesson ? (
-                  <Button
-                    variant="primary"
-                    className="min-h-touch shrink-0"
-                    onClick={() => navigate(`/kp/${item.nodeId}`)}
+                  <Link
+                    to={`/kp/${item.nodeId}`}
+                    className="min-h-touch inline-flex shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-primary bg-primary px-4 py-2 text-[13px] font-semibold text-card shadow-btn-sm transition-all hover:bg-primary-deep"
                   >
-                    🎬 立即学双模课
-                  </Button>
+                    🎬 去听双模精讲课
+                  </Link>
                 ) : (
-                  <Tag tone="gray">双模精讲备课中</Tag>
+                  <Link
+                    to={`/kp/${item.nodeId}`}
+                    className="min-h-touch inline-flex shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-primary/40 bg-primary-soft px-4 py-2 text-[13px] font-semibold text-primary transition-all hover:border-primary"
+                  >
+                    📖 去学五三知识精要与典例
+                  </Link>
                 )}
               </div>
             ))}
@@ -328,8 +356,11 @@ export function DiagnosisReportPage() {
         )}
       </Card>
 
-      {/* 核心看板 4：🌟 全范围知识点四级掌握星图 */}
-      <Card title="🌟 全范围知识点四级掌握星图" extra={`共 ${report.nodes.length} 个节点`}>
+      {/* 核心看板 4：🌟 已检测知识点四级掌握星图 */}
+      <Card
+        title="🌟 知识点四级掌握度评估星图"
+        extra={`已精准检测 ${testedNodes.length} 个知识点`}
+      >
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -341,7 +372,7 @@ export function DiagnosisReportPage() {
                 : 'border-line bg-card text-ink-2 hover:border-ink-3'
             }`}
           >
-            全部 ({report.nodes.length})
+            全部 ({testedNodes.length})
           </button>
           {BAND_ORDER.map((band) => {
             const meta = BAND_META[band];
@@ -364,38 +395,42 @@ export function DiagnosisReportPage() {
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {visibleNodes.map((node) => {
-            const meta = BAND_META[node.band];
-            return (
-              <div
-                key={node.nodeId}
-                className={`flex flex-col justify-between gap-2.5 rounded-md border p-4 ${meta.boxClass}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-ink-3">{node.code}</div>
-                    <div className="mt-0.5 text-[14px] font-extrabold text-ink">{node.name}</div>
-                    {node.chapter && (
-                      <div className="mt-0.5 text-xs text-ink-2">{node.chapter}</div>
-                    )}
+        {visibleNodes.length === 0 ? (
+          <EmptyState icon="🌟" text="该等级下暂无知识点" hint="可点击「全部」查看本次检测的全部知识点掌握度评估" />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {visibleNodes.map((node) => {
+              const meta = BAND_META[node.band];
+              return (
+                <div
+                  key={node.nodeId}
+                  className={`flex flex-col justify-between gap-2.5 rounded-md border p-4 ${meta.boxClass}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-ink-3">{node.code}</div>
+                      <div className="mt-0.5 text-[14px] font-extrabold text-ink">{node.name}</div>
+                      {node.chapter && (
+                        <div className="mt-0.5 text-xs text-ink-2">{node.chapter}</div>
+                      )}
+                    </div>
+                    <Tag tone={meta.tone} className="shrink-0">{meta.label}</Tag>
                   </div>
-                  <Tag tone={meta.tone} className="shrink-0">{meta.label}</Tag>
-                </div>
 
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="text-ink-2">
-                      {node.testedDirect ? '🎯 直接实测' : '🔗 图谱传播推算'}
-                    </span>
-                    <span className="font-extrabold tabular-nums text-ink">{node.prob}%</span>
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="text-ink-2">
+                        {node.testedDirect ? '🎯 直接实测' : '🔗 先修链路推算'}
+                      </span>
+                      <span className="font-extrabold tabular-nums text-ink">掌握度评估 {node.prob}%</span>
+                    </div>
+                    <ProgressBar value={node.prob} tone={meta.barTone} />
                   </div>
-                  <ProgressBar value={node.prob} tone={meta.barTone} />
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       {/* 探测轨迹记录 */}
@@ -415,8 +450,8 @@ export function DiagnosisReportPage() {
                   {h.timeSpentSec != null && (
                     <span className="text-xs tabular-nums text-ink-3">{h.timeSpentSec}s</span>
                   )}
-                  <Tag tone={h.isCorrect ? 'green' : 'red'}>
-                    {h.isCorrect ? '✓ 回答正确' : '✕ 回答错误'}
+                  <Tag tone={h.isCorrect ? 'green' : h.skipped ? 'orange' : 'red'}>
+                    {h.isCorrect ? '✓ 回答正确' : h.skipped ? '跳过（待巩固）' : '✕ 回答错误'}
                   </Tag>
                 </div>
               </div>

@@ -45,7 +45,10 @@ export function PaperBuilderPage() {
   const [name, setName] = useState('');
   const [items, setItems] = useState<PaperItem[]>([]);
   const [dueAt, setDueAt] = useState(defaultDueAt);
+  const [publishStrategy, setPublishStrategy] = useState<'immediate' | 'after_class'>('immediate');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -71,6 +74,7 @@ export function PaperBuilderPage() {
 
   useEffect(() => {
     setLoading(true);
+    setLoadError(false);
     const initialPaperId = Number(searchParams.get('paperId')) || null;
     Promise.all([
       api.get('/lessons/{id}', { params: { id: lessonId } }),
@@ -94,26 +98,35 @@ export function PaperBuilderPage() {
           setName(`${lessonData.title.replace(' · ', '课后作业 · ')}`);
         }
       })
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
     // searchParams 仅取初始值(进入页面时确定要编辑的卷)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lessonId]);
+  }, [lessonId, reload]);
 
   /** 选题弹窗切换学科 → 知识点筛选复位,按新学科重新拉题(已选题详情由 knownById 累积保留) */
   const onSubjectChange = async (subj: string) => {
     setSubject(subj);
     setTagNodeId(null);
-    const qc = await collectQuestionPages(fetchQuestionPage, subj);
-    applyQuestions(qc.questions);
-    if (qc.truncated) toast('题库题目较多,已载入前 1000 道用于组卷;可在选题弹窗搜索缩小范围');
+    try {
+      const qc = await collectQuestionPages(fetchQuestionPage, subj);
+      applyQuestions(qc.questions);
+      if (qc.truncated) toast('题库题目较多,已载入前 1000 道用于组卷;可在选题弹窗搜索缩小范围');
+    } catch {
+      toast('题库加载失败,请重试', { variant: 'error' });
+    }
   };
 
   /** 选题弹窗选中/清除知识点 → 服务端按 tagNodeId 重新拉题 */
   const onTagNodeChange = async (nodeId: number | null) => {
     setTagNodeId(nodeId);
-    const qc = await collectQuestionPages(fetchQuestionPage, subject, nodeId ?? undefined);
-    applyQuestions(qc.questions);
-    if (qc.truncated) toast('题库题目较多,已载入前 1000 道用于组卷;可在选题弹窗搜索缩小范围');
+    try {
+      const qc = await collectQuestionPages(fetchQuestionPage, subject, nodeId ?? undefined);
+      applyQuestions(qc.questions);
+      if (qc.truncated) toast('题库题目较多,已载入前 1000 道用于组卷;可在选题弹窗搜索缩小范围');
+    } catch {
+      toast('题库加载失败,请重试', { variant: 'error' });
+    }
   };
 
   const qById = knownById;
@@ -171,21 +184,25 @@ export function PaperBuilderPage() {
     try {
       const pid = await savePaper();
       if (!pid) return;
-      await api.post('/assignments', {
-        body: {
-          paperId: pid,
-          lessonId,
-          kind: 'homework',
-          target: { courseId: lesson.courseId },
-          // 截止时间可被清空(datetime-local 允许空串);契约里 dueAt 本就是可选项,
-          // 空串不能进 new Date(…).toISOString()(抛 RangeError),直接不带该字段
-          ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
-        },
-      });
-      toast(`作业已发布并挂载到讲次,下课后自动推送学生平板`);
+      if (publishStrategy === 'immediate') {
+        await api.post('/assignments', {
+          body: {
+            paperId: pid,
+            lessonId,
+            kind: 'homework',
+            target: { courseId: lesson.courseId },
+            // 截止时间可被清空(datetime-local 允许空串);契约里 dueAt 本就是可选项,
+            // 空串不能进 new Date(…).toISOString()(抛 RangeError),直接不带该字段
+            ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
+          },
+        });
+        toast('课后作业已立即发布给本班学生', { variant: 'success' });
+      } else {
+        toast('课后作业卷已挂载到讲次,将在在线课堂下课后自动推送给本班学生', { variant: 'success' });
+      }
       navigate(`/lessons/${lessonId}/arrange`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : '发布失败');
+      toast(e instanceof Error ? e.message : '发布失败', { variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -199,6 +216,23 @@ export function PaperBuilderPage() {
           <Skeleton lines={4} className="h-20 w-full" />
           <Skeleton lines={4} className="h-12 w-full" />
         </div>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="rounded-lg border border-line bg-card shadow-card">
+        <EmptyState
+          icon="⚠"
+          text="组卷数据加载失败"
+          hint="可能是网络波动,请重试"
+          action={(
+            <div className="flex gap-2.5">
+              <Button onClick={() => navigate(`/lessons/${lessonId}/arrange`)}>返回编排课堂</Button>
+              <Button variant="primary" onClick={() => setReload((n) => n + 1)}>重新加载</Button>
+            </div>
+          )}
+        />
       </div>
     );
   }
@@ -261,13 +295,27 @@ export function PaperBuilderPage() {
                 onChange={(e) => setDueAt(e.target.value)}
               />
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-ink-2">推送时机</span>
+              <select
+                aria-label="推送时机"
+                className="rounded-[10px] border-[1.5px] border-line bg-card px-3 py-2 text-[13px] focus:border-primary focus:outline-none"
+                value={publishStrategy}
+                onChange={(e) => setPublishStrategy(e.target.value as 'immediate' | 'after_class')}
+              >
+                <option value="immediate">立即发布给本班学生</option>
+                <option value="after_class">仅挂载讲次,等下课自动推送</option>
+              </select>
+            </label>
             {/* [2026-08-31 假功能下线] 原 Tag「AI 预批 + 教师复核」与 photo_pregrade=off 不符,改为如实口径 */}
             <div className="flex items-center justify-between rounded-md bg-bg px-3 py-2.5 text-xs text-ink-2">
               <span>解答题批改</span>
               <Tag tone="violet">教师批改出分</Tag>
             </div>
             <div className="rounded-md bg-bg px-3 py-2.5 text-xs leading-relaxed text-ink-3">
-              发布即布置:学生端立即可见,截止 {dueAt ? fmtDateTime(new Date(dueAt).toISOString()) : '未设置'};客观题提交后立即自动批改。
+              {publishStrategy === 'immediate'
+                ? `立即发布:点击「发布作业」后本班学生端立即可见,截止 ${dueAt ? fmtDateTime(new Date(dueAt).toISOString()) : '未设置'};客观题提交后立即自动批改。`
+                : '下课自动推送:仅将试卷挂到本讲课后作业环节,待在线课堂下课时由系统统一推送给本班学生。'}
             </div>
           </div>
         </Card>

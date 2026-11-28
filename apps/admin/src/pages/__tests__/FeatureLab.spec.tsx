@@ -170,4 +170,24 @@ describe('白名单编辑(replace 语义)', () => {
     expect(dialog.textContent).toContain('S-0001'); // 学号 → 学生列表
     expect(dialog.querySelector('input')?.placeholder).toBe('搜索姓名 / 学号');
   });
+
+  it('跨端联动功能(dual_classroom / handout_typst / graph_diagnosis):同时拉取教师与学生并支持混合白名单保存', async () => {
+    const host = await mountPage();
+    const editButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent === '编辑白名单');
+    // 第 4 行 = 同源双模课堂与讲题(dual_classroom)
+    await click(editButtons[3]);
+
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('编辑白名单 · 同源双模课堂与讲题');
+    // 同时包含教师(T-0001 张明)与学生(S-0001 林小满)
+    expect(dialog.textContent).toContain('T-0001');
+    expect(dialog.textContent).toContain('S-0001');
+
+    await click(buttonByText(dialog, '张明'));
+    await click(buttonByText(dialog, '林小满'));
+    await click(buttonByText(dialog, '保存名单'));
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.textContent).toContain('白名单已保存(2 人)');
+  });
 });

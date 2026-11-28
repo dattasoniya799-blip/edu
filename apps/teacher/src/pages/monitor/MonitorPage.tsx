@@ -2,7 +2,7 @@
  * 课堂监控(原型 v0.4 id=t-monitor)
  * monitor:roster 流驱动(source.ts 抽象,mock 每 5s 一帧)→ 顶部四卡 + 学生卡片网格(卡住红框)+ 告警侧栏
  * 不闪烁:mergeRoster 增量合并保引用 + memo 卡片,未变化的学生卡不重渲
- * 裁剪口径(MVP 手册 1.1):介入辅导(推语音)、回放时点切换延后
+ * 升级 P1-9:默认 viewMode='ppt',内置教师主讲同步翻页器,翻页/翻拍/切模式实时广播 WS class:control
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -11,19 +11,39 @@ import type {
   ClassSnapshot,
   ClassroomViewPolicy,
   DualViewMode,
+  KpLessonDto,
   LessonDto,
   ParticipantMonitor,
   SessionStatus,
+  SlideSkin,
+  UnifiedLessonScriptDto,
 } from '@jingyun/contracts';
-import { Button, Card, EmptyState, Modal, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
-import { api } from '../../api';
+import {
+  Button,
+  Card,
+  DualModeLessonPlayer,
+  EmptyState,
+  Modal,
+  Skeleton,
+  StatCard,
+  Tag,
+  useToast,
+} from '@jingyun/ui';
+import { api, type GetData } from '../../api';
 import { getToken } from '../../auth/token';
 import { PageHead } from '../Shell';
 import { fmtClock, fmtDateTime } from '../course/lib/format';
 import { SEGMENT_LABEL } from '../lesson/lib/segments';
 import { paperQuestions } from '../paper/lib/paperLibrary';
 import { deriveStats, mergeRoster, pushAlerts, type AlertEntry } from './lib/roster';
-import { createMonitorSource, type MonitorSource } from './source';
+import { createMonitorSource, type MonitorConnState, type MonitorSource } from './source';
+
+const CONN_STATUS_UI: Record<MonitorConnState, { tone: 'primary' | 'green' | 'orange' | 'red'; label: string }> = {
+  connecting: { tone: 'primary', label: '◌ 连接中' },
+  live: { tone: 'green', label: '● 实时在线' },
+  disconnected: { tone: 'orange', label: '⚠ 连接断开' },
+  error: { tone: 'red', label: '✕ 连接异常' },
+};
 
 /** 随堂练题数兜底(实际取讲次 practice 卷题数) */
 const FALLBACK_QUESTION_TOTAL = 5;
@@ -77,41 +97,46 @@ export function MonitorPage() {
   /**
    * 本页是全仓唯一读 `lesson.sessionId` 的地方,而 openapi 的 `Lesson` schema 至今没有这个属性
    * (只有 dto.ts 的 `LessonDto` 有,见 [2026-06-14 批准·B6课堂]),推导类型里因此拿不到它。
-   * 这个 `as LessonDto` 是「推导类型确不完整」的断言,补 openapi + gen:sdk 之后才能删。
    */
   const [lesson, setLesson] = useState<LessonDto | null>(null);
+  const [lessonSegments, setLessonSegments] = useState<GetData<'/lessons/{id}/segments'>>([]);
+  const [kpLesson, setKpLesson] = useState<KpLessonDto | null>(null);
+  const [snapshotDualLessons, setSnapshotDualLessons] = useState<NonNullable<ClassSnapshot['dualLessons']>>([]);
+  const [showStagePlayer, setShowStagePlayer] = useState(true);
   /** seq → 环节名(取自讲次编排;mock 流的 segment=3 即随堂练) */
   const [segNames, setSegNames] = useState<Map<number, string>>(new Map());
   const [questionTotal, setQuestionTotal] = useState(FALLBACK_QUESTION_TOTAL);
   const [participants, setParticipants] = useState<ParticipantMonitor[]>([]);
   const [alerts, setAlerts] = useState<AlertEntry[]>([]);
   const [connected, setConnected] = useState(false);
-  /** 讲次信息拉不到:此前会让骨架屏永远转(lesson 为 null → 连 WS 的 effect 直接 return) */
+  const [connState, setConnState] = useState<MonitorConnState>('connecting');
+  const [connBanner, setConnBanner] = useState<string | null>(null);
   const [lessonError, setLessonError] = useState(false);
-  /** 连上 WS 前的等待上限:超时给提示 + 重试,而不是无限骨架屏 */
   const [connectTimedOut, setConnectTimedOut] = useState(false);
   const [reload, setReload] = useState(0);
-  /**
-   * [2026-09-02 走查 B-1/B-4] 控场:会话状态(live / paused / ended)来自 join 快照,之后随 class:control 广播
-   * 与本地下发同步;环节表来自快照(force_segment 用)。ended 后停止按钮并提示。
-   */
+
   const [sessionStatus, setSessionStatus] = useState<SessionStatus | null>(null);
   const [segments, setSegments] = useState<ClassSnapshot['session']['segments']>([]);
   const [currentSeg, setCurrentSeg] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<DualViewMode>('split');
+  const [viewMode, setViewMode] = useState<DualViewMode>('ppt');
   const [viewPolicy, setViewPolicy] = useState<ClassroomViewPolicy>('student_free');
+  const [slideSeq, setSlideSeq] = useState<number>(1);
+  const [beatSeq, setBeatSeq] = useState<number>(1);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const sourceRef = useRef<MonitorSource | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
     setLessonError(false);
+    setLessonSegments([]);
+    setKpLesson(null);
     api.get('/lessons/{id}', { params: { id: lessonId } })
       .then((r) => setLesson(r.data as LessonDto))
       .catch(() => setLessonError(true));
-    // 随堂练题数 = 讲次 practice 环节挂的卷的题数(进度条分母)
+    // 随堂练题数 = 讲次 practice 环节挂的卷的题数;同时记录环节知识点以便加载双模课剧本
     api.get('/lessons/{id}/segments', { params: { id: lessonId } })
       .then(async (r) => {
+        setLessonSegments(r.data);
         setSegNames(new Map(r.data.map((s) => [s.seq, SEGMENT_LABEL[s.type]])));
         const practice = r.data.find((s) => s.type === 'practice');
         if (practice?.paperId != null) {
@@ -123,33 +148,102 @@ export function MonitorPage() {
       .catch(() => {});
   }, [lessonId, reload]);
 
-  // 真实模式需用真实 ClassSession id 连 WS(契约 LessonDto.sessionId,GET /lessons/:id 返回);
-  // 无在开会话(sessionId=null)则不连,渲染时给出提示。mock 模式流自带帧,sessionId 仅占位。
+  // 定位当前讲次关联的知识点 ID(优先匹配当前激活讲解环节,否则取首个带 kpNodeId 的环节)
+  const activeKpNodeId = useMemo(() => {
+    if (lessonSegments.length === 0) return null;
+    if (currentSeg != null) {
+      const matched = lessonSegments.find((s) => s.seq === currentSeg && s.kpNodeId != null);
+      if (matched?.kpNodeId != null) return matched.kpNodeId;
+    }
+    const firstLecture = lessonSegments.find((s) => s.type === 'lecture' && s.kpNodeId != null);
+    if (firstLecture?.kpNodeId != null) return firstLecture.kpNodeId;
+    return lessonSegments.find((s) => s.kpNodeId != null)?.kpNodeId ?? null;
+  }, [lessonSegments, currentSeg]);
+
+  // 优先取 class:join 快照下发的已发布双模课剧本(与学生端所见完全一致)
+  const snapshotDual = useMemo((): { title: string; defaultSkin: SlideSkin; script: UnifiedLessonScriptDto } | null => {
+    if (snapshotDualLessons.length === 0) return null;
+    const bySeg = currentSeg != null ? snapshotDualLessons.find((d) => d.segmentSeq === currentSeg) : undefined;
+    const byKp = activeKpNodeId != null ? snapshotDualLessons.find((d) => d.kpNodeId === activeKpNodeId) : undefined;
+    const hit = bySeg ?? byKp ?? snapshotDualLessons[0];
+    return hit ? { title: hit.script.title, defaultSkin: hit.script.defaultSkin, script: hit.script } : null;
+  }, [snapshotDualLessons, currentSeg, activeKpNodeId]);
+
+  // 快照未携带双模课时兜底查知识点剧本,但严格限定 status === 'published',绝不把未发布草稿搬上讲台
+  useEffect(() => {
+    if (snapshotDual != null || activeKpNodeId == null) {
+      setKpLesson(null);
+      return;
+    }
+    let alive = true;
+    api.get('/lecture/kp-nodes/{nodeId}', { params: { nodeId: activeKpNodeId } })
+      .then((res) => {
+        if (!alive) return;
+        const lessonData = res.data.lesson;
+        setKpLesson(lessonData?.status === 'published' ? lessonData : null);
+      })
+      .catch(() => {
+        if (alive) setKpLesson(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeKpNodeId, snapshotDual]);
+
+  const stageDualLesson = useMemo(
+    (): { title: string; defaultSkin: SlideSkin; script: UnifiedLessonScriptDto } | null =>
+      snapshotDual ??
+      (kpLesson?.status === 'published'
+        ? { title: kpLesson.title, defaultSkin: kpLesson.defaultSkin, script: kpLesson.script }
+        : null),
+    [snapshotDual, kpLesson],
+  );
+
   const sessionId = lesson?.sessionId ?? null;
   const noSession = lesson != null && !useMock && sessionId == null;
 
   useEffect(() => {
-    if (lesson == null) return; // 等讲次加载,拿到真实 sessionId 再决定是否连
-    if (!useMock && sessionId == null) return; // 真实模式无进行中会话:不连 WS,避免 join 报错
+    if (lesson == null) return;
+    if (!useMock && sessionId == null) return;
     setConnectTimedOut(false);
-    // 真实模式以本课教师身份 class:join 进监控房(sessionId=真实 ClassSession id)
+    setConnState('connecting');
+    setConnBanner(null);
+    setSnapshotDualLessons([]);
+    const lastErrRef = { msg: '' };
     const source = createMonitorSource({ sessionId: sessionId ?? lessonId, token: getToken() });
     sourceRef.current = source;
     const stop = source.connect({
+      onConnectionChange: (nextState, detail) => {
+        setConnState(nextState);
+        if (nextState === 'live') {
+          setConnected(true);
+          setConnBanner(null);
+          lastErrRef.msg = '';
+        } else if (nextState === 'disconnected') {
+          setConnBanner(`课堂实时连接已断开(${detail ?? '重连中'}),正在自动重连…`);
+        } else if (nextState === 'error' && detail) {
+          setConnBanner(`课堂实时连接异常:${detail}`);
+        }
+      },
       onRoster: (e) => {
         setConnected(true);
-        // 增量合并:未变化的学生沿用旧引用,memo 卡片不重渲(不闪烁)
+        setConnState('live');
+        setConnBanner(null);
         setParticipants((prev) => mergeRoster(prev, e.participants));
       },
       onAlert: (e) => setAlerts((prev) => pushAlerts(prev, [e], Date.now())),
-      // join 成功即视为已连上(此前只等首帧 roster:仅作业环节的会话不推 roster → 骨架屏永远转,走查 B-5)
       onSnapshot: (snap) => {
         setConnected(true);
+        setConnState('live');
+        setConnBanner(null);
         setSessionStatus(snap.session.status);
         setSegments(snap.session.segments);
         setCurrentSeg(snap.session.currentSegmentSeq);
+        setSnapshotDualLessons(snap.dualLessons ?? []);
         if (snap.session.mode.viewMode) setViewMode(snap.session.mode.viewMode);
         if (snap.session.mode.viewPolicy) setViewPolicy(snap.session.mode.viewPolicy);
+        if (snap.session.mode.slideSeq != null) setSlideSeq(snap.session.mode.slideSeq);
+        if (snap.session.mode.beatSeq != null) setBeatSeq(snap.session.mode.beatSeq);
       },
       onControl: (c) => {
         if (c.action === 'pause') setSessionStatus('paused');
@@ -159,35 +253,76 @@ export function MonitorPage() {
         else if (c.action === 'view_mode') {
           setViewMode(c.viewMode);
           setViewPolicy(c.viewPolicy);
+          if (c.slideSeq != null) setSlideSeq(c.slideSeq);
+          if (c.beatSeq != null) setBeatSeq(c.beatSeq);
         }
       },
-      onException: (msg) => toast(msg, { variant: 'error' }),
+      onException: (msg) => {
+        setConnBanner(msg);
+        if (lastErrRef.msg !== msg) {
+          lastErrRef.msg = msg;
+          toast(msg, { variant: 'error' });
+        }
+      },
     });
-    // mock 流 5s 一帧、真实 WS 握手也是秒级;15s 还没首帧就是连不上,给提示别让骨架屏永远转
-    const timer = setTimeout(() => setConnectTimedOut(true), CONNECT_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      setConnectTimedOut(true);
+      setConnState((cur) => (cur === 'live' ? cur : 'error'));
+    }, CONNECT_TIMEOUT_MS);
     return () => { clearTimeout(timer); stop(); sourceRef.current = null; };
-  }, [lessonId, sessionId, useMock, lesson, reload]);
+  }, [lessonId, sessionId, useMock, lesson, reload, toast]);
 
-  const control = (c: ClassControl) => {
-    sourceRef.current?.control(c);
-    // 乐观更新:服务端广播回来会再同步一次;mock 源直接回显
+  const control = (c: ClassControl): boolean => {
+    if (connState !== 'live') {
+      toast('课堂实时连接未就绪,请重连后再操作', { variant: 'error' });
+      return false;
+    }
+    if (c.action === 'force_segment' && sessionStatus === 'paused') {
+      toast('请先继续课堂再切换环节', { variant: 'error' });
+      return false;
+    }
+    const sent = sourceRef.current?.control(c) ?? false;
+    if (!sent) {
+      toast('实时连接已断开,指令未发出', { variant: 'error' });
+      return false;
+    }
     if (c.action === 'pause') setSessionStatus('paused');
     if (c.action === 'resume') setSessionStatus('live');
     if (c.action === 'force_segment') setCurrentSeg(c.segmentSeq);
     if (c.action === 'view_mode') {
       setViewMode(c.viewMode);
       setViewPolicy(c.viewPolicy);
+      if (c.slideSeq != null) setSlideSeq(c.slideSeq);
+      if (c.beatSeq != null) setBeatSeq(c.beatSeq);
     }
+    return true;
   };
+
+  const emitViewControl = (
+    nextMode: DualViewMode,
+    nextPolicy: ClassroomViewPolicy,
+    nextSlideSeq: number,
+    nextBeatSeq: number,
+  ) => {
+    control({
+      action: 'view_mode',
+      viewMode: nextMode,
+      viewPolicy: nextPolicy,
+      slideSeq: nextSlideSeq,
+      beatSeq: nextBeatSeq,
+    });
+  };
+
   const endClass = () => {
-    control({ action: 'end' });
+    if (!control({ action: 'end' })) return;
     setSessionStatus('ended');
     setConfirmEnd(false);
     toast('已下课:随堂练已入账,课后作业已推送给学生', { variant: 'success' });
   };
   const ended = sessionStatus === 'ended';
   const paused = sessionStatus === 'paused';
-  const canDualViewControl = sessionStatus === 'live' || sessionStatus === 'paused';
+  const isLiveConn = connState === 'live';
+  const canDualViewControl = isLiveConn && (sessionStatus === 'live' || sessionStatus === 'paused');
 
   const stats = useMemo(() => deriveStats(participants), [participants]);
 
@@ -201,7 +336,31 @@ export function MonitorPage() {
           </span>
         )}
         sub={`本页仅上课中实时可用,每 5 秒刷新;课后无回放${lesson?.scheduledStart ? ` · ${fmtDateTime(lesson.scheduledStart)}` : ''}`}
+        actions={!lessonError && (
+          <span data-testid="monitor-conn-status" data-conn-state={noSession ? 'idle' : connState} className="inline-flex items-center gap-2">
+            {noSession ? (
+              <Tag tone="gray">课堂未开始</Tag>
+            ) : (
+              <Tag tone={CONN_STATUS_UI[connState].tone}>
+                {CONN_STATUS_UI[connState].label} ({connState})
+              </Tag>
+            )}
+          </span>
+        )}
       />
+
+      {connBanner && !lessonError && !noSession && (
+        <div
+          role="alert"
+          data-testid="monitor-conn-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange bg-orange-soft px-4 py-2.5 text-[13px] text-ink"
+        >
+          <span>{connBanner}</span>
+          {connState !== 'live' && (
+            <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>重新连接</Button>
+          )}
+        </div>
+      )}
 
       {connected && !lessonError && !noSession && (
         <div className={`mb-4 flex flex-col gap-3 rounded-lg border px-4 py-3 shadow-card ${ended ? 'border-line bg-bg' : paused ? 'border-orange bg-orange-soft' : 'border-line bg-card'}`}>
@@ -214,26 +373,31 @@ export function MonitorPage() {
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {segments.length > 0 && (
-                <label className="flex items-center gap-1.5 text-[12.5px] text-ink-2">
-                  切环节
+                <label
+                  className="flex items-center gap-1.5 text-[12.5px] text-ink-2"
+                  title={paused ? '请先继续课堂再切换环节' : undefined}
+                >
+                  切到本环节
                   <select
                     value={currentSeg ?? ''}
-                    disabled={ended}
+                    disabled={ended || paused || !isLiveConn}
+                    title={paused ? '请先继续课堂再切换环节' : undefined}
                     aria-label="强制切换全班环节"
                     onChange={(e) => { const seq = Number(e.target.value); if (seq) control({ action: 'force_segment', segmentSeq: seq }); }}
-                    className="rounded-[10px] border-[1.5px] border-line bg-card px-2.5 py-[6px] text-[13px] text-ink outline-none focus:border-primary"
+                    className="rounded-[10px] border-[1.5px] border-line bg-card px-2.5 py-[6px] text-[13px] text-ink outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <option value="">(不强制)</option>
                     {segments.map((sg) => <option key={sg.seq} value={sg.seq}>{sg.seq} · {SEGMENT_LABEL[sg.type]}</option>)}
                   </select>
+                  {paused && <span className="text-xs font-semibold text-orange">请先继续课堂再切换环节</span>}
                 </label>
               )}
               {paused ? (
-                <Button variant="primary" disabled={ended} onClick={() => control({ action: 'resume' })}>继续上课</Button>
+                <Button variant="primary" disabled={ended || !isLiveConn} onClick={() => control({ action: 'resume' })}>继续上课</Button>
               ) : (
-                <Button disabled={ended} onClick={() => control({ action: 'pause' })} title="学生端整屏遮罩「老师暂停了课堂」">暂停</Button>
+                <Button disabled={ended || !isLiveConn} onClick={() => control({ action: 'pause' })} title="学生端整屏遮罩「老师暂停了课堂」">暂停</Button>
               )}
-              <Button variant="primary" disabled={ended} className={ended ? '' : '!bg-red !border-red hover:!bg-red'} onClick={() => setConfirmEnd(true)}>下课</Button>
+              <Button variant="primary" disabled={ended || !isLiveConn} className={ended || !isLiveConn ? '' : '!bg-red !border-red hover:!bg-red'} onClick={() => setConfirmEnd(true)}>下课</Button>
             </div>
           </div>
 
@@ -253,7 +417,7 @@ export function MonitorPage() {
                     type="button"
                     disabled={!canDualViewControl}
                     aria-pressed={active}
-                    onClick={() => control({ action: 'view_mode', viewMode, viewPolicy: opt.value })}
+                    onClick={() => emitViewControl(viewMode, opt.value, slideSeq, beatSeq)}
                     className={`rounded-[9px] border px-2.5 py-1 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       active ? 'border-violet bg-violet-soft text-violet' : 'border-line bg-card text-ink-2 hover:border-ink-3'
                     }`}
@@ -278,7 +442,7 @@ export function MonitorPage() {
                     type="button"
                     disabled={!canDualViewControl}
                     aria-pressed={active}
-                    onClick={() => control({ action: 'view_mode', viewMode: opt.value, viewPolicy })}
+                    onClick={() => emitViewControl(opt.value, viewPolicy, slideSeq, beatSeq)}
                     className={`rounded-[9px] border px-2.5 py-1 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       active ? 'border-primary bg-primary text-card' : 'border-line bg-card text-ink-2 hover:border-ink-3'
                     }`}
@@ -288,6 +452,92 @@ export function MonitorPage() {
                 );
               })}
             </div>
+          </div>
+
+          {/* 教师主讲同步翻页器：翻页/翻拍实时通过 WS class:control 广播到全班平板 */}
+          <div
+            data-testid="teacher-sync-pager"
+            className="flex flex-col gap-2.5 border-t border-line pt-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <b className="text-ink">🎬 教师主讲同步翻页器</b>
+                <Tag tone={viewPolicy === 'follow_teacher' ? 'violet' : 'primary'}>
+                  广播位置：第 {slideSeq} 页 · 第 {beatSeq} 拍
+                </Tag>
+                {stageDualLesson && (
+                  <span className="text-ink-2">
+                    当前剧本：{stageDualLesson.title}（共 {stageDualLesson.script.slides.length} 页）
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!stageDualLesson && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!canDualViewControl || slideSeq <= 1}
+                      onClick={() => emitViewControl(viewMode, viewPolicy, Math.max(1, slideSeq - 1), 1)}
+                      className="rounded-[8px] border border-line bg-card px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:border-ink-3 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ← 上一页
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canDualViewControl}
+                      onClick={() => emitViewControl(viewMode, viewPolicy, slideSeq + 1, 1)}
+                      className="rounded-[8px] border border-line bg-card px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:border-ink-3 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      下一页 →
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canDualViewControl || beatSeq <= 1}
+                      onClick={() => emitViewControl(viewMode, viewPolicy, slideSeq, Math.max(1, beatSeq - 1))}
+                      className="rounded-[8px] border border-line bg-card px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:border-ink-3 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ← 上一拍
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canDualViewControl}
+                      onClick={() => emitViewControl(viewMode, viewPolicy, slideSeq, beatSeq + 1)}
+                      className="rounded-[8px] border border-primary bg-primary px-2.5 py-1 text-[12px] font-semibold text-card disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      下一拍 →
+                    </button>
+                  </>
+                )}
+                {stageDualLesson && (
+                  <button
+                    type="button"
+                    onClick={() => setShowStagePlayer((v) => !v)}
+                    className="rounded-[8px] border border-line bg-card px-2.5 py-1 text-[12px] font-semibold text-primary hover:border-primary"
+                  >
+                    {showStagePlayer ? '收起主讲舞台' : '展开主讲舞台'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {stageDualLesson && showStagePlayer && (
+              <DualModeLessonPlayer
+                script={stageDualLesson.script}
+                viewMode={viewMode}
+                onViewModeChange={(nextMode) =>
+                  emitViewControl(nextMode, viewPolicy, slideSeq, beatSeq)
+                }
+                initialSkin={stageDualLesson.defaultSkin}
+                externalSlideSeq={slideSeq}
+                externalBeatSeq={beatSeq}
+                lockNavigation={!canDualViewControl}
+                onStepChange={(nextSlide, nextBeat) =>
+                  emitViewControl(viewMode, viewPolicy, nextSlide, nextBeat)
+                }
+                compact
+              />
+            )}
           </div>
         </div>
       )}
@@ -299,7 +549,7 @@ export function MonitorPage() {
         footer={(
           <>
             <Button onClick={() => setConfirmEnd(false)}>再等等</Button>
-            <Button variant="primary" onClick={endClass}>确认下课</Button>
+            <Button variant="primary" disabled={!isLiveConn} onClick={endClass}>确认下课</Button>
           </>
         )}
       >

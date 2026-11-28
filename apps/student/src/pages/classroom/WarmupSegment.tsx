@@ -10,11 +10,13 @@ export interface WarmupSegmentProps {
   items: WrongBookItemDto[] | null;
   /** 已点「标记已回顾」的错题 id */
   reviewed: number[];
+  /** 教师开启课堂环节同步时隐藏手动跳下一环节按钮 */
+  syncSegments?: boolean;
   onReview(id: number): void;
   onNext(): void;
 }
 
-export function WarmupSegment({ items, reviewed, onReview, onNext }: WarmupSegmentProps) {
+export function WarmupSegment({ items, reviewed, syncSegments = false, onReview, onNext }: WarmupSegmentProps) {
   return (
     <div className="mx-auto max-w-[860px]">
       <div className="mb-3.5 flex items-start gap-2.5 rounded-md bg-gradient-to-r from-violet to-primary p-3.5 text-[13px] leading-6 text-card">
@@ -26,7 +28,7 @@ export function WarmupSegment({ items, reviewed, onReview, onNext }: WarmupSegme
         <Skeleton className="h-40" lines={3} />
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-line bg-card p-8 shadow-card">
-          <EmptyState icon="✓" text="没有待回顾的错题" hint="直接进入新课吧" />
+          <EmptyState icon="✓" text="没有待回顾的错题" hint={syncSegments ? '等待老师统一推进下一环节' : '直接进入新课吧'} />
         </div>
       ) : (
         items.map((w, i) => {
@@ -61,9 +63,13 @@ export function WarmupSegment({ items, reviewed, onReview, onNext }: WarmupSegme
       )}
 
       <div className="mt-4 flex justify-end">
-        <Button variant="primary" className="min-h-touch min-w-[200px]" onClick={onNext}>
-          热身完成,进入新课 →
-        </Button>
+        {syncSegments ? (
+          <span className="text-xs font-semibold text-ink-3">等待老师统一推进下一环节</span>
+        ) : (
+          <Button variant="primary" className="min-h-touch min-w-[200px]" onClick={onNext}>
+            热身完成,进入新课 →
+          </Button>
+        )}
       </div>
     </div>
   );

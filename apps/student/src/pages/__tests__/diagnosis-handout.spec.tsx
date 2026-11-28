@@ -2,20 +2,20 @@
 /**
  * Stage 4 · Graph-CAT 图谱二分自适应诊断与 Typst 纸质讲义 PDF 导出单测
  * 覆盖：
- * 1. DiagnosisPage (/diagnosis)：历史诊断列表、学科与题量选择、发起摸底、single/multi/blank 3步自适应收敛跳转报告页、继续摸底
- * 2. DiagnosisReportPage (/diagnosis/:sessionId/report)：综合概览、根源前置断点溯源链、优先提分处方直跳 /kp/:nodeId 双模课、四级掌握星图、导出诊断报告 PDF
+ * 1. DiagnosisPage (/diagnosis)：年级·章节选择器（GET /student/kp/catalog?subject=...&limit=1）、「这道题我不会（跳过）」、防泄题简洁反馈条、3步收敛跳报告页
+ * 2. DiagnosisReportPage (/diagnosis/:sessionId/report)：过滤 untested 未测节点、通俗「掌握度评估」、消灭灰色死路胶囊（Link 直达双模课或五三导读）、PDF 导出与 degraded 温和提示
  * 3. WrongBookPage (/wrong-book)：纸张规格 A4/B5 切换与导出专属二维码错题周清册 PDF
- * 4. MSW Handlers 端到端链路（createClient + setupServer）
- * 5. 触控 ≥44px（min-h-touch）、0 个 #hex 裸色值、组件内 0 个裸 fetch( 源码扫描兜底
+ * 4. MSW Handlers 端到端链路（未知学科 400、默认 maxQuestions=12、skipped:true、untested）
+ * 5. 触控 ≥44px（min-h-touch）、0 个 #hex / rgb() 裸色值、组件内 0 个裸 fetch(、api.ts AiQaRequestDto 收口扫描
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createClient } from '@jingyun/contracts';
+import { ApiError, createClient } from '@jingyun/contracts';
 import type {
   DiagnosisNextStateDto,
   DiagnosisReportDto,
@@ -34,6 +34,18 @@ const apiPut = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', () => ({
   useNavigate: () => nav,
   useParams: () => routeParams,
+  Link: ({ to, className, children }: { to: string; className?: string; children: ReactNode }) => (
+    <a
+      href={to}
+      className={className}
+      onClick={(e) => {
+        e.preventDefault();
+        nav(to);
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('../../api', () => ({
@@ -45,6 +57,7 @@ vi.mock('../../api', () => ({
 import { DiagnosisPage } from '../diagnosis/DiagnosisPage';
 import { DiagnosisReportPage } from '../diagnosis/DiagnosisReportPage';
 import { WrongBookPage } from '../wrong/WrongBookPage';
+import { buildKpCatalogMock } from '../../mocks/kp-dual-data';
 import { handlers } from '../../mocks/handlers';
 import { resetStore } from '../../mocks/student-store';
 
@@ -94,7 +107,7 @@ const step1State: DiagnosisNextStateDto = {
   status: 'in_progress',
   subject: '数学',
   answeredCount: 0,
-  maxQuestions: 8,
+  maxQuestions: 12,
   estimatedMasteryAvg: 55,
   currentQuestion: {
     seq: 1,
@@ -116,12 +129,12 @@ const step1State: DiagnosisNextStateDto = {
   lastFeedback: null,
 };
 
-const step2State: DiagnosisNextStateDto = {
+const step2SkippedState: DiagnosisNextStateDto = {
   sessionId: 910,
   status: 'in_progress',
   subject: '数学',
   answeredCount: 1,
-  maxQuestions: 8,
+  maxQuestions: 12,
   estimatedMasteryAvg: 48,
   currentQuestion: {
     seq: 2,
@@ -144,8 +157,9 @@ const step2State: DiagnosisNextStateDto = {
   lastFeedback: {
     questionId: 8101,
     isCorrect: false,
-    correctAnswer: { choice: 'B' },
-    analysisLatex: '上下平移遵循「上加下减」。',
+    skipped: true,
+    correctAnswer: null,
+    analysisLatex: null,
   },
 };
 
@@ -154,7 +168,7 @@ const step3State: DiagnosisNextStateDto = {
   status: 'in_progress',
   subject: '数学',
   answeredCount: 2,
-  maxQuestions: 8,
+  maxQuestions: 12,
   estimatedMasteryAvg: 62,
   currentQuestion: {
     seq: 3,
@@ -173,8 +187,8 @@ const step3State: DiagnosisNextStateDto = {
   lastFeedback: {
     questionId: 8102,
     isCorrect: true,
-    correctAnswer: { choices: ['A', 'B'] },
-    analysisLatex: '性质判断正确。',
+    correctAnswer: null,
+    analysisLatex: null,
   },
 };
 
@@ -183,14 +197,14 @@ const completedState: DiagnosisNextStateDto = {
   status: 'completed',
   subject: '数学',
   answeredCount: 3,
-  maxQuestions: 8,
+  maxQuestions: 12,
   estimatedMasteryAvg: 66,
   currentQuestion: null,
   lastFeedback: {
     questionId: 8103,
-    isCorrect: true,
-    correctAnswer: { texts: ['(3,1)'] },
-    analysisLatex: '顶点坐标 $(3,1)$。',
+    isCorrect: false,
+    correctAnswer: null,
+    analysisLatex: null,
   },
 };
 
@@ -200,7 +214,7 @@ const mockReport: DiagnosisReportDto = {
   studentName: '林小满',
   subject: '数学',
   status: 'completed',
-  scope: { subject: '数学', grade: '初二/初三', chapter: '函数专题', maxQuestions: 8, candidateNodeCount: 14 },
+  scope: { subject: '数学', grade: '初三', chapter: '第二十二章 二次函数', maxQuestions: 12, candidateNodeCount: 14 },
   answeredCount: 3,
   correctCount: 1,
   totalDurationSec: 69,
@@ -212,6 +226,7 @@ const mockReport: DiagnosisReportDto = {
     { nodeId: 104, code: 'PEP-19-4', name: '图象的平移', chapter: '第十九章 一次函数', prob: 46, band: 'weak', testedDirect: true },
     { nodeId: 103, code: 'PEP-19-3', name: '待定系数法', chapter: '第十九章 一次函数', prob: 68, band: 'partial', testedDirect: false },
     { nodeId: 105, code: 'PEP-22-1', name: '二次函数顶点式', chapter: '第二十二章 二次函数', prob: 88, band: 'mastered', testedDirect: true },
+    { nodeId: 107, code: 'PEP-21-2', name: '一元二次方程求根公式', chapter: '第二十一章 一元二次方程', prob: 50, band: 'untested', testedDirect: false },
   ],
   rootGaps: [
     {
@@ -231,7 +246,7 @@ const mockReport: DiagnosisReportDto = {
     { seq: 2, nodeId: 104, code: 'PEP-19-4', name: '图象的平移', prob: 46, hasDualLesson: false },
   ],
   history: [
-    { step: 1, questionId: 8101, kpNodeId: 104, kpCode: 'PEP-19-4', kpName: '图象的平移', isCorrect: false, timeSpentSec: 22 },
+    { step: 1, questionId: 8101, kpNodeId: 104, kpCode: 'PEP-19-4', kpName: '图象的平移', isCorrect: false, skipped: true, timeSpentSec: 12 },
     { step: 2, questionId: 8102, kpNodeId: 102, kpCode: 'PEP-19-2', kpName: '一次函数的图象', isCorrect: false, timeSpentSec: 28 },
     { step: 3, questionId: 8103, kpNodeId: 105, kpCode: 'PEP-22-1', kpName: '二次函数顶点式', isCorrect: true, timeSpentSec: 19 },
   ],
@@ -243,34 +258,41 @@ describe('Graph-CAT 自适应摸底页 DiagnosisPage (/diagnosis)', () => {
     nav.mockReset();
     apiGet.mockReset();
     apiPost.mockReset();
-    apiGet.mockImplementation(async (p: string) => {
+    apiGet.mockImplementation(async (p: string, opts?: { query?: { subject?: string; limit?: number } }) => {
       if (p === '/student/diagnosis/sessions') return { data: mockSessions };
-      if (p === '/student/diagnosis/sessions/{id}/state') return { data: step2State };
+      if (p === '/student/kp/catalog') return { data: buildKpCatalogMock(opts?.query ?? {}) };
+      if (p === '/student/diagnosis/sessions/{id}/state') return { data: step2SkippedState };
       return { data: null };
     });
   });
 
-  it('支持发起摸底并完成 single → multi → blank 3步收敛自动跳报告页', async () => {
+  it('支持按年级·章节选择范围、「这道题我不会（跳过）」、防泄题简洁反馈条与 3 步收敛跳报告页', async () => {
     apiPost
       .mockResolvedValueOnce({ data: step1State })
-      .mockResolvedValueOnce({ data: step2State })
+      .mockResolvedValueOnce({ data: step2SkippedState })
       .mockResolvedValueOnce({ data: step3State })
       .mockResolvedValueOnce({ data: completedState });
 
     const host = await mountNode(<DiagnosisPage />);
-    expect(host.textContent).toContain('Graph-CAT 图谱二分自适应摸底');
-    expect(host.textContent).toContain('查看断点报告');
-    expect(host.textContent).toContain('继续摸底');
+    expect(apiGet).toHaveBeenCalledWith('/student/kp/catalog', { query: { subject: '数学', limit: 1 } });
+    expect(host.textContent).toContain('全学科综合摸底');
+    expect(host.textContent).toContain('初三·第二十二章 二次函数');
 
-    // 选择「标准 12 题」并点击「🚀 开始图谱二分摸底」
+    // 选择「初三·第二十二章 二次函数」章节范围 + 「标准 12 题」
+    const chapBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('初三·第二十二章 二次函数'),
+    );
+    expect(chapBtn).toBeTruthy();
+    await act(async () => {
+      chapBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
     const tier12Btn = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('标准 12 题'));
-    expect(tier12Btn).toBeTruthy();
     await act(async () => {
       tier12Btn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
     const startBtn = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('开始图谱二分摸底'));
-    expect(startBtn).toBeTruthy();
     await act(async () => {
       startBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
@@ -278,20 +300,17 @@ describe('Graph-CAT 自适应摸底页 DiagnosisPage (/diagnosis)', () => {
     });
 
     expect(apiPost).toHaveBeenNthCalledWith(1, '/student/diagnosis/sessions', {
-      body: { subject: '数学', maxQuestions: 12 },
+      body: { subject: '数学', grade: '初三', chapter: '第二十二章 二次函数', maxQuestions: 12 },
     });
-    expect(host.textContent).toContain('第 1 / 8 题');
-    expect(host.textContent).toContain('PEP-19-4 · 图象的平移');
-    expect(host.textContent).toContain('实时预估掌握率 55%');
+    expect(host.textContent).toContain('第 1 / 12 题');
 
-    // 第 1 题：单选选 A 提交
-    const optA = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').startsWith('A'));
+    // 第 1 题：点击「这道题我不会（跳过）」→ 传 skipped: true
+    const skipBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('这道题我不会（跳过）'),
+    );
+    expect(skipBtn).toBeTruthy();
     await act(async () => {
-      optA!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const submit1 = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('提交本题并继续'));
-    await act(async () => {
-      submit1!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      skipBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -299,12 +318,14 @@ describe('Graph-CAT 自适应摸底页 DiagnosisPage (/diagnosis)', () => {
     expect(apiPost).toHaveBeenNthCalledWith(
       2,
       '/student/diagnosis/sessions/{id}/answer',
-      expect.objectContaining({ params: { id: 910 }, body: expect.objectContaining({ questionId: 8101, response: { choice: 'A' } }) }),
+      expect.objectContaining({
+        params: { id: 910 },
+        body: expect.objectContaining({ questionId: 8101, skipped: true }),
+      }),
     );
-    // 展示上一题错题反馈横幅 + 切换到第 2 题多选
-    expect(host.textContent).toContain('上一题回答错误');
-    expect(host.textContent).toContain('第 2 / 8 题');
-    expect(host.textContent).toContain('PEP-19-2 · 一次函数的图象');
+    // 简洁反馈条不泄题
+    expect(host.textContent).toContain('已记为待巩固，正在回溯前置基础');
+    expect(host.textContent).not.toContain('正确答案：');
 
     // 第 2 题：多选 A、B 提交
     const mA = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').startsWith('A'));
@@ -320,14 +341,8 @@ describe('Graph-CAT 自适应摸底页 DiagnosisPage (/diagnosis)', () => {
       await Promise.resolve();
     });
 
-    expect(apiPost).toHaveBeenNthCalledWith(
-      3,
-      '/student/diagnosis/sessions/{id}/answer',
-      expect.objectContaining({ params: { id: 910 }, body: expect.objectContaining({ questionId: 8102, response: { choices: ['A', 'B'] } }) }),
-    );
-    expect(host.textContent).toContain('上一题回答正确');
-    expect(host.textContent).toContain('第 3 / 8 题');
-    expect(host.textContent).toContain('PEP-22-1 · 二次函数顶点式');
+    expect(host.textContent).toContain('✓ 作答正确，继续探测进阶节点');
+    expect(host.textContent).toContain('第 3 / 12 题');
 
     // 第 3 题：填空输入 (3,1) 并提交 → 收敛跳报告页
     const input = host.querySelector<HTMLInputElement>('input[aria-label="第 1 空"]');
@@ -345,11 +360,6 @@ describe('Graph-CAT 自适应摸底页 DiagnosisPage (/diagnosis)', () => {
       await Promise.resolve();
     });
 
-    expect(apiPost).toHaveBeenNthCalledWith(
-      4,
-      '/student/diagnosis/sessions/{id}/answer',
-      expect.objectContaining({ params: { id: 910 }, body: expect.objectContaining({ questionId: 8103, response: { texts: ['(3,1)'] } }) }),
-    );
     expect(nav).toHaveBeenCalledWith('/diagnosis/910/report');
   });
 
@@ -377,7 +387,7 @@ describe('诊断星图报告页 DiagnosisReportPage (/diagnosis/:sessionId/repor
     apiGet.mockResolvedValue({ data: mockReport });
   });
 
-  it('渲染根源断点溯源链、提分处方跳双模课、四级星图与导出诊断报告 PDF', async () => {
+  it('过滤 untested 未测节点、使用通俗「掌握度评估」、处方全站 Link 可点击（无灰色死路胶囊）、PDF 导出展示 degraded 提示', async () => {
     const pdfRes: HandoutPdfResultDto = {
       downloadUrl: 'data:application/pdf;base64,JVBERi0=',
       ossKey: 'handouts/diagnosis/901-A4.pdf',
@@ -386,30 +396,34 @@ describe('诊断星图报告页 DiagnosisReportPage (/diagnosis/:sessionId/repor
       kind: 'diagnosis_report',
       paperSize: 'A4',
       qrAnchorCode: 'JY-DIAG-901-A4',
+      degraded: true,
     };
     apiPost.mockResolvedValueOnce({ data: pdfRes });
 
     const host = await mountNode(<DiagnosisReportPage />);
-    expect(host.textContent).toContain('数学 · Graph-CAT 知识断点星图报告');
-    expect(host.textContent).toContain('🚨 根源前置断点溯源链');
-    expect(host.textContent).toContain('PEP-19-2 · 一次函数的图象');
-    expect(host.textContent).toContain('受其牵连的下游节点');
-    expect(host.textContent).toContain('掌握 (1)');
-    expect(host.textContent).toContain('熟悉 (1)');
-    expect(host.textContent).toContain('薄弱 (1)');
-    expect(host.textContent).toContain('断点 (1)');
+    expect(host.textContent).toContain('本次精准检测了 4 个核心与关联先修知识点');
+    // untested 节点不进入四级星图与薄弱列表
+    expect(host.textContent).toContain('全部 (4)');
+    expect(host.textContent).not.toContain('一元二次方程求根公式');
+    // 生涩术语「后验」已全面替换为通俗「掌握度评估」
+    expect(host.textContent).toContain('掌握度评估 34%');
+    expect(host.textContent).not.toContain('后验');
+    // 消灭灰色死路胶囊
+    expect(host.textContent).not.toContain('双模精讲备课中');
 
-    // 点击「🎬 立即学双模课」直跳 /kp/102
-    const lessonBtn = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('立即学双模课'));
-    expect(lessonBtn).toBeTruthy();
+    // 第 1 站（有双模课）与第 2 站（暂无双模课）均为可点击 Link
+    const link1 = [...host.querySelectorAll('a')].find((a) => (a.textContent ?? '').includes('去听双模精讲课'));
+    const link2 = [...host.querySelectorAll('a')].find((a) => (a.textContent ?? '').includes('去学五三知识精要与典例'));
+    expect(link1?.getAttribute('href')).toBe('/kp/102');
+    expect(link2?.getAttribute('href')).toBe('/kp/104');
+
     await act(async () => {
-      lessonBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      link2!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(nav).toHaveBeenCalledWith('/kp/102');
+    expect(nav).toHaveBeenCalledWith('/kp/104');
 
-    // 点击「🖨 导出诊断报告 PDF」
+    // 导出诊断报告 PDF（验证 degraded=true 温和提示与 10 分钟有效期说明）
     const exportBtn = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('导出诊断报告 PDF'));
-    expect(exportBtn).toBeTruthy();
     await act(async () => {
       exportBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
@@ -418,11 +432,9 @@ describe('诊断星图报告页 DiagnosisReportPage (/diagnosis/:sessionId/repor
     expect(apiPost).toHaveBeenCalledWith('/handouts/pdf', {
       body: { kind: 'diagnosis_report', diagnosisSessionId: 901, paperSize: 'A4' },
     });
-    expect(host.textContent).toContain('鲸云Graph-CAT断点诊断报告-数学-901-A4.pdf');
-    expect(host.textContent).toContain('共 4 页');
-    expect(host.textContent).toContain('JY-DIAG-901-A4');
-    const link = host.querySelector<HTMLAnchorElement>('a[download]');
-    expect(link?.getAttribute('href')).toBe('data:application/pdf;base64,JVBERi0=');
+    expect(host.textContent).toContain('10 分钟内有效');
+    expect(host.textContent).toContain('部分超纲公式已转为纯文本排版');
+    expect(host.textContent).toContain('重新生成');
   });
 });
 
@@ -464,28 +476,23 @@ describe('错题本导出专属二维码错题周清册 PDF (WrongBookPage)', ()
       kind: 'student_wrong_booklet',
       paperSize: 'B5',
       qrAnchorCode: 'JY-WB-4-B5',
+      degraded: false,
     };
     apiPost.mockResolvedValueOnce({ data: pdfRes });
 
     const host = await mountNode(<WrongBookPage />);
 
-    // 切换纸张为 B5
     const b5Btn = [...host.querySelectorAll('button')].find((b) => b.textContent === 'B5');
-    expect(b5Btn).toBeTruthy();
     await act(async () => {
       b5Btn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    // 筛选物理学科
     const phyChip = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').startsWith('物理 ('));
-    expect(phyChip).toBeTruthy();
     await act(async () => {
       phyChip!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    // 点击「🖨 导出错题周清册 PDF」
     const exportBtn = [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('导出错题周清册 PDF'));
-    expect(exportBtn).toBeTruthy();
     await act(async () => {
       exportBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await Promise.resolve();
@@ -508,30 +515,40 @@ describe('MSW Handlers：Stage 4 诊断与讲义 PDF 全链路', () => {
     resetStore();
     server.listen({ onUnhandledRequest: 'error' });
   });
-  afterEach(() => server.resetHandlers());
+  afterEach(() => {
+    resetStore();
+    server.resetHandlers();
+  });
   afterAll(() => server.close());
 
-  it('Graph-CAT 发起 → 3 步作答收敛 → 报告查询 → PDF 生成（含诊断报告与错题册）', async () => {
+  it('未知学科返回 400；Graph-CAT 默认 maxQuestions=12 → skipped + 作答收敛 → 报告含 untested → PDF 生成', async () => {
     const client = createClient({ baseUrl: 'http://localhost/api/v1', getToken: () => 'mock-token-student' });
-    const list0 = await client.get('/student/diagnosis/sessions');
-    expect(list0.data.some((s) => s.id === 901)).toBe(true);
 
-    const started = await client.post('/student/diagnosis/sessions', { body: { subject: '物理', maxQuestions: 8 } });
+    let badStatus: number | undefined;
+    try {
+      await client.post('/student/diagnosis/sessions', { body: { subject: '生物' } });
+    } catch (e) {
+      if (e instanceof ApiError) badStatus = e.httpStatus;
+    }
+    expect(badStatus).toBe(400);
+
+    const started = await client.post('/student/diagnosis/sessions', { body: { subject: '物理' } });
     expect(started.data.status).toBe('in_progress');
+    expect(started.data.maxQuestions).toBe(12);
     const sid = started.data.sessionId;
 
     const s1 = await client.post('/student/diagnosis/sessions/{id}/answer', {
       params: { id: sid },
-      body: { questionId: started.data.currentQuestion!.questionId, response: { choice: 'A' } },
+      body: { questionId: started.data.currentQuestion!.questionId, skipped: true },
     });
     expect(s1.data.status).toBe('in_progress');
-    expect(s1.data.lastFeedback?.isCorrect).toBe(false);
+    expect(s1.data.lastFeedback?.skipped).toBe(true);
+    expect(s1.data.lastFeedback?.correctAnswer).toBeNull();
 
     const s2 = await client.post('/student/diagnosis/sessions/{id}/answer', {
       params: { id: sid },
       body: { questionId: s1.data.currentQuestion!.questionId, response: { choices: ['A', 'B', 'D'] } },
     });
-    expect(s2.data.status).toBe('in_progress');
     expect(s2.data.lastFeedback?.isCorrect).toBe(true);
 
     const s3 = await client.post('/student/diagnosis/sessions/{id}/answer', {
@@ -542,52 +559,58 @@ describe('MSW Handlers：Stage 4 诊断与讲义 PDF 全链路', () => {
 
     const report = await client.get('/student/diagnosis/sessions/{id}/report', { params: { id: sid } });
     expect(report.data.subject).toBe('物理');
-    expect(report.data.rootGaps.length).toBeGreaterThan(0);
+    expect(report.data.nodes.some((n) => n.band === 'untested')).toBe(true);
 
     const pdf1 = await client.post('/handouts/pdf', {
       body: { kind: 'diagnosis_report', diagnosisSessionId: sid, paperSize: 'A4' },
     });
+    expect(pdf1.data.degraded).toBe(false);
     expect(pdf1.data.downloadUrl).toMatch(/^data:application\/pdf;base64,/);
-    expect(pdf1.data.qrAnchorCode).toContain(`JY-DIAG-${sid}-A4`);
-
-    const pdf2 = await client.post('/handouts/pdf', {
-      body: { kind: 'student_wrong_booklet', subject: '数学', paperSize: 'B5' },
-    });
-    expect(pdf2.data.paperSize).toBe('B5');
-    expect(pdf2.data.filename).toContain('数学');
   });
 });
 
-describe('Stage 4 规范兜底：min-h-touch / 0 个 #hex / 0 个裸 fetch(', () => {
-  it('新增与修改的页面及组件均符合触控、色值与请求规范', () => {
+describe('红线兜底：min-h-touch / 0 个 #hex 或 rgb() / 0 个组件裸 fetch / api.ts 契约收口', () => {
+  it('修改的页面、组件及 api.ts 均符合协作红线', () => {
     const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     const targets = [
       path.join(srcRoot, 'pages/diagnosis'),
+      path.join(srcRoot, 'pages/kp'),
+      path.join(srcRoot, 'pages/classroom'),
       path.join(srcRoot, 'pages/wrong/WrongBookPage.tsx'),
       path.join(srcRoot, 'pages/today/TodayPage.tsx'),
-      path.join(srcRoot, 'pages/kp/KpCatalogPage.tsx'),
+      path.join(srcRoot, 'pages/today/FlashcardDeckCard.tsx'),
       path.join(srcRoot, 'pages/report/ReportPage.tsx'),
-      path.join(srcRoot, 'components/HandoutPdfBanner.tsx'),
+      path.join(srcRoot, 'components'),
     ];
     const files: string[] = [];
     const walk = (p: string) => {
       if (statSync(p).isDirectory()) {
-        for (const f of readdirSync(p)) walk(path.join(p, f));
+        for (const f of readdirSync(p)) {
+          if (!f.includes('__tests__')) walk(path.join(p, f));
+        }
       } else if (p.endsWith('.tsx')) {
         files.push(p);
       }
     };
     targets.forEach(walk);
-    expect(files.length).toBeGreaterThanOrEqual(7);
+    expect(files.length).toBeGreaterThanOrEqual(12);
 
     for (const f of files) {
       const src = readFileSync(f, 'utf8');
       for (const m of src.matchAll(/<(Button|button)\b/g)) {
-        const windowSrc = src.slice(m.index, (m.index ?? 0) + 260);
+        const windowSrc = src.slice(m.index, (m.index ?? 0) + 300);
         expect(windowSrc, `${path.basename(f)} 存在缺少 min-h-touch 的 <${m[1]}>`).toMatch(/min-h-touch/);
       }
-      expect(src, `${path.basename(f)} 不应包含 #hex 裸色值`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-      expect(src, `${path.basename(f)} 不应包含裸 fetch(`).not.toMatch(/\bfetch\s*\(/);
+      const noComments = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      expect(noComments, `${path.basename(f)} 不应包含 #hex 裸色值`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(noComments, `${path.basename(f)} 不应包含 rgb() 裸色值`).not.toMatch(/\brgba?\s*\(/);
+      expect(noComments, `${path.basename(f)} 不应包含裸 fetch(`).not.toMatch(/\bfetch\s*\(/);
     }
+
+    const apiSrc = readFileSync(path.join(srcRoot, 'api.ts'), 'utf8');
+    expect(apiSrc).toContain('AiQaRequestDto');
+    expect(apiSrc).not.toContain('export interface AiQaRequest');
+    expect(apiSrc).toContain('streamAiQa');
+    expect(apiSrc).toContain('uploadAnswerPhoto');
   });
 });

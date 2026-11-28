@@ -68,3 +68,22 @@ export function formatUsedBy(r: ResourceDto): { text: string; referenced: boolea
   if (r.usedByLessons.length === 0) return { text: '未引用', referenced: false };
   return { text: `引用于:${r.usedByLessons.map((l) => l.lessonTitle).join('、')}`, referenced: true };
 }
+
+/** 后端 ResourceListQueryDto.size 上限为 50;挂载选择器按此分页拉齐全量课件。 */
+export const RESOURCE_LIBRARY_PAGE_SIZE = 50;
+
+export async function collectResourcePages(
+  fetchPage: (page: number, size: number) => Promise<{ items: ResourceDto[]; total: number }>,
+): Promise<ResourceDto[]> {
+  const all: ResourceDto[] = [];
+  let page = 1;
+  let total = Number.POSITIVE_INFINITY;
+  while (all.length < total) {
+    const r = await fetchPage(page, RESOURCE_LIBRARY_PAGE_SIZE);
+    all.push(...r.items);
+    total = r.total;
+    if (r.items.length === 0) break;
+    page += 1;
+  }
+  return all;
+}

@@ -18,4 +18,8 @@ export class OssStorageAdapter implements StorageAdapter {
   presignPut(_ossKey: string, _expiresSec: number): Promise<PresignedPut> {
     throw new Error(OSS_NOT_IMPLEMENTED);
   }
+
+  saveObject(_ossKey: string, _body: Buffer): Promise<void> {
+    throw new Error(OSS_NOT_IMPLEMENTED);
+  }
 }

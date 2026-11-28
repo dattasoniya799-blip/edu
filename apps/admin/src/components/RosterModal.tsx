@@ -51,8 +51,8 @@ export function RosterModal({ course, onClose, onOpenProfile, onChanged }: Roste
       toast(`已将 ${removing.name} 移出本课程`);
       await load(course.id);
       onChanged?.();
-    } catch {
-      toast('移出失败,请重试');
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : '移出失败,请重试', { variant: 'error' });
     } finally {
       setRemoving(null);
     }
@@ -207,8 +207,8 @@ function AddStudentsModal({
       await api.post('/admin/courses/{id}/students', { params: { id: course.id }, body: { studentIds: [...selected] } });
       toast(`已添加 ${selected.size} 名学生入班`);
       await onAdded();
-    } catch {
-      toast('添加失败,请重试');
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : '添加失败,请重试', { variant: 'error' });
     } finally {
       setBusy(false);
     }

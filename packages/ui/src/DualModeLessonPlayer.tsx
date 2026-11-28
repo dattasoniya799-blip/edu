@@ -1,9 +1,19 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import {
+  Component,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import {
   slideSkins,
   type BoardBeatCardDto,
   type ClassroomViewPolicy,
   type DualViewMode,
+  type SlideAnimEmbedDto,
   type SlideBlockDto,
   type SlideGuideStyle,
   type SlideSkin,
@@ -31,6 +41,35 @@ export const SLIDE_SKIN_LABELS: Record<SlideSkin, string> = {
   paper: '暖纸讲义风',
 };
 
+export type LiveLabKind =
+  | 'quadratic'
+  | 'linear'
+  | 'pythagorean'
+  | 'buoyancy'
+  | 'ohm'
+  | 'convex_lens'
+  | 'acid_base_ph';
+
+/**
+ * 显式互动微实验模板注册表(P1-8):
+ * 严禁使用 includes('phys') / includes('math') 模糊猜测;未登记的 templateId 一律降级为节拍步骤卡。
+ */
+export const LIVE_LAB_REGISTRY: Readonly<Record<string, LiveLabKind>> = {
+  'math-quadratic-parabola': 'quadratic',
+  'math-plot-functions': 'quadratic',
+  'math-linear-function': 'linear',
+  'math-pythagorean': 'pythagorean',
+  'phys-buoyancy-archimedes': 'buoyancy',
+  'phys-ohm-circuit': 'ohm',
+  'phys-convex-lens': 'convex_lens',
+  'chem-acid-base-ph': 'acid_base_ph',
+};
+
+export function resolveLiveLabKind(templateId: string): LiveLabKind | null {
+  const key = templateId.trim().toLowerCase();
+  return LIVE_LAB_REGISTRY[key] ?? null;
+}
+
 export interface DualModeLessonPlayerProps {
   script: UnifiedLessonScriptDto;
   viewMode?: DualViewMode;
@@ -38,9 +77,16 @@ export interface DualModeLessonPlayerProps {
   viewPolicy?: ClassroomViewPolicy;
   initialSkin?: SlideSkin;
   onSkinChange?: (skin: SlideSkin) => void;
+  /** 兼容初始/受控页序与拍序 */
   activeSlideSeq?: number;
   activeBeatSeq?: number;
+  /** 课堂受控同步翻页属性(P1-9):外部教师翻页变化时自动同步内部当前页与当前拍 */
+  externalSlideSeq?: number;
+  externalBeatSeq?: number;
+  /** 教师翻页/翻拍时触发回调,供课堂监控端通过 WS 广播 */
   onStepChange?: (slideSeq: number, beatSeq: number) => void;
+  /** 学生处于 follow_teacher 跟随翻页时锁定翻页/切页/连播按钮,顶部提示「跟随老师翻页中」 */
+  lockNavigation?: boolean;
   onSelectPrereq?: (node: { nodeId?: number; code: string; name: string }) => void;
   onAskAi?: (ctx: { slideSeq: number; beatSeq: number; slideTitle: string; narration: string }) => void;
   compact?: boolean;
@@ -157,7 +203,6 @@ export function splitTextWithMarks(
     if (idx < 0) continue;
     let start = idx;
     let end = idx + m.text.length;
-    // 若匹配片段恰好落在 $...$ 数学公式内部，自动向外扩展至完整定界符，避免破坏 KaTeX 渲染
     if (countDollars(text.slice(0, start)) % 2 === 1) {
       const prevDollar = text.lastIndexOf('$', start - 1);
       if (prevDollar >= 0) start = prevDollar;
@@ -197,6 +242,32 @@ export type BoardCircleResult =
   | { mode: 'callout'; snippet: string }
   | null;
 
+function hasBalancedBraces(s: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (s[i] === '{') depth++;
+    else if (s[i] === '}') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
+function wrapBareLatexSnippet(trimmed: string): string {
+  if (trimmed.includes('$') || trimmed.includes('\\(') || trimmed.includes('\\[')) {
+    return trimmed;
+  }
+  if (/(?:\\[a-zA-Z]+|\^|(?<!_)_(?!_))/.test(trimmed) && hasBalancedBraces(trimmed)) {
+    return `$${trimmed}$`;
+  }
+  return trimmed;
+}
+
 export function splitCircleSnippet(bodyLatex: string, snippet?: string | null): BoardCircleResult {
   const trimmed = snippet?.trim();
   if (!trimmed) return null;
@@ -210,7 +281,7 @@ export function splitCircleSnippet(bodyLatex: string, snippet?: string | null): 
       }
     }
   }
-  return { mode: 'callout', snippet: trimmed };
+  return { mode: 'callout', snippet: wrapBareLatexSnippet(trimmed) };
 }
 
 function getTonePalette(
@@ -311,7 +382,6 @@ function getFocusCardStyle(
       color: tokens.ink,
     };
   }
-  // laser (default)
   return {
     backgroundColor: baseBg,
     borderTopWidth: '2px',
@@ -455,6 +525,25 @@ function SlideBlockCard({
   );
 }
 
+// ================= 微实验状态与参数解析(状态提升至播放器顶层保活) =================
+
+interface SlideLabState {
+  syncedTemplateId: string;
+  syncedBeatIdx: number;
+  quadratic: { a: number; h: number; k: number };
+  linear: { k: number; b: number };
+  pythagorean: { a: number; b: number };
+  buoyancy: { depth: number };
+  ohm: { u: number; r: number };
+  convexLens: { u: number };
+  acidBasePh: { vol: number };
+  genericStep: number;
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
 function parseStepNumber(val: string | number | undefined, fallback: number): number {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string') {
@@ -464,86 +553,160 @@ function parseStepNumber(val: string | number | undefined, fallback: number): nu
   return fallback;
 }
 
-function parseMathParams(
+function parseNamedNum(stepVal: string, key: string): number | null {
+  const m = new RegExp(`\\b${key}\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`, 'i').exec(stepVal);
+  return m ? Number(m[1]) : null;
+}
+
+function parseQuadraticParams(
   baseParams: Record<string, unknown> | undefined,
   stepVal: string | number | undefined,
 ): { a: number; h: number; k: number } {
-  const initA = typeof baseParams?.a === 'number' ? baseParams.a : 1;
-  const initH = typeof baseParams?.h === 'number' ? baseParams.h : 0;
-  const initK = typeof baseParams?.k === 'number' ? baseParams.k : 0;
-  let a = initA;
-  let h = initH;
-  let k = initK;
+  let a = typeof baseParams?.a === 'number' ? baseParams.a : 1;
+  let h = typeof baseParams?.h === 'number' ? baseParams.h : 0;
+  let k = typeof baseParams?.k === 'number' ? baseParams.k : 0;
   if (typeof stepVal === 'string') {
-    const ma = /a\s*=\s*(-?\d+(?:\.\d+)?)/.exec(stepVal);
-    const mh = /h\s*=\s*(-?\d+(?:\.\d+)?)/.exec(stepVal);
-    const mk = /k\s*=\s*(-?\d+(?:\.\d+)?)/.exec(stepVal);
-    if (ma) a = Number(ma[1]);
-    if (mh) h = Number(mh[1]);
-    if (mk) k = Number(mk[1]);
-    if (!ma && !mh && !mk) {
+    const ma = parseNamedNum(stepVal, 'a');
+    const mh = parseNamedNum(stepVal, 'h');
+    const mk = parseNamedNum(stepVal, 'k');
+    if (ma !== null) a = ma;
+    if (mh !== null) h = mh;
+    if (mk !== null) k = mk;
+    if (ma === null && mh === null && mk === null) {
       const n = Number(stepVal);
       if (Number.isFinite(n)) h = n;
     }
   } else if (typeof stepVal === 'number' && Number.isFinite(stepVal)) {
-    // 随节拍平滑演示参数变化
-    h = Math.max(-3, Math.min(3, stepVal - 1));
+    h = clamp(stepVal - 1, -3, 3);
   }
-  return { a, h, k };
+  return { a: clamp(a, -2, 2), h: clamp(h, -3, 3), k: clamp(k, -3, 3) };
+}
+
+function parseLinearParams(
+  baseParams: Record<string, unknown> | undefined,
+  stepVal: string | number | undefined,
+): { k: number; b: number } {
+  let k = typeof baseParams?.k === 'number' ? baseParams.k : 1;
+  let b = typeof baseParams?.b === 'number' ? baseParams.b : 1;
+  if (typeof stepVal === 'string') {
+    const mk = parseNamedNum(stepVal, 'k');
+    const mb = parseNamedNum(stepVal, 'b');
+    if (mk !== null) k = mk;
+    if (mb !== null) b = mb;
+  } else if (typeof stepVal === 'number' && Number.isFinite(stepVal)) {
+    b = clamp(stepVal, -4, 4);
+  }
+  return { k: clamp(k, -3, 3), b: clamp(b, -4, 4) };
+}
+
+function parsePythagoreanParams(
+  baseParams: Record<string, unknown> | undefined,
+  stepVal: string | number | undefined,
+): { a: number; b: number } {
+  let a = typeof baseParams?.a === 'number' ? baseParams.a : 3;
+  let b = typeof baseParams?.b === 'number' ? baseParams.b : 4;
+  if (typeof stepVal === 'string') {
+    const ma = parseNamedNum(stepVal, 'a');
+    const mb = parseNamedNum(stepVal, 'b');
+    if (ma !== null) a = ma;
+    if (mb !== null) b = mb;
+  }
+  return { a: clamp(a, 2, 6), b: clamp(b, 2, 8) };
+}
+
+function parseOhmParams(
+  baseParams: Record<string, unknown> | undefined,
+  stepVal: string | number | undefined,
+): { u: number; r: number } {
+  let u =
+    typeof baseParams?.u === 'number'
+      ? baseParams.u
+      : typeof baseParams?.U === 'number'
+        ? baseParams.U
+        : 6;
+  let r =
+    typeof baseParams?.r === 'number'
+      ? baseParams.r
+      : typeof baseParams?.R === 'number'
+        ? baseParams.R
+        : 10;
+  if (typeof stepVal === 'string') {
+    const mu = parseNamedNum(stepVal, 'u');
+    const mr = parseNamedNum(stepVal, 'r');
+    if (mu !== null) u = mu;
+    if (mr !== null) r = mr;
+  }
+  return { u: clamp(u, 1.5, 12), r: clamp(r, 2, 30) };
+}
+
+function buildDefaultLabState(anim: SlideAnimEmbedDto, currentBeatIdx: number): SlideLabState {
+  const stepVal = anim.stepByBeat?.[currentBeatIdx];
+  const baseDepth = typeof anim.params?.h === 'number' ? anim.params.h : 2;
+  const baseLensU = typeof anim.params?.u === 'number' ? anim.params.u : 22;
+  const basePhVol =
+    typeof anim.params?.vol === 'number'
+      ? anim.params.vol
+      : typeof anim.params?.v === 'number'
+        ? anim.params.v
+        : 10;
+  const totalGenericSteps = Math.max(3, anim.stepByBeat?.length ?? 4);
+  return {
+    syncedTemplateId: anim.templateId,
+    syncedBeatIdx: currentBeatIdx,
+    quadratic: parseQuadraticParams(anim.params, stepVal),
+    linear: parseLinearParams(anim.params, stepVal),
+    pythagorean: parsePythagoreanParams(anim.params, stepVal),
+    buoyancy: { depth: clamp(parseStepNumber(stepVal, baseDepth), 0, 10) },
+    ohm: parseOhmParams(anim.params, stepVal),
+    convexLens: {
+      u: clamp(
+        typeof stepVal === 'string' && parseNamedNum(stepVal, 'u') !== null
+          ? (parseNamedNum(stepVal, 'u') ?? baseLensU)
+          : parseStepNumber(stepVal, baseLensU),
+        5,
+        30,
+      ),
+    },
+    acidBasePh: {
+      vol: clamp(
+        typeof stepVal === 'string' && parseNamedNum(stepVal, 'v') !== null
+          ? (parseNamedNum(stepVal, 'v') ?? basePhVol)
+          : parseStepNumber(stepVal, basePhVol),
+        0,
+        40,
+      ),
+    },
+    genericStep: clamp(currentBeatIdx, 0, totalGenericSteps - 1),
+  };
+}
+
+function calcTitrationPh(volMl: number): number {
+  if (Math.abs(volMl - 20) <= 0.15) return 7;
+  if (volMl < 20) {
+    const hConc = (0.1 * (20 - volMl)) / (20 + volMl);
+    return clamp(-Math.log10(Math.max(1e-7, hConc)), 1, 7);
+  }
+  const ohConc = (0.1 * (volMl - 20)) / (20 + volMl);
+  return clamp(14 + Math.log10(Math.max(1e-7, ohConc)), 7, 13);
 }
 
 function LiveLabPanel({
   anim,
-  slideSeq,
-  currentBeatIdx,
+  labState,
+  onPatchLabState,
   tokens,
 }: {
-  anim: NonNullable<UnifiedLessonSlideDto['anim']>;
-  slideSeq: number;
-  currentBeatIdx: number;
+  anim: SlideAnimEmbedDto;
+  labState: SlideLabState;
+  onPatchLabState: (patch: Partial<SlideLabState>) => void;
   tokens: SkinTokens;
 }) {
   const clipId = useId();
-  const tid = anim.templateId.toLowerCase();
-  const stepVal = anim.stepByBeat?.[currentBeatIdx];
+  const labKind = resolveLiveLabKind(anim.templateId);
 
-  const isMathPlot =
-    tid.includes('math') || tid.includes('plot') || tid.includes('func') || tid.includes('parabola');
-  const isBuoyancy =
-    tid.includes('buoyancy') || tid.includes('archimedes') || tid.includes('phys');
-
-  const derivedMath = useMemo(
-    () => parseMathParams(anim.params, stepVal),
-    [anim.params, stepVal],
-  );
-  const derivedDepth = useMemo(() => {
-    const base = typeof anim.params?.h === 'number' ? anim.params.h : 2;
-    return Math.max(0, Math.min(10, parseStepNumber(stepVal, base)));
-  }, [anim.params, stepVal]);
-  const totalGenericSteps = Math.max(3, anim.stepByBeat?.length ?? 4);
-  const derivedGenericIdx = Math.max(
-    0,
-    Math.min(totalGenericSteps - 1, currentBeatIdx),
-  );
-
-  const [mathParams, setMathParams] = useState(derivedMath);
-  const [depth, setDepth] = useState(derivedDepth);
-  const [genericStep, setGenericStep] = useState(derivedGenericIdx);
-
-  useEffect(() => {
-    setMathParams(derivedMath);
-  }, [slideSeq, currentBeatIdx, derivedMath]);
-
-  useEffect(() => {
-    setDepth(derivedDepth);
-  }, [slideSeq, currentBeatIdx, derivedDepth]);
-
-  useEffect(() => {
-    setGenericStep(derivedGenericIdx);
-  }, [slideSeq, currentBeatIdx, derivedGenericIdx]);
-
-  if (isMathPlot) {
-    const { a, h, k } = mathParams;
+  // 1) 二次函数抛物线动态图
+  if (labKind === 'quadratic') {
+    const { a, h, k } = labState.quadratic;
     const pts: string[] = [];
     for (let x = -5; x <= 5.01; x += 0.2) {
       const y = a * (x - h) * (x - h) + k;
@@ -558,13 +721,14 @@ function LiveLabPanel({
       <div
         data-testid="live-lab-panel"
         data-template-id={anim.templateId}
+        data-lab-kind="quadratic"
         className="rounded-md p-3.5"
         style={{
           backgroundColor: tokens.card,
           border: `1.5px solid ${tokens.border}`,
         }}
       >
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold" style={{ color: tokens.accent }}>
             🔬 {anim.title}
           </span>
@@ -620,6 +784,15 @@ function LiveLabPanel({
             y
           </text>
           <g clipPath={`url(#${clipId})`}>
+            <line
+              x1={vx}
+              y1={6}
+              x2={vx}
+              y2={214}
+              stroke={tokens.gold}
+              strokeDasharray="4 3"
+              strokeWidth={1.3}
+            />
             <polyline
               fill="none"
               stroke={tokens.accent}
@@ -628,7 +801,7 @@ function LiveLabPanel({
             />
             <circle cx={vx} cy={vy} r={4.5} fill={tokens.warn} />
             <text
-              x={Math.min(250, Math.max(12, vx + 7))}
+              x={Math.min(246, Math.max(12, vx + 7))}
               y={Math.min(204, Math.max(18, vy - 7))}
               fontSize="11"
               fontWeight="bold"
@@ -649,7 +822,9 @@ function LiveLabPanel({
               max={2}
               step={0.25}
               value={a}
-              onChange={(e) => setMathParams((p) => ({ ...p, a: Number(e.target.value) }))}
+              onChange={(e) =>
+                onPatchLabState({ quadratic: { a: Number(e.target.value), h, k } })
+              }
               className="min-h-touch w-full cursor-pointer"
             />
           </label>
@@ -662,7 +837,9 @@ function LiveLabPanel({
               max={3}
               step={0.5}
               value={h}
-              onChange={(e) => setMathParams((p) => ({ ...p, h: Number(e.target.value) }))}
+              onChange={(e) =>
+                onPatchLabState({ quadratic: { a, h: Number(e.target.value), k } })
+              }
               className="min-h-touch w-full cursor-pointer"
             />
           </label>
@@ -675,7 +852,9 @@ function LiveLabPanel({
               max={3}
               step={0.5}
               value={k}
-              onChange={(e) => setMathParams((p) => ({ ...p, k: Number(e.target.value) }))}
+              onChange={(e) =>
+                onPatchLabState({ quadratic: { a, h, k: Number(e.target.value) } })
+              }
               className="min-h-touch w-full cursor-pointer"
             />
           </label>
@@ -684,17 +863,310 @@ function LiveLabPanel({
     );
   }
 
-  if (isBuoyancy) {
+  // 2) 一次函数 y = kx + b 动态直线图
+  if (labKind === 'linear') {
+    const { k, b } = labState.linear;
+    const x1 = -5.5;
+    const x2 = 5.5;
+    const sx1 = 160 + x1 * 26;
+    const sy1 = 110 - (k * x1 + b) * 20;
+    const sx2 = 160 + x2 * 26;
+    const sy2 = 110 - (k * x2 + b) * 20;
+    const yIntY = 110 - b * 20;
+    const hasXInt = Math.abs(k) >= 0.1;
+    const xIntVal = hasXInt ? -b / k : 0;
+    const xIntX = 160 + xIntVal * 26;
+    const trendLabel = k > 0 ? 'k > 0 递增' : k < 0 ? 'k < 0 递减' : 'k = 0 常函数';
+
+    return (
+      <div
+        data-testid="live-lab-panel"
+        data-template-id={anim.templateId}
+        data-lab-kind="linear"
+        className="rounded-md p-3.5"
+        style={{ backgroundColor: tokens.card, border: `1.5px solid ${tokens.border}` }}
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: tokens.accent }}>
+            📐 {anim.title}
+          </span>
+          <span
+            data-testid="linear-readout"
+            className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: tokens.accentSoft, color: tokens.accent }}
+          >
+            y = {k}x {b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`} · {trendLabel}
+          </span>
+        </div>
+
+        <svg
+          viewBox="0 0 320 220"
+          className="w-full rounded"
+          style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
+          role="img"
+          aria-label={anim.title}
+        >
+          <defs>
+            <clipPath id={clipId}>
+              <rect x="4" y="4" width="312" height="212" />
+            </clipPath>
+          </defs>
+          {[-4, -2, 0, 2, 4].map((gx) => (
+            <line
+              key={`lgx-${gx}`}
+              x1={160 + gx * 26}
+              y1={6}
+              x2={160 + gx * 26}
+              y2={214}
+              stroke={tokens.line}
+              strokeWidth={1}
+            />
+          ))}
+          {[-4, -2, 0, 2, 4].map((gy) => (
+            <line
+              key={`lgy-${gy}`}
+              x1={6}
+              y1={110 - gy * 20}
+              x2={314}
+              y2={110 - gy * 20}
+              stroke={tokens.line}
+              strokeWidth={1}
+            />
+          ))}
+          <line x1="8" y1="110" x2="312" y2="110" stroke={tokens.muted} strokeWidth={1.5} />
+          <line x1="160" y1="8" x2="160" y2="212" stroke={tokens.muted} strokeWidth={1.5} />
+          <g clipPath={`url(#${clipId})`}>
+            <line x1={sx1} y1={sy1} x2={sx2} y2={sy2} stroke={tokens.accent} strokeWidth={2.6} />
+            <circle cx={160} cy={yIntY} r={4.5} fill={tokens.warn} />
+            <text x={166} y={clamp(yIntY - 6, 18, 204)} fontSize="10.5" fontWeight="bold" fill={tokens.warn}>
+              (0, {b})
+            </text>
+            {hasXInt && xIntX >= 10 && xIntX <= 310 && (
+              <g>
+                <circle cx={xIntX} cy={110} r={4} fill={tokens.ok} />
+                <text
+                  x={clamp(xIntX - 18, 10, 260)}
+                  y={126}
+                  fontSize="10"
+                  fontWeight="bold"
+                  fill={tokens.ok}
+                >
+                  ({xIntVal.toFixed(1).replace(/\.0$/, '')}, 0)
+                </text>
+              </g>
+            )}
+          </g>
+        </svg>
+
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>斜率 k = {k}</span>
+            <input
+              type="range"
+              aria-label="斜率 k"
+              min={-3}
+              max={3}
+              step={0.5}
+              value={k}
+              onChange={(e) => onPatchLabState({ linear: { k: Number(e.target.value), b } })}
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>截距 b = {b}</span>
+            <input
+              type="range"
+              aria-label="截距 b"
+              min={-4}
+              max={4}
+              step={0.5}
+              value={b}
+              onChange={(e) => onPatchLabState({ linear: { k, b: Number(e.target.value) } })}
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  // 3) 勾股定理 a² + b² = c² 正方形面积动态验证
+  if (labKind === 'pythagorean') {
+    const { a, b } = labState.pythagorean;
+    const c = Math.hypot(a, b);
+    const a2 = +(a * a).toFixed(2);
+    const b2 = +(b * b).toFixed(2);
+    const c2 = +(a * a + b * b).toFixed(2);
+
+    const scale = 8.5;
+    const x0 = 105;
+    const y0 = 140;
+    const ap = a * scale;
+    const bp = b * scale;
+    const ax = x0;
+    const ay = y0 - ap;
+    const bx = x0 + bp;
+    const by = y0;
+    // 斜边向外法向量 (ap, -bp)
+    const d1x = ax + ap;
+    const d1y = ay - bp;
+    const d2x = bx + ap;
+    const d2y = by - bp;
+
+    return (
+      <div
+        data-testid="live-lab-panel"
+        data-template-id={anim.templateId}
+        data-lab-kind="pythagorean"
+        className="rounded-md p-3.5"
+        style={{ backgroundColor: tokens.card, border: `1.5px solid ${tokens.border}` }}
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: tokens.accent }}>
+            📐 {anim.title}
+          </span>
+          <span
+            data-testid="pythagorean-readout"
+            className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: tokens.okSoft, color: tokens.ok }}
+          >
+            a² + b² = {a2} + {b2} = {c2} = c² (c ≈ {c.toFixed(2)})
+          </span>
+        </div>
+
+        <svg
+          viewBox="0 0 320 220"
+          className="w-full rounded"
+          style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
+          role="img"
+          aria-label="勾股定理面积验证图"
+        >
+          {/* a² 正方形 */}
+          <rect
+            x={x0 - ap}
+            y={y0 - ap}
+            width={ap}
+            height={ap}
+            fill={tokens.accentSoft}
+            stroke={tokens.accent}
+            strokeWidth={1.8}
+          />
+          <text
+            x={x0 - ap / 2}
+            y={y0 - ap / 2 + 4}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="bold"
+            fill={tokens.accent}
+          >
+            a²={a2}
+          </text>
+
+          {/* b² 正方形 */}
+          <rect
+            x={x0}
+            y={y0}
+            width={bp}
+            height={bp}
+            fill={tokens.okSoft}
+            stroke={tokens.ok}
+            strokeWidth={1.8}
+          />
+          <text
+            x={x0 + bp / 2}
+            y={y0 + bp / 2 + 4}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="bold"
+            fill={tokens.ok}
+          >
+            b²={b2}
+          </text>
+
+          {/* c² 斜边正方形 */}
+          <polygon
+            points={`${ax},${ay} ${bx},${by} ${d2x},${d2y} ${d1x},${d1y}`}
+            fill={tokens.warnSoft}
+            stroke={tokens.warn}
+            strokeWidth={1.8}
+          />
+          <text
+            x={(ax + bx + d1x + d2x) / 4}
+            y={(ay + by + d1y + d2y) / 4 + 4}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="bold"
+            fill={tokens.warn}
+          >
+            c²={c2}
+          </text>
+
+          {/* 直角三角形本体与直角符号 */}
+          <polygon
+            points={`${x0},${y0} ${ax},${ay} ${bx},${by}`}
+            fill={tokens.card}
+            stroke={tokens.ink}
+            strokeWidth={2}
+          />
+          <polyline
+            fill="none"
+            stroke={tokens.muted}
+            strokeWidth={1.5}
+            points={`${x0},${y0 - 8} ${x0 + 8},${y0 - 8} ${x0 + 8},${y0}`}
+          />
+        </svg>
+
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>直角边 a = {a}</span>
+            <input
+              type="range"
+              aria-label="直角边 a"
+              min={2}
+              max={6}
+              step={0.5}
+              value={a}
+              onChange={(e) =>
+                onPatchLabState({ pythagorean: { a: Number(e.target.value), b } })
+              }
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>直角边 b = {b}</span>
+            <input
+              type="range"
+              aria-label="直角边 b"
+              min={2}
+              max={8}
+              step={0.5}
+              value={b}
+              onChange={(e) =>
+                onPatchLabState({ pythagorean: { a, b: Number(e.target.value) } })
+              }
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  // 4) 阿基米德浮力浸入深度与排开液重弹簧测力计实验
+  if (labKind === 'buoyancy') {
+    const depth = labState.buoyancy.depth;
     const objectHeight = 5;
+    const gravityG = 12;
     const maxF = 10;
     const currentF = Math.min(depth / objectHeight, 1) * maxF;
-    const waterTopY = 82;
-    const blockHeightPx = 46;
+    const pullF = Math.max(0, gravityG - currentF);
+    const waterTopY = 84;
+    const blockHeightPx = 44;
     const submergedRatio = Math.min(depth / objectHeight, 1);
-    const blockBottomY = waterTopY + (depth / 10) * 86;
+    const blockBottomY = waterTopY + (depth / 10) * 84;
     const blockTopY = blockBottomY - blockHeightPx;
-    const fArrowLen = Math.max(8, (currentF / maxF) * 44);
-    const gArrowLen = 48;
+    const fArrowLen = Math.max(8, (currentF / maxF) * 40);
+    const gArrowLen = 44;
 
     const plotX = (hVal: number) => 28 + (hVal / 10) * 136;
     const plotY = (fVal: number) => 152 - (fVal / 12) * 116;
@@ -703,6 +1175,7 @@ function LiveLabPanel({
       <div
         data-testid="live-lab-panel"
         data-template-id={anim.templateId}
+        data-lab-kind="buoyancy"
         className="rounded-md p-3.5"
         style={{
           backgroundColor: tokens.card,
@@ -718,7 +1191,7 @@ function LiveLabPanel({
             className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
             style={{ backgroundColor: tokens.okSoft, color: tokens.ok }}
           >
-            h = {depth.toFixed(1)} cm · F浮 = {currentF.toFixed(1)} N
+            h = {depth.toFixed(1)} cm · F浮 = {currentF.toFixed(1)} N · 测力计 {pullF.toFixed(1)} N
           </span>
         </div>
 
@@ -728,13 +1201,27 @@ function LiveLabPanel({
             className="w-full rounded"
             style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
             role="img"
-            aria-label="浸深实验杯"
+            aria-label="阿基米德浸深与弹簧测力计实验杯"
           >
+            {/* 顶部弹簧测力计外壳 */}
+            <rect
+              x="66"
+              y="6"
+              width="28"
+              height="26"
+              rx="4"
+              fill={tokens.card}
+              stroke={tokens.accent}
+              strokeWidth={1.5}
+            />
+            <text x="80" y="22" textAnchor="middle" fontSize="8.5" fontWeight="bold" fill={tokens.accent}>
+              {pullF.toFixed(1)}N
+            </text>
             <rect
               x="30"
               y={waterTopY}
               width="100"
-              height="92"
+              height="90"
               fill={tokens.accentSoft}
             />
             <line
@@ -749,7 +1236,7 @@ function LiveLabPanel({
               fill="none"
               stroke={tokens.border}
               strokeWidth={2.5}
-              points="30,36 30,174 130,174 130,36"
+              points="30,38 30,174 130,174 130,38"
             />
             <rect
               x="60"
@@ -761,7 +1248,7 @@ function LiveLabPanel({
               stroke={tokens.gold}
               strokeWidth={2}
             />
-            <line x1="80" y1="12" x2="80" y2={blockTopY} stroke={tokens.muted} strokeWidth={1.5} />
+            <line x1="80" y1="32" x2="80" y2={blockTopY} stroke={tokens.muted} strokeWidth={1.5} />
             {currentF > 0 && (
               <g>
                 <line
@@ -772,7 +1259,13 @@ function LiveLabPanel({
                   stroke={tokens.ok}
                   strokeWidth={2.5}
                 />
-                <text x="42" y={Math.max(24, blockTopY + 14 - fArrowLen)} fontSize="10" fill={tokens.ok} fontWeight="bold">
+                <text
+                  x="38"
+                  y={Math.max(44, blockTopY + 14 - fArrowLen)}
+                  fontSize="10"
+                  fill={tokens.ok}
+                  fontWeight="bold"
+                >
                   F浮
                 </text>
               </g>
@@ -794,8 +1287,8 @@ function LiveLabPanel({
             >
               G
             </text>
-            <text x="12" y="24" fontSize="10" fill={tokens.muted}>
-              浸没 {Math.round(submergedRatio * 100)}%
+            <text x="10" y="186" fontSize="9.5" fill={tokens.muted}>
+              浸没 {Math.round(submergedRatio * 100)}% · G排={currentF.toFixed(1)}N
             </text>
           </svg>
 
@@ -811,7 +1304,7 @@ function LiveLabPanel({
             <text x="10" y="22" fontSize="10" fill={tokens.muted}>
               F浮
             </text>
-            <text x="152" y="168" fontSize="10" fill={tokens.muted}>
+            <text x="148" y="168" fontSize="10" fill={tokens.muted}>
               h/cm
             </text>
             <polyline
@@ -830,7 +1323,7 @@ function LiveLabPanel({
               strokeWidth={1.2}
             />
             <circle cx={plotX(depth)} cy={plotY(currentF)} r={5} fill={tokens.warn} />
-            <text x="38" y="180" fontSize="10" fill={tokens.muted}>
+            <text x="34" y="180" fontSize="10" fill={tokens.muted}>
               0 → 5cm 线性增大，5cm 后恒定
             </text>
           </svg>
@@ -845,7 +1338,7 @@ function LiveLabPanel({
             max={10}
             step={0.5}
             value={depth}
-            onChange={(e) => setDepth(Number(e.target.value))}
+            onChange={(e) => onPatchLabState({ buoyancy: { depth: Number(e.target.value) } })}
             className="min-h-touch w-full cursor-pointer"
           />
         </label>
@@ -853,22 +1346,430 @@ function LiveLabPanel({
     );
   }
 
-  // 通用动态步骤矢量演示台
-  const stages = anim.stepByBeat && anim.stepByBeat.length > 0
-    ? anim.stepByBeat.map((s, idx) => `步骤 ${idx + 1}: ${String(s)}`)
-    : ['初态观察', '建立关系', '定量推演', '结论验证'];
+  // 5) 欧姆定律串联电路 I = U / R 动态电路图
+  if (labKind === 'ohm') {
+    const { u, r } = labState.ohm;
+    const currentI = u / r;
+    const wiperX = 118 + ((r - 2) / 28) * 84;
+
+    return (
+      <div
+        data-testid="live-lab-panel"
+        data-template-id={anim.templateId}
+        data-lab-kind="ohm"
+        className="rounded-md p-3.5"
+        style={{ backgroundColor: tokens.card, border: `1.5px solid ${tokens.border}` }}
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: tokens.accent }}>
+            ⚡ {anim.title}
+          </span>
+          <span
+            data-testid="ohm-readout"
+            className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: tokens.okSoft, color: tokens.ok }}
+          >
+            U = {u.toFixed(1)} V · R = {r} Ω · I = {currentI.toFixed(2)} A
+          </span>
+        </div>
+
+        <svg
+          viewBox="0 0 320 195"
+          className="w-full rounded"
+          style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
+          role="img"
+          aria-label="欧姆定律串联电路图"
+        >
+          {/* 主回路导线 */}
+          <polyline
+            fill="none"
+            stroke={tokens.ink}
+            strokeWidth={2}
+            points="44,68 112,68"
+          />
+          <polyline
+            fill="none"
+            stroke={tokens.ink}
+            strokeWidth={2}
+            points="208,68 276,68 276,158 190,158"
+          />
+          <polyline
+            fill="none"
+            stroke={tokens.ink}
+            strokeWidth={2}
+            points="146,158 44,158 44,68"
+          />
+
+          {/* 并联电压表支路 */}
+          <polyline
+            fill="none"
+            stroke={tokens.accent}
+            strokeWidth={1.6}
+            points="96,68 96,26 144,26"
+          />
+          <polyline
+            fill="none"
+            stroke={tokens.accent}
+            strokeWidth={1.6}
+            points="176,26 224,26 224,68"
+          />
+          <circle cx="160" cy="26" r="16" fill={tokens.card} stroke={tokens.accent} strokeWidth={2} />
+          <text x="160" y="30" textAnchor="middle" fontSize="11" fontWeight="bold" fill={tokens.accent}>
+            V
+          </text>
+          <text x="232" y="29" fontSize="10" fontWeight="bold" fill={tokens.accent}>
+            {u.toFixed(1)}V
+          </text>
+
+          {/* 滑动变阻器/定值电阻 R 与滑片 */}
+          <rect
+            x="112"
+            y="56"
+            width="96"
+            height="24"
+            rx="3"
+            fill={tokens.goldSoft}
+            stroke={tokens.gold}
+            strokeWidth={2}
+          />
+          <text x="160" y="72" textAnchor="middle" fontSize="10.5" fontWeight="bold" fill={tokens.ink}>
+            R = {r} Ω
+          </text>
+          <line x1={wiperX} y1="42" x2={wiperX} y2="55" stroke={tokens.warn} strokeWidth={2.2} />
+          <polygon
+            points={`${wiperX - 4},49 ${wiperX + 4},49 ${wiperX},56`}
+            fill={tokens.warn}
+          />
+
+          {/* 串联电流表 A */}
+          <circle cx="44" cy="112" r="17" fill={tokens.card} stroke={tokens.ok} strokeWidth={2} />
+          <text x="44" y="116" textAnchor="middle" fontSize="11" fontWeight="bold" fill={tokens.ok}>
+            A
+          </text>
+          <text x="67" y="116" fontSize="10.5" fontWeight="bold" fill={tokens.ok}>
+            I = {currentI.toFixed(2)} A
+          </text>
+
+          {/* 电源符号 U */}
+          <line x1="156" y1="144" x2="156" y2="172" stroke={tokens.warn} strokeWidth={2.5} />
+          <line x1="166" y1="150" x2="166" y2="166" stroke={tokens.ink} strokeWidth={3.5} />
+          <line x1="146" y1="158" x2="156" y2="158" stroke={tokens.ink} strokeWidth={2} />
+          <line x1="166" y1="158" x2="190" y2="158" stroke={tokens.ink} strokeWidth={2} />
+          <text x="160" y="186" textAnchor="middle" fontSize="10" fontWeight="bold" fill={tokens.muted}>
+            电源 U = {u.toFixed(1)} V（闭合回路 S）
+          </text>
+        </svg>
+
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>电源电压 U = {u.toFixed(1)} V</span>
+            <input
+              type="range"
+              aria-label="电源电压 U"
+              min={1.5}
+              max={12}
+              step={0.5}
+              value={u}
+              onChange={(e) => onPatchLabState({ ohm: { u: Number(e.target.value), r } })}
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+            <span>接入电阻 R = {r} Ω</span>
+            <input
+              type="range"
+              aria-label="接入电阻 R"
+              min={2}
+              max={30}
+              step={1}
+              value={r}
+              onChange={(e) => onPatchLabState({ ohm: { u, r: Number(e.target.value) } })}
+              className="min-h-touch w-full cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  // 6) 凸透镜物距 u 光路成像规律 (f = 10 cm)
+  if (labKind === 'convex_lens') {
+    const f = 10;
+    const u = labState.convexLens.u;
+    const scale = 4.2;
+    const cx = 160;
+    const cy = 105;
+    const objH = 34;
+    const objX = cx - u * scale;
+    const objTopY = cy - objH;
+
+    const atFocus = Math.abs(u - f) < 0.4;
+    const v = atFocus ? 0 : (u * f) / (u - f);
+    const imgX = cx + v * scale;
+    const mag = atFocus ? 1 : v / u;
+    const imgTopY = cy + mag * objH; // v>0 实像倒立(cy 下方), v<0 虚像正立(cy 上方)
+
+    const nature = atFocus
+      ? 'u = f · 折射光平行不成像'
+      : u > 2 * f
+        ? `倒立缩小实像 (v ≈ ${v.toFixed(1)} cm)`
+        : Math.abs(u - 2 * f) < 0.4
+          ? 'u = 2f · 倒立等大实像'
+          : u > f
+            ? `倒立放大实像 (v ≈ ${v.toFixed(1)} cm)`
+            : `正立放大虚像 (|v| ≈ ${Math.abs(v).toFixed(1)} cm)`;
+
+    return (
+      <div
+        data-testid="live-lab-panel"
+        data-template-id={anim.templateId}
+        data-lab-kind="convex_lens"
+        className="rounded-md p-3.5"
+        style={{ backgroundColor: tokens.card, border: `1.5px solid ${tokens.border}` }}
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: tokens.accent }}>
+            🔍 {anim.title}
+          </span>
+          <span
+            data-testid="lens-readout"
+            className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: tokens.accentSoft, color: tokens.accent }}
+          >
+            u = {u} cm · {nature}
+          </span>
+        </div>
+
+        <svg
+          viewBox="0 0 320 205"
+          className="w-full rounded"
+          style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
+          role="img"
+          aria-label="凸透镜光路成像实验图"
+        >
+          <defs>
+            <clipPath id={clipId}>
+              <rect x="4" y="4" width="312" height="197" />
+            </clipPath>
+          </defs>
+          {/* 主光轴与焦点标记 */}
+          <line x1="8" y1={cy} x2="312" y2={cy} stroke={tokens.muted} strokeWidth={1.4} />
+          {[-2 * f, -f, f, 2 * f].map((mark) => {
+            const mx = cx + mark * scale;
+            const lbl = Math.abs(mark) === f ? 'F' : '2F';
+            return (
+              <g key={`fmark-${mark}`}>
+                <line x1={mx} y1={cy - 4} x2={mx} y2={cy + 4} stroke={tokens.ink} strokeWidth={1.5} />
+                <text x={mx} y={cy + 15} textAnchor="middle" fontSize="9.5" fill={tokens.muted}>
+                  {lbl}
+                </text>
+              </g>
+            );
+          })}
+          {/* 凸透镜 */}
+          <line x1={cx} y1="22" x2={cx} y2="188" stroke={tokens.accent} strokeWidth={2.5} />
+          <polyline fill="none" stroke={tokens.accent} strokeWidth={2} points={`${cx - 5},29 ${cx},21 ${cx + 5},29`} />
+          <polyline fill="none" stroke={tokens.accent} strokeWidth={2} points={`${cx - 5},181 ${cx},189 ${cx + 5},181`} />
+
+          <g clipPath={`url(#${clipId})`}>
+            {/* 物体箭头 */}
+            <line x1={objX} y1={cy} x2={objX} y2={objTopY} stroke={tokens.warn} strokeWidth={2.8} />
+            <polygon points={`${objX - 4},${objTopY + 6} ${objX + 4},${objTopY + 6} ${objX},${objTopY - 2}`} fill={tokens.warn} />
+
+            {/* 平行主光轴光线 → 过右焦点 */}
+            <line x1={objX} y1={objTopY} x2={cx} y2={objTopY} stroke={tokens.gold} strokeWidth={1.5} />
+            {!atFocus && (
+              <>
+                <line
+                  x1={cx}
+                  y1={objTopY}
+                  x2={u > f ? imgX : cx + 140}
+                  y2={u > f ? imgTopY : objTopY + (140 / (f * scale)) * (cy - objTopY)}
+                  stroke={tokens.gold}
+                  strokeWidth={1.5}
+                />
+                {/* 过光心光线 */}
+                <line
+                  x1={objX}
+                  y1={objTopY}
+                  x2={u > f ? imgX : cx + 140}
+                  y2={u > f ? imgTopY : cy + (140 / (u * scale)) * (cy - objTopY)}
+                  stroke={tokens.accent}
+                  strokeWidth={1.5}
+                />
+                {u < f && (
+                  <line
+                    x1={cx}
+                    y1={objTopY}
+                    x2={imgX}
+                    y2={imgTopY}
+                    stroke={tokens.ok}
+                    strokeDasharray="3 3"
+                    strokeWidth={1.4}
+                  />
+                )}
+                {/* 像箭头 */}
+                <line
+                  x1={imgX}
+                  y1={cy}
+                  x2={imgX}
+                  y2={imgTopY}
+                  stroke={tokens.ok}
+                  strokeDasharray={u < f ? '4 3' : undefined}
+                  strokeWidth={2.8}
+                />
+              </>
+            )}
+          </g>
+        </svg>
+
+        <label className="mt-3 flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+          <span>调节物距 u = {u} cm（焦距 f = 10 cm）</span>
+          <input
+            type="range"
+            aria-label="物距 u"
+            min={5}
+            max={30}
+            step={1}
+            value={u}
+            onChange={(e) => onPatchLabState({ convexLens: { u: Number(e.target.value) } })}
+            className="min-h-touch w-full cursor-pointer"
+          />
+        </label>
+      </div>
+    );
+  }
+
+  // 7) 酸碱中和滴定 pH 曲线实验
+  if (labKind === 'acid_base_ph') {
+    const vol = labState.acidBasePh.vol;
+    const phVal = calcTitrationPh(vol);
+    const stateLabel =
+      Math.abs(phVal - 7) < 0.05 ? '恰好中和(中性)' : phVal < 7 ? '酸过量(酸性)' : '碱过量(碱性)';
+
+    const mapX = (v: number) => 34 + (v / 40) * 196;
+    const mapY = (p: number) => 168 - (p / 14) * 142;
+
+    const curvePts: string[] = [];
+    for (let v = 0; v <= 40; v += 0.5) {
+      curvePts.push(`${mapX(v).toFixed(1)},${mapY(calcTitrationPh(v)).toFixed(1)}`);
+    }
+
+    const flaskFill =
+      Math.abs(phVal - 7) < 0.05
+        ? tokens.okSoft
+        : phVal < 7
+          ? tokens.warnSoft
+          : tokens.accentSoft;
+    const flaskStroke =
+      Math.abs(phVal - 7) < 0.05 ? tokens.ok : phVal < 7 ? tokens.warn : tokens.accent;
+
+    return (
+      <div
+        data-testid="live-lab-panel"
+        data-template-id={anim.templateId}
+        data-lab-kind="acid_base_ph"
+        className="rounded-md p-3.5"
+        style={{ backgroundColor: tokens.card, border: `1.5px solid ${tokens.border}` }}
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold" style={{ color: tokens.accent }}>
+            🧪 {anim.title}
+          </span>
+          <span
+            data-testid="ph-readout"
+            className="rounded-pill px-2 py-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: flaskFill, color: flaskStroke }}
+          >
+            V(NaOH) = {vol} mL · pH = {phVal.toFixed(2)} · {stateLabel}
+          </span>
+        </div>
+
+        <svg
+          viewBox="0 0 320 195"
+          className="w-full rounded"
+          style={{ backgroundColor: tokens.bgSub, border: `1px solid ${tokens.line}` }}
+          role="img"
+          aria-label="酸碱中和滴定pH变化曲线"
+        >
+          {/* 坐标轴 */}
+          <line x1="34" y1="18" x2="34" y2="168" stroke={tokens.muted} strokeWidth={1.5} />
+          <line x1="34" y1="168" x2="236" y2="168" stroke={tokens.muted} strokeWidth={1.5} />
+          <text x="12" y="26" fontSize="10" fill={tokens.muted}>
+            pH
+          </text>
+          <text x="184" y="186" fontSize="9.5" fill={tokens.muted}>
+            V(NaOH)/mL
+          </text>
+          {/* pH=7 中性辅助线 */}
+          <line
+            x1="34"
+            y1={mapY(7)}
+            x2="232"
+            y2={mapY(7)}
+            stroke={tokens.ok}
+            strokeDasharray="4 3"
+            strokeWidth={1.2}
+          />
+          <text x="10" y={mapY(7) + 3} fontSize="9.5" fill={tokens.ok} fontWeight="bold">
+            7
+          </text>
+          {/* 滴定曲线与当前点 */}
+          <polyline fill="none" stroke={tokens.accent} strokeWidth={2.4} points={curvePts.join(' ')} />
+          <circle cx={mapX(vol)} cy={mapY(phVal)} r={5} fill={flaskStroke} />
+
+          {/* 右侧锥形瓶溶液状态示意 */}
+          <polygon
+            points="266,58 286,58 304,148 248,148"
+            fill={tokens.card}
+            stroke={tokens.border}
+            strokeWidth={2}
+          />
+          <polygon
+            points="255,112 297,112 303,146 249,146"
+            fill={flaskFill}
+          />
+          <text x="276" y="166" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill={flaskStroke}>
+            {stateLabel.slice(0, 4)}
+          </text>
+        </svg>
+
+        <label className="mt-3 flex flex-col gap-1 text-xs" style={{ color: tokens.muted }}>
+          <span>滴加 NaOH 溶液体积 V = {vol} mL（20 mL 达滴定终点）</span>
+          <input
+            type="range"
+            aria-label="滴加体积 V"
+            min={0}
+            max={40}
+            step={1}
+            value={vol}
+            onChange={(e) => onPatchLabState({ acidBasePh: { vol: Number(e.target.value) } })}
+            className="min-h-touch w-full cursor-pointer"
+          />
+        </label>
+      </div>
+    );
+  }
+
+  // 8) 未知 templateId 安全兜底：节拍参数步骤卡（绝不跨科误渲染）
+  const stages =
+    anim.stepByBeat && anim.stepByBeat.length > 0
+      ? anim.stepByBeat.map((s, idx) => `步骤 ${idx + 1}: ${String(s)}`)
+      : ['初态观察', '建立关系', '定量推演', '结论验证'];
+  const genericStep = clamp(labState.genericStep, 0, Math.max(0, stages.length - 1));
 
   return (
     <div
       data-testid="live-lab-panel"
       data-template-id={anim.templateId}
+      data-lab-kind="step-card"
       className="rounded-md p-3.5"
       style={{
         backgroundColor: tokens.card,
         border: `1.5px solid ${tokens.border}`,
       }}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold" style={{ color: tokens.accent }}>
           🎛 {anim.title}
         </span>
@@ -934,7 +1835,7 @@ function LiveLabPanel({
           max={Math.max(0, stages.length - 1)}
           step={1}
           value={genericStep}
-          onChange={(e) => setGenericStep(Number(e.target.value))}
+          onChange={(e) => onPatchLabState({ genericStep: Number(e.target.value) })}
           className="min-h-touch w-full cursor-pointer"
         />
       </label>
@@ -942,24 +1843,90 @@ function LiveLabPanel({
   );
 }
 
+// ================= 局部错误边界(P1-10):单页剧本数据异常不白屏 =================
+
+interface StageErrorBoundaryProps {
+  resetKey: string;
+  children: ReactNode;
+}
+
+interface StageErrorBoundaryState {
+  error: Error | null;
+}
+
+class LessonStageErrorBoundary extends Component<
+  StageErrorBoundaryProps,
+  StageErrorBoundaryState
+> {
+  state: StageErrorBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): StageErrorBoundaryState {
+    return { error };
+  }
+
+  componentDidUpdate(prevProps: StageErrorBoundaryProps): void {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.error !== null) {
+      this.setState({ error: null });
+    }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    // eslint-disable-next-line no-console
+    console.warn('[DualModeLessonPlayer] 单页剧本渲染降级:', error.message, info.componentStack);
+  }
+
+  private handleRetry = (): void => {
+    this.setState({ error: null });
+  };
+
+  render(): ReactNode {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div
+        role="alert"
+        data-testid="lesson-slide-error-fallback"
+        className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-orange bg-orange-soft p-6 text-center text-ink"
+      >
+        <span className="text-base font-bold text-orange">⚠ 当前页剧本数据异常，已安全降级</span>
+        <p className="max-w-md text-xs leading-relaxed text-ink-2">
+          本页个别内容格式有误，不影响课堂其余页面正常讲解。您可切换至其他页或点击重试。
+        </p>
+        <button
+          type="button"
+          onClick={this.handleRetry}
+          className="min-h-touch rounded-md border border-orange bg-card px-3.5 py-1.5 text-xs font-semibold text-orange transition-colors hover:bg-bg"
+        >
+          重试渲染本页
+        </button>
+      </div>
+    );
+  }
+}
+
 function SlideStage({
   slide,
   skin,
   currentBeatIdx,
+  selectedCheckpointLabel,
+  onSelectCheckpoint,
+  labState,
+  onPatchLabState,
   onSelectPrereq,
 }: {
   slide: UnifiedLessonSlideDto;
   skin: SlideSkin;
   currentBeatIdx: number;
+  selectedCheckpointLabel?: string;
+  onSelectCheckpoint: (label: string) => void;
+  labState?: SlideLabState;
+  onPatchLabState: (patch: Partial<SlideLabState>) => void;
   onSelectPrereq?: DualModeLessonPlayerProps['onSelectPrereq'];
 }) {
   const tokens = slideSkins[skin];
   const currentBeat = slide.beats[currentBeatIdx];
   const guideStyle: SlideGuideStyle = currentBeat?.guideStyle ?? 'laser';
   const revealedBlocks = slide.blocks.filter((b) => b.revealAtBeat <= currentBeatIdx);
-
-  const [selectedBySlide, setSelectedBySlide] = useState<Record<number, string>>({});
-  const selectedLabel = selectedBySlide[slide.seq];
+  const selectedLabel = selectedCheckpointLabel;
 
   const cssVars = {
     '--slide-bg': tokens.bg,
@@ -1048,7 +2015,10 @@ function SlideStage({
                   color: tokens.ink,
                 }}
               >
-                <div className="mb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: tokens.accent }}>
+                <div
+                  className="mb-1 text-[11px] font-bold uppercase tracking-wider"
+                  style={{ color: tokens.accent }}
+                >
                   核心主角公式
                 </div>
                 <div className="text-xl font-bold md:text-2xl">
@@ -1072,6 +2042,10 @@ function SlideStage({
       }
 
       case 'split_live_lab': {
+        const effectiveLab =
+          slide.anim != null
+            ? labState ?? buildDefaultLabState(slide.anim, currentBeatIdx)
+            : undefined;
         return (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-3">
@@ -1086,11 +2060,11 @@ function SlideStage({
               ))}
             </div>
             <div>
-              {slide.anim ? (
+              {slide.anim && effectiveLab ? (
                 <LiveLabPanel
                   anim={slide.anim}
-                  slideSeq={slide.seq}
-                  currentBeatIdx={currentBeatIdx}
+                  labState={effectiveLab}
+                  onPatchLabState={onPatchLabState}
                   tokens={tokens}
                 />
               ) : (
@@ -1328,9 +2302,7 @@ function SlideStage({
                         key={opt.label}
                         type="button"
                         data-checkpoint-option={opt.label}
-                        onClick={() =>
-                          setSelectedBySlide((prev) => ({ ...prev, [slide.seq]: opt.label }))
-                        }
+                        onClick={() => onSelectCheckpoint(opt.label)}
                         className="min-h-touch flex items-center gap-2.5 rounded-md px-3.5 py-2.5 text-left text-sm transition-all"
                         style={{
                           backgroundColor: optBg,
@@ -1404,6 +2376,10 @@ function SlideStage({
           </div>
         );
       }
+
+      default: {
+        throw new Error(`未知母版类型: ${String((slide as { template?: unknown }).template)}`);
+      }
     }
   };
 
@@ -1420,7 +2396,10 @@ function SlideStage({
         border: `1.5px solid ${tokens.border}`,
       }}
     >
-      <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b pb-3" style={{ borderColor: tokens.line }}>
+      <div
+        className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b pb-3"
+        style={{ borderColor: tokens.line }}
+      >
         <div>
           <span
             className="mb-1.5 inline-flex items-center rounded-pill px-2.5 py-0.5 text-[11px] font-bold"
@@ -1437,7 +2416,10 @@ function SlideStage({
             </p>
           )}
         </div>
-        <span className="rounded-pill px-2.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: tokens.bgSub, color: tokens.muted }}>
+        <span
+          className="rounded-pill px-2.5 py-0.5 text-[11px] font-semibold"
+          style={{ backgroundColor: tokens.bgSub, color: tokens.muted }}
+        >
           {SLIDE_SKIN_LABELS[skin]}
         </span>
       </div>
@@ -1480,7 +2462,11 @@ function BoardStage({
         </div>
         <span
           className="rounded-pill px-2.5 py-0.5 text-[11px] font-semibold"
-          style={{ backgroundColor: board.card, color: board.muted, border: `1px solid ${board.gridDot}` }}
+          style={{
+            backgroundColor: board.card,
+            color: board.muted,
+            border: `1px solid ${board.gridDot}`,
+          }}
         >
           AI 演算白板 · 已写 {visibleBeats.length}/{slide.beats.length} 拍
         </span>
@@ -1578,7 +2564,7 @@ function BoardStage({
   );
 }
 
-export function DualModeLessonPlayer({
+function DualModeLessonPlayerInner({
   script,
   viewMode,
   onViewModeChange,
@@ -1587,21 +2573,31 @@ export function DualModeLessonPlayer({
   onSkinChange,
   activeSlideSeq,
   activeBeatSeq,
+  externalSlideSeq,
+  externalBeatSeq,
   onStepChange,
+  lockNavigation = false,
   onSelectPrereq,
   onAskAi,
   compact = false,
   className = '',
 }: DualModeLessonPlayerProps) {
-  const slides = script.slides;
+  const slides = Array.isArray(script?.slides) ? script.slides : [];
   const isFollowTeacher = viewPolicy === 'follow_teacher';
 
-  const initialPos = resolveInitialIndices(slides, activeSlideSeq, activeBeatSeq);
+  const ctrlSlideSeq = externalSlideSeq ?? activeSlideSeq;
+  const ctrlBeatSeq = externalBeatSeq ?? activeBeatSeq;
+
+  const initialPos = resolveInitialIndices(slides, ctrlSlideSeq, ctrlBeatSeq);
   const [slideIdx, setSlideIdx] = useState(initialPos.slideIdx);
   const [beatIdx, setBeatIdx] = useState(initialPos.beatIdx);
   const [internalMode, setInternalMode] = useState<DualViewMode>(viewMode ?? 'split');
-  const [skin, setSkin] = useState<SlideSkin>(initialSkin ?? script.defaultSkin ?? 'academic');
+  const [skin, setSkin] = useState<SlideSkin>(initialSkin ?? script?.defaultSkin ?? 'academic');
   const [isPlaying, setIsPlaying] = useState(false);
+
+  // 提升至播放器顶层的互动状态：确保切白板/分屏/PPT 之间来回切换时 100% 无损保活
+  const [checkpointBySlide, setCheckpointBySlide] = useState<Record<string, string>>({});
+  const [labStateBySlide, setLabStateBySlide] = useState<Record<string, SlideLabState>>({});
 
   // 同步外部受控模式（尤其 follow_teacher 场景）
   useEffect(() => {
@@ -1610,47 +2606,70 @@ export function DualModeLessonPlayer({
 
   // 同步外部皮肤初值
   useEffect(() => {
-    setSkin(initialSkin ?? script.defaultSkin ?? 'academic');
-  }, [initialSkin, script.defaultSkin]);
+    setSkin(initialSkin ?? script?.defaultSkin ?? 'academic');
+  }, [initialSkin, script?.defaultSkin]);
 
-  // 同步外部 activeSlideSeq / activeBeatSeq
+  // 同步外部受控页码与拍序 (externalSlideSeq / externalBeatSeq / activeSlideSeq / activeBeatSeq)
+  // 且当从自由模式切换至 follow_teacher 而外部尚未指定页/拍时，自动归位第 1 页第 1 拍防学生滞留其他页
+  const prevViewPolicyRef = useRef<ClassroomViewPolicy>(viewPolicy);
   useEffect(() => {
-    const next = resolveInitialIndices(slides, activeSlideSeq, activeBeatSeq);
-    if (activeSlideSeq !== undefined) setSlideIdx(next.slideIdx);
-    if (activeBeatSeq !== undefined) setBeatIdx(next.beatIdx);
-  }, [slides, activeSlideSeq, activeBeatSeq]);
+    const enteredFollow =
+      prevViewPolicyRef.current !== 'follow_teacher' && viewPolicy === 'follow_teacher';
+    prevViewPolicyRef.current = viewPolicy;
+
+    if (ctrlSlideSeq === undefined && ctrlBeatSeq === undefined) {
+      if (enteredFollow) {
+        setIsPlaying(false);
+        setSlideIdx(0);
+        setBeatIdx(0);
+      }
+      return;
+    }
+    const next = resolveInitialIndices(slides, ctrlSlideSeq, ctrlBeatSeq);
+    if (ctrlSlideSeq !== undefined || enteredFollow) setSlideIdx(next.slideIdx);
+    if (ctrlBeatSeq !== undefined) setBeatIdx(next.beatIdx);
+    else if (ctrlSlideSeq !== undefined || enteredFollow) setBeatIdx(0);
+  }, [viewPolicy, slides, ctrlSlideSeq, ctrlBeatSeq]);
+
+  // 开启翻页锁定时立即终止自动连播
+  useEffect(() => {
+    if (lockNavigation) setIsPlaying(false);
+  }, [lockNavigation]);
 
   const effectiveMode: DualViewMode =
     isFollowTeacher && viewMode !== undefined ? viewMode : internalMode;
 
   const safeSlideIdx = Math.max(0, Math.min(slideIdx, Math.max(0, slides.length - 1)));
   const currentSlide = slides[safeSlideIdx];
-  const currentBeats = currentSlide?.beats ?? [];
+  const currentBeats = Array.isArray(currentSlide?.beats) ? currentSlide.beats : [];
   const safeBeatIdx = Math.max(0, Math.min(beatIdx, Math.max(0, currentBeats.length - 1)));
   const currentBeat = currentBeats[safeBeatIdx];
 
   const jumpTo = (nextSlideIdx: number, nextBeatIdx: number) => {
+    if (lockNavigation) return;
     setSlideIdx(nextSlideIdx);
     setBeatIdx(nextBeatIdx);
     const targetSlide = slides[nextSlideIdx];
-    const targetBeat = targetSlide?.beats[nextBeatIdx];
+    const targetBeat = targetSlide?.beats?.[nextBeatIdx];
     if (targetSlide && targetBeat) {
       onStepChange?.(targetSlide.seq, targetBeat.seq);
     }
   };
 
   const handleStepBack = () => {
+    if (lockNavigation) return;
     const prev = computeStepBack(slides, safeSlideIdx, safeBeatIdx);
     if (prev) jumpTo(prev.slideIdx, prev.beatIdx);
   };
 
   const handleStepForward = () => {
+    if (lockNavigation) return;
     const next = computeStepForward(slides, safeSlideIdx, safeBeatIdx);
     if (next) jumpTo(next.slideIdx, next.beatIdx);
   };
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || lockNavigation) return;
     const timer = setInterval(() => {
       const next = computeStepForward(slides, safeSlideIdx, safeBeatIdx);
       if (!next) {
@@ -1660,16 +2679,18 @@ export function DualModeLessonPlayer({
       setSlideIdx(next.slideIdx);
       setBeatIdx(next.beatIdx);
       const targetSlide = slides[next.slideIdx];
-      const targetBeat = targetSlide?.beats[next.beatIdx];
+      const targetBeat = targetSlide?.beats?.[next.beatIdx];
       if (targetSlide && targetBeat) {
         onStepChange?.(targetSlide.seq, targetBeat.seq);
       }
     }, 3500);
     return () => clearInterval(timer);
-  }, [isPlaying, slides, safeSlideIdx, safeBeatIdx, onStepChange]);
+  }, [isPlaying, lockNavigation, slides, safeSlideIdx, safeBeatIdx, onStepChange]);
 
-  const canBack = computeStepBack(slides, safeSlideIdx, safeBeatIdx) !== null;
-  const canForward = computeStepForward(slides, safeSlideIdx, safeBeatIdx) !== null;
+  const rawCanBack = computeStepBack(slides, safeSlideIdx, safeBeatIdx) !== null;
+  const rawCanForward = computeStepForward(slides, safeSlideIdx, safeBeatIdx) !== null;
+  const canBack = !lockNavigation && rawCanBack;
+  const canForward = !lockNavigation && rawCanForward;
 
   const handleModeClick = (mode: DualViewMode) => {
     if (isFollowTeacher) return;
@@ -1693,11 +2714,46 @@ export function DualModeLessonPlayer({
     );
   }
 
+  const scriptKey = `${script.kpCode ?? ''}:${script.questionId ?? ''}:${script.title}`;
+  const slideStateKey = `${scriptKey}:${currentSlide.seq}`;
+  const savedSlideLab = labStateBySlide[slideStateKey];
+  const activeSlideLab =
+    currentSlide.anim != null
+      ? savedSlideLab &&
+        savedSlideLab.syncedBeatIdx === safeBeatIdx &&
+        savedSlideLab.syncedTemplateId === currentSlide.anim.templateId
+        ? savedSlideLab
+        : buildDefaultLabState(currentSlide.anim, safeBeatIdx)
+      : undefined;
+
+  const handlePatchCurrentLab = (patch: Partial<SlideLabState>) => {
+    if (!currentSlide.anim) return;
+    setLabStateBySlide((prev) => {
+      const existing = prev[slideStateKey];
+      const base =
+        existing &&
+        existing.syncedBeatIdx === safeBeatIdx &&
+        existing.syncedTemplateId === currentSlide.anim!.templateId
+          ? existing
+          : buildDefaultLabState(currentSlide.anim!, safeBeatIdx);
+      return {
+        ...prev,
+        [slideStateKey]: {
+          ...base,
+          ...patch,
+          syncedTemplateId: currentSlide.anim!.templateId,
+          syncedBeatIdx: safeBeatIdx,
+        },
+      };
+    });
+  };
+
   return (
     <div
       data-testid="dual-mode-lesson-player"
       data-view-mode={effectiveMode}
       data-view-policy={viewPolicy}
+      data-lock-navigation={lockNavigation ? 'true' : 'false'}
       className={`flex flex-col gap-3 rounded-lg border border-line bg-bg text-ink shadow-card ${
         compact ? 'p-3' : 'p-4 md:p-5'
       } ${className}`}
@@ -1713,7 +2769,9 @@ export function DualModeLessonPlayer({
                 <button
                   key={s.seq}
                   type="button"
+                  disabled={lockNavigation}
                   onClick={() => {
+                    if (lockNavigation) return;
                     setIsPlaying(false);
                     jumpTo(idx, 0);
                   }}
@@ -1721,7 +2779,9 @@ export function DualModeLessonPlayer({
                   className={`min-h-touch rounded-pill px-3 py-1 text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-primary text-card shadow-btn-sm'
-                      : 'border border-line bg-bg text-ink-2 hover:text-ink'
+                      : lockNavigation
+                        ? 'cursor-not-allowed border border-line bg-bg text-ink-3'
+                        : 'border border-line bg-bg text-ink-2 hover:text-ink'
                   }`}
                 >
                   第 {idx + 1} 页
@@ -1732,6 +2792,15 @@ export function DualModeLessonPlayer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {lockNavigation && (
+            <span
+              data-testid="lock-navigation-badge"
+              className="inline-flex items-center rounded-pill border border-orange bg-orange-soft px-3 py-1 text-xs font-bold text-orange"
+            >
+              🔒 跟随老师翻页中
+            </span>
+          )}
+
           {isFollowTeacher && (
             <span
               data-testid="follow-teacher-badge"
@@ -1803,26 +2872,34 @@ export function DualModeLessonPlayer({
         </div>
       </header>
 
-      {/* 二、主舞台（PPT / 分屏 / AI 演算白板同源共享同一页与同一拍） */}
-      <main
-        className={
-          effectiveMode === 'split'
-            ? 'grid grid-cols-1 items-start gap-4 lg:grid-cols-2'
-            : 'grid grid-cols-1 gap-4'
-        }
-      >
-        {(effectiveMode === 'ppt' || effectiveMode === 'split') && (
-          <SlideStage
-            slide={currentSlide}
-            skin={skin}
-            currentBeatIdx={safeBeatIdx}
-            onSelectPrereq={onSelectPrereq}
-          />
-        )}
-        {(effectiveMode === 'board' || effectiveMode === 'split') && (
-          <BoardStage slide={currentSlide} currentBeatIdx={safeBeatIdx} />
-        )}
-      </main>
+      {/* 二、主舞台（PPT / 分屏 / AI 演算白板同源共享同一页与同一拍，局部错误边界护航） */}
+      <LessonStageErrorBoundary resetKey={`${currentSlide.seq}-${safeBeatIdx}-${effectiveMode}`}>
+        <main
+          className={
+            effectiveMode === 'split'
+              ? 'grid grid-cols-1 items-start gap-4 lg:grid-cols-2'
+              : 'grid grid-cols-1 gap-4'
+          }
+        >
+          {(effectiveMode === 'ppt' || effectiveMode === 'split') && (
+            <SlideStage
+              slide={currentSlide}
+              skin={skin}
+              currentBeatIdx={safeBeatIdx}
+              selectedCheckpointLabel={checkpointBySlide[slideStateKey]}
+              onSelectCheckpoint={(lbl) =>
+                setCheckpointBySlide((prev) => ({ ...prev, [slideStateKey]: lbl }))
+              }
+              labState={activeSlideLab}
+              onPatchLabState={handlePatchCurrentLab}
+              onSelectPrereq={onSelectPrereq}
+            />
+          )}
+          {(effectiveMode === 'board' || effectiveMode === 'split') && (
+            <BoardStage slide={currentSlide} currentBeatIdx={safeBeatIdx} />
+          )}
+        </main>
+      </LessonStageErrorBoundary>
 
       {/* 三、底部共享语音时间轴与交互栏 */}
       <footer className="flex flex-col gap-3 rounded-lg border border-line bg-card p-3 md:flex-row md:items-center md:justify-between">
@@ -1836,9 +2913,9 @@ export function DualModeLessonPlayer({
               {safeSlideIdx + 1} / {slides.length} 页
             </span>
           </div>
-          <p data-testid="lesson-narration" className="text-sm leading-relaxed text-ink">
-            {currentBeat?.narration ?? '当前页暂无旁白'}
-          </p>
+          <div data-testid="lesson-narration" className="text-sm leading-relaxed text-ink">
+            {currentBeat?.narration ? <TexText src={currentBeat.narration} /> : '当前页暂无旁白'}
+          </div>
           {currentBeats.length > 0 && (
             <div className="flex gap-1" aria-hidden="true">
               {currentBeats.map((b, idx) => (
@@ -1872,14 +2949,19 @@ export function DualModeLessonPlayer({
 
           <button
             type="button"
-            disabled={!canForward && !isPlaying}
-            onClick={() => setIsPlaying((p) => !p)}
+            disabled={lockNavigation || (!canForward && !isPlaying)}
+            onClick={() => {
+              if (lockNavigation) return;
+              setIsPlaying((p) => !p);
+            }}
             className={`min-h-touch rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors ${
-              isPlaying
-                ? 'border-orange bg-orange-soft text-orange'
-                : canForward
-                  ? 'border-primary bg-primary-soft text-primary'
-                  : 'cursor-not-allowed border-line bg-bg text-ink-3'
+              lockNavigation
+                ? 'cursor-not-allowed border-line bg-bg text-ink-3'
+                : isPlaying
+                  ? 'border-orange bg-orange-soft text-orange'
+                  : canForward
+                    ? 'border-primary bg-primary-soft text-primary'
+                    : 'cursor-not-allowed border-line bg-bg text-ink-3'
             }`}
           >
             {isPlaying ? '⏸ 暂停' : '▶ 自动连播'}
@@ -1921,5 +3003,14 @@ export function DualModeLessonPlayer({
         </div>
       </footer>
     </div>
+  );
+}
+
+export function DualModeLessonPlayer(props: DualModeLessonPlayerProps) {
+  const resetKey = `${props.script?.title ?? ''}-${props.externalSlideSeq ?? props.activeSlideSeq ?? 0}`;
+  return (
+    <LessonStageErrorBoundary resetKey={resetKey}>
+      <DualModeLessonPlayerInner {...props} />
+    </LessonStageErrorBoundary>
   );
 }

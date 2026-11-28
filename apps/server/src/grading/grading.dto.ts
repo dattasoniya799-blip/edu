@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import type { ErrorCause } from '@jingyun/contracts';
 
 export const GRADING_ERROR_CAUSES = [
@@ -12,7 +12,9 @@ export const GRADING_ERROR_CAUSES = [
 export class ReviewDto {
   @IsNumber() finalScore: number;
   @IsOptional() @IsString() @MaxLength(500) comment?: string;
-  @IsOptional() @IsIn(GRADING_ERROR_CAUSES) errorCause?: ErrorCause;
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsIn(GRADING_ERROR_CAUSES)
+  errorCause?: ErrorCause | null;
 }
 
 /** GET /grading/assignments/:id/answers?status= */

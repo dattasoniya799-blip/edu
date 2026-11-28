@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # =============================================================================
 # 鲸云AI教育平台 · 前端三端(student/admin/teacher)+ nginx 生产镜像 —— D3(2026-08-31 npm workspaces)
 #

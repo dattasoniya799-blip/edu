@@ -4,16 +4,22 @@ import type { CourseDto, TeacherDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
 import { api } from '../api';
 import { CourseFormModal } from '../components/CourseFormModal';
+import { Pager } from '../components/Pager';
 import { RosterModal } from '../components/RosterModal';
 import { StudentProfileModal } from '../components/StudentProfileModal';
 import { formatDateCn, formatRate } from '../lib/format';
 import { CLASS_TYPE_LABEL, CLASS_TYPE_TONE } from '../lib/labels';
 import { PageHead } from './Shell';
 
+const SIZE = 12;
+
 export function Courses() {
   const [courses, setCourses] = useState<CourseDto[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [teachers, setTeachers] = useState<TeacherDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editCourse, setEditCourse] = useState<CourseDto | null>(null); // 编辑课程(含调总讲次数 = 追加/缩减讲次)
   const [rosterCourse, setRosterCourse] = useState<CourseDto | null>(null);
@@ -22,34 +28,58 @@ export function Courses() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const r = await api.get('/admin/courses', { query: { page: 1, size: 50 } });
+      const r = await api.get('/admin/courses', { query: { page, size: SIZE } });
       setCourses(r.data.items as CourseDto[]); // openapi 里 Course.status 为宽松 string,这里收敛为 DTO
+      setTotal(r.data.total);
     } catch {
-      toast('课程列表加载失败');
+      setCourses([]);
+      setTotal(0);
+      setLoadError(true);
+      toast('课程列表加载失败', { variant: 'error' });
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [page, toast]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    api.get('/admin/teachers', { query: { page: 1, size: 50 } })
-      .then((r) => setTeachers(r.data.items))
-      .catch(() => undefined);
+    (async () => {
+      const all: TeacherDto[] = [];
+      let p = 1;
+      let t = Number.POSITIVE_INFINITY;
+      while (all.length < t) {
+        const r = await api.get('/admin/teachers', { query: { page: p, size: 50 } });
+        all.push(...r.data.items);
+        t = r.data.total;
+        if (r.data.items.length === 0) break;
+        p += 1;
+      }
+      setTeachers(all);
+    })().catch(() => undefined);
   }, []);
 
   return (
     <div>
       <PageHead
         title="课程与班级"
-        sub="支持班课 / 一对一 / 一对三 · 课程是排课、课堂与学情统计的基本单位"
+        sub={`共 ${total} 门课程 · 支持班课 / 一对一 / 一对三 · 课程是排课、课堂与学情统计的基本单位`}
         actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>+ 新建课程</Button>}
       />
       {loading ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[196px] w-full !rounded-lg" />)}
         </div>
+      ) : loadError ? (
+        <Card>
+          <EmptyState
+            icon="⚠"
+            text="课程列表加载失败"
+            hint="可能是网络波动,请重试"
+            action={<Button variant="primary" onClick={() => void load()}>重新加载</Button>}
+          />
+        </Card>
       ) : courses.length === 0 ? (
         <Card>
           <EmptyState
@@ -99,6 +129,11 @@ export function Courses() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {!loading && !loadError && total > 0 && (
+        <div className="mt-4 rounded-lg border border-line bg-card shadow-card">
+          <Pager page={page} size={SIZE} total={total} onChange={setPage} />
         </div>
       )}
 

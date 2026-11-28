@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { CoursewareOutlinePageDto, CoursewareStyleInput } from '@jingyun/contracts';
 import { BizException, ERR_COURSEWARE_OUTLINE_INVALID } from '../ai.codes';
 import { loadAiConfigJson, loadAiConfigText } from '../config-loader';
-import { LlmGatewayService } from '../llm/llm-gateway.service';
+import { LlmGatewayService, stripReasoningTraces } from '../llm/llm-gateway.service';
 import { MOCK_IMAGE_PROVIDER_NAME } from '../llm/providers/mock-image.provider';
 import { ENV_MODEL } from '../llm/providers/openai-compatible.provider';
 import { RouteTableService } from '../llm/route-table.service';
@@ -158,9 +158,9 @@ export class CoursewareOutlineService {
     );
   }
 
-  /** 容忍模型输出包了 markdown 代码块/前后杂文本的情况,提取首个 JSON 对象(同预批口径) */
+  /** 容忍模型输出包了 <think> 思考块 / markdown 代码块 / 前后杂文本的情况,提取首个 JSON 对象(同预批口径) */
   private parseStrictJson(text: string): unknown {
-    const trimmed = text.trim();
+    const trimmed = stripReasoningTraces(text).trim();
     try {
       return JSON.parse(trimmed);
     } catch {

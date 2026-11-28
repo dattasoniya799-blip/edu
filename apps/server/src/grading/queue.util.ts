@@ -9,10 +9,14 @@ import type { ConnectionOptions } from 'bullmq';
  */
 export function bullConnection(cfg: ConfigService): ConnectionOptions {
   const url = new URL(cfg.get<string>('REDIS_URL', 'redis://127.0.0.1:6379'));
+  const dbMatch = /^\/(\d+)$/.exec(url.pathname);
   return {
     host: url.hostname,
     port: Number(url.port || 6379),
-    ...(url.password ? { password: url.password } : {}),
+    ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
+    ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
+    ...(dbMatch ? { db: Number(dbMatch[1]) } : {}),
+    ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
     maxRetriesPerRequest: null,
   };
 }

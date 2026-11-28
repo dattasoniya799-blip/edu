@@ -1,7 +1,7 @@
 /**
  * Graph-CAT 图谱二分自适应知识诊断页（/diagnosis）
- * - 发起面板：学科（数学 / 物理 / 化学）+ 题量档位（极速 8 题 / 标准 12 题）+ 历史诊断记录
- * - 自适应答题面板：进度条、当前探测知识点胶囊、实时预估掌握率、上一题即时反馈横幅、单选/多选/填空作答、收敛跳报告页
+ * - 发起面板：学科（数学 / 物理 / 化学）+ 摸底范围（全学科综合摸底 / 年级·章节）+ 题量档位 + 历史诊断记录
+ * - 自适应答题面板：进度条、当前探测知识点胶囊、实时预估掌握率、防泄题简洁反馈条、「这道题我不会（跳过）」与提交作答
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,7 +10,6 @@ import type {
   DiagnosisNextStateDto,
   DiagnosisQuestionView,
   DiagnosisSessionSummaryDto,
-  QuestionAnswer,
 } from '@jingyun/contracts';
 import {
   Button,
@@ -24,7 +23,7 @@ import {
   TexText,
   useToast,
 } from '@jingyun/ui';
-import { api, errorMessage, resolveFigureSrc } from '../../api';
+import { api, errorMessage, resolveFigureSrc, type GetData } from '../../api';
 
 const SUBJECTS = ['数学', '物理', '化学'] as const;
 
@@ -40,11 +39,11 @@ const TYPE_LABEL: Record<string, string> = {
   solution: '解答题',
 };
 
-function formatCorrectAnswer(ans: QuestionAnswer): string {
-  if ('choice' in ans) return ans.choice;
-  if ('choices' in ans) return [...ans.choices].sort().join(', ');
-  if ('texts' in ans) return ans.texts.join('; ');
-  return ans.referenceLatex;
+type CatalogChapterOption = NonNullable<GetData<'/student/kp/catalog'>['chapters']>[number];
+
+interface SelectedChapterScope {
+  grade: string | null;
+  chapter: string;
 }
 
 function isResponseReady(q: DiagnosisQuestionView, r: AnswerResponse | null): boolean {
@@ -67,6 +66,9 @@ export function DiagnosisPage() {
 
   // 发起与历史列表状态
   const [subject, setSubject] = useState<string>('数学');
+  const [chapters, setChapters] = useState<CatalogChapterOption[]>([]);
+  const [gradeFilter, setGradeFilter] = useState<string>('');
+  const [selectedScope, setSelectedScope] = useState<SelectedChapterScope | null>(null);
   const [maxQuestions, setMaxQuestions] = useState<number>(8);
   const [sessions, setSessions] = useState<DiagnosisSessionSummaryDto[] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -87,7 +89,7 @@ export function DiagnosisPage() {
     setHistoryError(null);
     api.get('/student/diagnosis/sessions')
       .then((r) => {
-        if (alive) setSessions(r.data);
+        if (alive) setSessions(r?.data ?? []);
       })
       .catch((e) => {
         if (alive) setHistoryError(errorMessage(e, '历史诊断记录加载失败，请重试'));
@@ -95,12 +97,50 @@ export function DiagnosisPage() {
     return () => { alive = false; };
   }, [activeState, historyReload]);
 
+  // 切换学科时拉取该学科章节列表（limit=1 仅取目录聚合元数据）
+  useEffect(() => {
+    if (activeState) return;
+    let alive = true;
+    setChapters([]);
+    api.get('/student/kp/catalog', { query: { subject, limit: 1 } })
+      .then((r) => {
+        if (!alive) return;
+        const list = Array.isArray(r?.data?.chapters) ? r.data.chapters : [];
+        setChapters(list);
+      })
+      .catch(() => {
+        if (alive) setChapters([]);
+      });
+    return () => { alive = false; };
+  }, [subject, activeState]);
+
+  const scopeGrades = useMemo(
+    () => [...new Set(chapters.map((c) => c.grade).filter((g): g is string => !!g))],
+    [chapters],
+  );
+
+  const visibleChapters = useMemo(
+    () => (gradeFilter ? chapters.filter((c) => c.grade === gradeFilter) : chapters),
+    [chapters, gradeFilter],
+  );
+
+  const selectSubject = (nextSubject: string) => {
+    setSubject(nextSubject);
+    setGradeFilter('');
+    setSelectedScope(null);
+  };
+
   const handleStart = async () => {
     if (starting) return;
     setStarting(true);
     try {
       const r = await api.post('/student/diagnosis/sessions', {
-        body: { subject, maxQuestions },
+        body: {
+          subject,
+          ...(selectedScope?.grade ? { grade: selectedScope.grade } : {}),
+          ...(selectedScope?.chapter ? { chapter: selectedScope.chapter } : {}),
+          maxQuestions,
+        },
       });
       if (r.data.status === 'completed' || !r.data.currentQuestion) {
         navigate(`/diagnosis/${r.data.sessionId}/report`);
@@ -141,6 +181,17 @@ export function DiagnosisPage() {
     [currentQ, draft],
   );
 
+  const advanceDiagnosis = (next: DiagnosisNextStateDto) => {
+    if (next.status === 'completed' || !next.currentQuestion) {
+      toast('Graph-CAT 自适应诊断已收敛，正在生成断点星图报告', { variant: 'success' });
+      navigate(`/diagnosis/${next.sessionId}/report`);
+      return;
+    }
+    setActiveState(next);
+    setDraft(null);
+    questionStartRef.current = Date.now();
+  };
+
   const handleSubmitAnswer = async () => {
     if (!activeState || !currentQ || !draft || !canSubmit || submitting) return;
     setSubmitting(true);
@@ -154,17 +205,30 @@ export function DiagnosisPage() {
           timeSpentSec,
         },
       });
-      const next = r.data;
-      if (next.status === 'completed' || !next.currentQuestion) {
-        toast('Graph-CAT 自适应诊断已收敛，正在生成断点星图报告', { variant: 'success' });
-        navigate(`/diagnosis/${next.sessionId}/report`);
-        return;
-      }
-      setActiveState(next);
-      setDraft(null);
-      questionStartRef.current = Date.now();
+      advanceDiagnosis(r.data);
     } catch (e) {
       toast(errorMessage(e, '提交本题失败，请重试'), { variant: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSkipQuestion = async () => {
+    if (!activeState || !currentQ || submitting) return;
+    setSubmitting(true);
+    const timeSpentSec = Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000));
+    try {
+      const r = await api.post('/student/diagnosis/sessions/{id}/answer', {
+        params: { id: activeState.sessionId },
+        body: {
+          questionId: currentQ.questionId,
+          skipped: true,
+          timeSpentSec,
+        },
+      });
+      advanceDiagnosis(r.data);
+    } catch (e) {
+      toast(errorMessage(e, '跳过本题失败，请重试'), { variant: 'error' });
     } finally {
       setSubmitting(false);
     }
@@ -231,32 +295,23 @@ export function DiagnosisPage() {
           <ProgressBar value={pct} />
         </div>
 
-        {/* 上一题即时对错反馈横幅 */}
+        {/* 上一题状态反馈横幅（防作弊：诊断作答中不展示标准答案与解析） */}
         {fb && (
           <div
             role="status"
-            className={`rounded-lg border px-4 py-3 text-[13px] leading-6 ${
+            className={`rounded-lg border px-4 py-3 text-[13px] font-bold leading-6 ${
               fb.isCorrect
                 ? 'border-green/40 bg-green-soft text-green'
-                : 'border-red/40 bg-red-soft text-ink'
+                : fb.skipped
+                  ? 'border-orange/40 bg-orange-soft text-orange'
+                  : 'border-red/40 bg-red-soft text-red'
             }`}
           >
-            {fb.isCorrect ? (
-              <div className="font-bold">✓ 上一题回答正确！系统已沿《53》图谱提升关联前置节点掌握度并切换高一阶探测点。</div>
-            ) : (
-              <div>
-                <div className="font-bold text-red">
-                  ✕ 上一题回答错误 · 正确答案：<TexText src={formatCorrectAnswer(fb.correctAnswer)} />
-                </div>
-                {fb.analysisLatex && (
-                  <div className="mt-1 text-ink-2">
-                    <span className="font-semibold text-ink">简析：</span>
-                    <TexText src={fb.analysisLatex} />
-                  </div>
-                )}
-                <div className="mt-1 text-xs text-red">系统已自动沿前置依赖边回溯，定位根源断点…</div>
-              </div>
-            )}
+            {fb.isCorrect
+              ? '✓ 作答正确，继续探测进阶节点'
+              : fb.skipped
+                ? '已记为待巩固，正在回溯前置基础'
+                : '✗ 已记录薄弱信号，系统正在追踪前置基础'}
           </div>
         )}
 
@@ -343,19 +398,29 @@ export function DiagnosisPage() {
             )}
           </div>
 
-          <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-xs text-ink-3">
-              图谱二分探测会根据本题正误动态收束范围，达到置信阈值即提前生成报告
+              不确定答案时请直接点「这道题我不会」，避免盲猜掩盖真实薄弱点
             </span>
-            <Button
-              variant="primary"
-              className="min-h-touch shrink-0"
-              disabled={!canSubmit || submitting}
-              loading={submitting}
-              onClick={handleSubmitAnswer}
-            >
-              提交本题并继续
-            </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="secondary"
+                className="min-h-touch shrink-0"
+                disabled={submitting}
+                onClick={() => void handleSkipQuestion()}
+              >
+                这道题我不会（跳过）
+              </Button>
+              <Button
+                variant="primary"
+                className="min-h-touch shrink-0"
+                disabled={!canSubmit || submitting}
+                loading={submitting}
+                onClick={() => void handleSubmitAnswer()}
+              >
+                提交本题并继续
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -363,13 +428,17 @@ export function DiagnosisPage() {
   }
 
   // ---------------- 发起面板 + 历史记录 ----------------
+  const selectedScopeText = selectedScope
+    ? `${selectedScope.grade ? `${selectedScope.grade}·` : ''}${selectedScope.chapter}`
+    : '全学科综合摸底';
+
   return (
     <div className="mx-auto flex max-w-[980px] flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[21px] font-extrabold text-ink">🧭 Graph-CAT 图谱二分自适应摸底</h2>
           <p className="mt-1 text-[13px] text-ink-2">
-            基于《53》知识点前置依赖网络与 BKT 后验传播，8~12 分钟精准溯源根源薄弱断点并开具提分学习处方
+            依托《53》知识点先修依赖图谱动态追根溯源，8~12 分钟精准定位根源薄弱基础并开具提分学习处方
           </p>
         </div>
       </div>
@@ -387,7 +456,7 @@ export function DiagnosisPage() {
                     key={s}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSubject(s)}
+                    onClick={() => selectSubject(s)}
                     className={`min-h-touch rounded-pill border-[1.5px] px-5 text-[13.5px] font-semibold transition-all ${
                       active
                         ? 'border-primary bg-primary text-card shadow-btn-sm'
@@ -395,6 +464,86 @@ export function DiagnosisPage() {
                     }`}
                   >
                     {s}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 年级与章节范围选择器 */}
+          <div>
+            <div className="mb-2 text-xs font-bold text-ink-2">选择摸底范围（全学科或指定年级·章节）</div>
+
+            {scopeGrades.length > 1 && (
+              <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-ink-3">年级筛选：</span>
+                <button
+                  type="button"
+                  aria-pressed={gradeFilter === ''}
+                  onClick={() => setGradeFilter('')}
+                  className={`min-h-touch rounded-pill border-[1.5px] px-3.5 text-xs font-semibold transition-all ${
+                    gradeFilter === ''
+                      ? 'border-primary bg-primary text-card shadow-btn-sm'
+                      : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                  }`}
+                >
+                  全部年级
+                </button>
+                {scopeGrades.map((g) => {
+                  const active = gradeFilter === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setGradeFilter(active ? '' : g)}
+                      className={`min-h-touch rounded-pill border-[1.5px] px-3.5 text-xs font-semibold transition-all ${
+                        active
+                          ? 'border-primary bg-primary text-card shadow-btn-sm'
+                          : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={selectedScope === null}
+                onClick={() => setSelectedScope(null)}
+                className={`min-h-touch rounded-pill border-[1.5px] px-4 text-xs font-semibold transition-all ${
+                  selectedScope === null
+                    ? 'border-primary bg-primary text-card shadow-btn-sm'
+                    : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                }`}
+              >
+                全学科综合摸底
+              </button>
+              {visibleChapters.map((c) => {
+                const key = `${c.grade ?? ''}||${c.chapter}`;
+                const active =
+                  selectedScope?.chapter === c.chapter
+                  && (selectedScope.grade ?? null) === (c.grade ?? null);
+                const label = c.grade ? `${c.grade}·${c.chapter}` : c.chapter;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    className={`min-h-touch rounded-pill border-[1.5px] px-3.5 text-xs font-semibold transition-all ${
+                      active
+                        ? 'border-primary bg-primary text-card shadow-btn-sm'
+                        : 'border-line bg-card text-ink-2 hover:border-ink-3'
+                    }`}
+                    onClick={() =>
+                      setSelectedScope(active ? null : { grade: c.grade ?? null, chapter: c.chapter })
+                    }
+                  >
+                    {label} ({c.count})
                   </button>
                 );
               })}
@@ -430,13 +579,13 @@ export function DiagnosisPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-xs text-ink-3">
-              当前已选：<b className="text-ink">{subject}</b> · <b className="text-ink">最多 {maxQuestions} 题</b>（若提前收敛将自动出报告）
+              当前已选：<b className="text-ink">{subject}</b> · <b className="text-ink">{selectedScopeText}</b> · <b className="text-ink">最多 {maxQuestions} 题</b>（若提前收敛将自动出报告）
             </span>
             <Button
               variant="primary"
               className="min-h-touch shrink-0"
               loading={starting}
-              onClick={handleStart}
+              onClick={() => void handleStart()}
             >
               🚀 开始图谱二分摸底
             </Button>
@@ -463,7 +612,7 @@ export function DiagnosisPage() {
           <EmptyState
             icon="🧭"
             text="还没有摸底记录"
-            hint="选择上方的学科与题量档位，点击「开始图谱二分摸底」即可生成你的首份知识星图报告"
+            hint="选择上方的学科、范围与题量档位，点击「开始图谱二分摸底」即可生成你的首份知识星图报告"
           />
         ) : (
           <div className="flex flex-col gap-3">
@@ -498,7 +647,7 @@ export function DiagnosisPage() {
                     variant="primary"
                     className="min-h-touch shrink-0"
                     loading={resumingId === s.id}
-                    onClick={() => handleResume(s.id)}
+                    onClick={() => void handleResume(s.id)}
                   >
                     继续摸底
                   </Button>

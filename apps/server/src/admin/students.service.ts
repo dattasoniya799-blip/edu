@@ -6,9 +6,11 @@ import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../auth/auth.service';
 import { hashPassword, randomReadablePassword } from '../auth/password.util';
 import { clearAccountDisabled, markAccountDisabled, markPasswordReset } from '../auth/pwd-reset';
+import { maskSensitive } from '../common/logging/mask';
 import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import { StudentInputDto, StudentListQueryDto } from './admin.dto';
+import { COURSE_ROSTER_MAX } from './courses.service';
 import { daysAgoUtc, num, profileField } from './helpers';
 
 @Injectable()
@@ -63,6 +65,20 @@ export class StudentsService {
 
     const orgId = BigInt(user.orgId);
     const created = await this.prisma.client.$transaction(async (tx) => {
+      if (courseIds.length) {
+        const counts = await tx.courseStudent.groupBy({
+          by: ['courseId'],
+          where: { courseId: { in: courseIds }, status: 'active' },
+          _count: { _all: true },
+        });
+        for (const c of counts) {
+          if (c._count._all + 1 > COURSE_ROSTER_MAX) {
+            throw new ConflictException(
+              `课程在册学生不能超过 ${COURSE_ROSTER_MAX} 人(本次操作后将达 ${c._count._all + 1} 人)`,
+            );
+          }
+        }
+      }
       const s = await tx.user.create({
         data: {
           orgId,
@@ -96,6 +112,7 @@ export class StudentsService {
     const studentNo = dto.studentNo?.trim().toUpperCase() || s.studentNo || (await this.nextNo());
     if (studentNo !== s.studentNo) await this.assertStudentNoFree(studentNo);
 
+    if (dto.courseIds) await this.syncEnrollments(BigInt(user.orgId), s.id, dto.courseIds);
     await this.prisma.client.user.update({
       where: { id: s.id },
       data: {
@@ -105,7 +122,6 @@ export class StudentsService {
         profile: { grade: dto.grade },
       },
     });
-    if (dto.courseIds) await this.syncEnrollments(BigInt(user.orgId), s.id, dto.courseIds);
     await this.audit.log({
       actorId: user.uid, orgId: user.orgId, action: 'admin.student.update',
       targetType: 'user', targetId: id, ip,
@@ -113,9 +129,22 @@ export class StudentsService {
     return null;
   }
 
-  // ---------------- 档案(课程+设备+学情摘要) ----------------
-  async profile(id: number): Promise<{ student: StudentDto; mastery: MasteryItemDto[]; wrongOpenCount: number }> {
+  // ---------------- 档案(课程+设备+学情摘要;教师仅可查所授课程学生且家长手机号脱敏) ----------------
+  async profile(
+    id: number,
+    actor?: JwtUser,
+  ): Promise<{ student: StudentDto; mastery: MasteryItemDto[]; wrongOpenCount: number }> {
     const s = await this.findStudentOr404(id);
+    if (actor?.role === 'teacher') {
+      const taught = await this.prisma.client.courseStudent.findFirst({
+        where: {
+          studentId: s.id,
+          course: { teacherId: BigInt(actor.uid), deletedAt: null },
+        },
+        select: { id: true },
+      });
+      if (!taught) throw new NotFoundException('学生不存在');
+    }
     const [snapshots, wrongOpenCount, [student]] = await Promise.all([
       this.prisma.client.masterySnapshot.findMany({
         where: { studentId: s.id },
@@ -132,7 +161,11 @@ export class StudentsService {
       mastery: m.mastery,
       sampleCount: m.sampleCount,
     }));
-    return { student, mastery, wrongOpenCount };
+    const safeStudent =
+      actor?.role === 'teacher'
+        ? { ...student, parentPhone: maskSensitive(student.parentPhone) }
+        : student;
+    return { student: safeStudent, mastery, wrongOpenCount };
   }
 
   // ---------------- 重置学生密码(返回明文临时密码) ----------------
@@ -215,12 +248,28 @@ export class StudentsService {
     return ids;
   }
 
-  /** 全量同步选课:缺的补 active,多的置 quit(保留历史) */
+  /** 全量同步选课:缺的补 active,多的置 quit(保留历史),并校验目标课程在册上限 */
   private async syncEnrollments(orgId: bigint, studentId: bigint, courseIds: number[]) {
     const target = await this.assertCoursesExist(courseIds);
     const targetSet = new Set(target.map(String));
     const existing = await this.prisma.client.courseStudent.findMany({ where: { studentId } });
     const existingMap = new Map(existing.map((e) => [String(e.courseId), e]));
+
+    const newlyActiveCourses = target.filter((cid) => existingMap.get(String(cid))?.status !== 'active');
+    if (newlyActiveCourses.length) {
+      const counts = await this.prisma.client.courseStudent.groupBy({
+        by: ['courseId'],
+        where: { courseId: { in: newlyActiveCourses }, status: 'active' },
+        _count: { _all: true },
+      });
+      for (const c of counts) {
+        if (c._count._all + 1 > COURSE_ROSTER_MAX) {
+          throw new ConflictException(
+            `课程在册学生不能超过 ${COURSE_ROSTER_MAX} 人(本次操作后将达 ${c._count._all + 1} 人)`,
+          );
+        }
+      }
+    }
 
     for (const cid of target) {
       const cur = existingMap.get(String(cid));

@@ -10,9 +10,25 @@
  * 检测只看题目的参考答案(questions.answer.texts),与学生作答无关,故为题目级属性。
  */
 
-/** 单个文本是否含 LaTeX 控制符(反斜杠) */
+/**
+ * 单个填空参考答案是否需要走人工/AI复核管线(D-5 / P1-13):
+ * - 含 LaTeX 反斜杠 `\` 或公式包裹符 `$`
+ * - 含 `'见解析'` 或多解说明 `'或'`(如 `24:71（或 48:142）`)
+ * - 去空白后长度 `> 30` 的叙述性长填空
+ */
 export function isFormulaText(s: unknown): boolean {
-  return typeof s === 'string' && s.includes('\\');
+  if (typeof s !== 'string') return false;
+  if (
+    s.includes('\\') ||
+    s.includes('$') ||
+    s.includes('见解析') ||
+    s.includes('或') ||
+    s.includes('合理即可') ||
+    s.includes('答案不唯一')
+  ) {
+    return true;
+  }
+  return s.replace(/\s+/g, '').length > 30;
 }
 
 /**

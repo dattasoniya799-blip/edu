@@ -1,16 +1,23 @@
 /**
  * 纸质讲义 / 报告 / 错题册 PDF 导出结果条
- * 展示文件名、总页数、纸张规格、专属二维码锚点码，以及可点击打开/下载 PDF 直链
+ * 展示文件名、总页数、纸张规格、专属二维码锚点码、10 分钟直链有效期提示与超纲公式排版降级提示
  */
 import type { HandoutPdfResultDto } from '@jingyun/contracts';
-import { Tag } from '@jingyun/ui';
+import { Button, Tag } from '@jingyun/ui';
 
 export interface HandoutPdfBannerProps {
   result: HandoutPdfResultDto;
+  onRegenerate?: () => void;
+  regenerating?: boolean;
   onClose?: () => void;
 }
 
-export function HandoutPdfBanner({ result, onClose }: HandoutPdfBannerProps) {
+export function HandoutPdfBanner({
+  result,
+  onRegenerate,
+  regenerating = false,
+  onClose,
+}: HandoutPdfBannerProps) {
   return (
     <div
       role="status"
@@ -22,13 +29,21 @@ export function HandoutPdfBanner({ result, onClose }: HandoutPdfBannerProps) {
           <Tag tone="green">共 {result.pageCount} 页</Tag>
           <Tag tone="primary">{result.paperSize}</Tag>
           <Tag tone="violet">锚点码 {result.qrAnchorCode}</Tag>
+          {result.degraded && <Tag tone="orange">纯文本兼容排版</Tag>}
         </div>
         <p className="mt-1 text-xs text-ink-2">
-          已生成出版级纸质 PDF，打印后扫码定位锚点 <span className="font-mono font-semibold text-ink">{result.qrAnchorCode}</span> 可直达对应解析与复盘入口
+          已生成出版级纸质 PDF，打印后扫码定位锚点{' '}
+          <span className="font-mono font-semibold text-ink">{result.qrAnchorCode}</span>{' '}
+          可直达对应解析与复盘入口。下载直链 10 分钟内有效，过期可一键重新生成。
         </p>
+        {result.degraded && (
+          <p className="mt-1.5 rounded-md border border-orange/35 bg-orange-soft/70 px-3 py-1.5 text-xs font-medium text-orange">
+            温和提示：部分超纲公式已转为纯文本排版，不影响纸质作答与扫码核对解析。
+          </p>
+        )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <a
           href={result.downloadUrl}
           target="_blank"
@@ -38,6 +53,16 @@ export function HandoutPdfBanner({ result, onClose }: HandoutPdfBannerProps) {
         >
           打开/下载 PDF
         </a>
+        {onRegenerate && (
+          <Button
+            variant="secondary"
+            className="min-h-touch"
+            loading={regenerating}
+            onClick={onRegenerate}
+          >
+            重新生成
+          </Button>
+        )}
         {onClose && (
           <button
             type="button"
