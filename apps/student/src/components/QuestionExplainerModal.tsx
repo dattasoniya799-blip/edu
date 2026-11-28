@@ -2,7 +2,7 @@
  * 题目双模动态讲解弹窗（错题本 & 交卷/已批改成绩单共用）
  * 调用 GET /student/questions/{questionId}/explainer，支持审题三色拆解 PPT 与手写演算白板切换
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { QuestionExplainerDto } from '@jingyun/contracts';
 import { Button, DualModeLessonPlayer, EmptyState, Modal, Skeleton, TexText } from '@jingyun/ui';
 import { api, errorMessage, streamAiQa } from '../api';
@@ -23,8 +23,22 @@ export function QuestionExplainerModal({ questionId, onClose }: QuestionExplaine
   const [askInput, setAskInput] = useState('');
   const [askReply, setAskReply] = useState('');
   const [asking, setAsking] = useState(false);
+  const askAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    askAbortRef.current?.abort();
+    askAbortRef.current = null;
+    setAsking(false);
     if (questionId == null) {
       setExplainer(null);
       setError(null);
@@ -49,12 +63,25 @@ export function QuestionExplainerModal({ questionId, onClose }: QuestionExplaine
       .finally(() => {
         if (alive) setLoading(false);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
   }, [questionId, reload]);
+
+  const handleClose = () => {
+    askAbortRef.current?.abort();
+    askAbortRef.current = null;
+    onClose();
+  };
 
   const sendAsk = async () => {
     const msg = askInput.trim();
     if (!msg || questionId == null || asking) return;
+    askAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    askAbortRef.current = ctrl;
     setAsking(true);
     setAskReply('');
     try {
@@ -66,14 +93,24 @@ export function QuestionExplainerModal({ questionId, onClose }: QuestionExplaine
           message: msg,
         },
         {
-          onDelta: (delta) => setAskReply((prev) => prev + delta),
+          signal: ctrl.signal,
+          onDelta: (delta) => {
+            if (mountedRef.current && !ctrl.signal.aborted) {
+              setAskReply((prev) => prev + delta);
+            }
+          },
         },
       );
-      setAskInput('');
+      if (mountedRef.current && !ctrl.signal.aborted) {
+        setAskInput('');
+      }
     } catch (e) {
-      setAskReply(errorMessage(e, '提问失败，请稍后重试'));
+      if ((e as Error)?.name !== 'AbortError' && !ctrl.signal.aborted && mountedRef.current) {
+        setAskReply(errorMessage(e, '提问失败，请稍后重试'));
+      }
     } finally {
-      setAsking(false);
+      if (askAbortRef.current === ctrl) askAbortRef.current = null;
+      if (mountedRef.current) setAsking(false);
     }
   };
 
@@ -82,8 +119,8 @@ export function QuestionExplainerModal({ questionId, onClose }: QuestionExplaine
       open={questionId != null}
       title="🎬 看双模动态讲解"
       width={960}
-      onClose={onClose}
-      footer={<Button className="min-h-touch" onClick={onClose}>关闭</Button>}
+      onClose={handleClose}
+      footer={<Button className="min-h-touch" onClick={handleClose}>关闭</Button>}
     >
       {loading ? (
         <Skeleton className="h-64" lines={4} />

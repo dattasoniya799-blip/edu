@@ -13,7 +13,8 @@ import { Button, Card, EmptyState, Modal, Skeleton, Tag, TexText, useToast } fro
 import { api } from '../../api';
 import { HandoutExportModal } from '../../components/HandoutExportModal';
 import { PageHead } from '../Shell';
-import { paperQuestions } from '../paper/lib/paperLibrary';
+import { collectPaperPages, paperQuestions } from '../paper/lib/paperLibrary';
+import { collectResourcePages } from '../resources/lib/resource';
 import { KpDualLessonPanel } from './components/KpDualLessonPanel';
 import {
   curriculumGraphsForSubject, curriculumSubjects, defaultKnowledgeSubject, filterNodesByKeyword,
@@ -146,11 +147,11 @@ export function KnowledgePage() {
         if (!g.data.length || !initGraph) setLoading(false); // 一张图谱都没有:直接进空态,不留骨架
       })
       .catch(() => { if (alive) { setTreeError(true); setLoading(false); } });
-    api.get('/resources', { query: { page: 1, size: 50 } })
-      .then((r) => { if (alive) setResources(r.data.items); })
+    collectResourcePages((page, size) => api.get('/resources', { query: { page, size } }).then((r) => r.data))
+      .then((items) => { if (alive) setResources(items); })
       .catch(() => undefined);
-    api.get('/papers', { query: { page: 1, size: 50 } })
-      .then((r) => { if (alive) setPapers(r.data.items); })
+    collectPaperPages((page, size) => api.get('/papers', { query: { page, size } }).then((r) => r.data))
+      .then((items) => { if (alive) setPapers(items); })
       .catch(() => undefined);
     return () => { alive = false; };
   }, []);

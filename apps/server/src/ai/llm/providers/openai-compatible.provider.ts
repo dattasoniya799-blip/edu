@@ -5,8 +5,8 @@ import type { AiFeature } from '@jingyun/contracts';
 import { REDIS } from '../../../redis/redis.module';
 import type { AiTestResultDto } from '@jingyun/contracts';
 import { messagesEstTokens } from '../content';
-import type { Chunk, LlmProvider, Msg } from '../types';
-import { readOpenAiSse } from './openai-sse';
+import type { ChatOptions, Chunk, LlmProvider, Msg } from '../types';
+import { DEFAULT_SSE_IDLE_TIMEOUT_MS, readOpenAiSse, redactUpstreamError } from './openai-sse';
 
 /** 路由表里写该 model 值时,实际模型名取运行态/env 配置(机构只换配置即可切真实模型) */
 export const ENV_MODEL = 'env';
@@ -17,6 +17,8 @@ export const PROVIDER_CONFIG_KEY = 'a7:ai:provider';
 /** 默认全局并发上限(运行态未配置 concurrency 时) */
 export const DEFAULT_CONCURRENCY = 8;
 
+const CHAT_HEADER_TIMEOUT_MS = 90_000;
+
 export interface BuiltRequest {
   url: string;
   headers: Record<string, string>;
@@ -25,6 +27,9 @@ export interface BuiltRequest {
     messages: Msg[];
     stream: boolean;
     stream_options?: { include_usage: boolean };
+    temperature?: number;
+    max_tokens?: number;
+    response_format?: { type: 'json_object' };
   };
 }
 
@@ -103,14 +108,15 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     };
   }
 
-  /** 以指定有效配置构造请求(运行态/env 通用) */
+  /** 以指定有效配置构造请求(运行态/env 通用;仅当提供 req.options 时附加生成参数) */
   buildRequestWith(
-    req: { model: string; messages: Msg[]; stream: boolean },
+    req: { model: string; messages: Msg[]; stream: boolean; options?: ChatOptions },
     conf: { baseUrl: string; model: string; apiKey: string },
   ): BuiltRequest {
     const base = (conf.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
     const model = req.model === ENV_MODEL ? conf.model : req.model;
     if (!model) throw new Error('未配置模型:路由表 model 为 env 时必须设置运行态/env 模型');
+    const o = req.options;
     return {
       url: `${base}/chat/completions`,
       headers: {
@@ -122,12 +128,15 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         messages: req.messages,
         stream: req.stream,
         ...(req.stream ? { stream_options: { include_usage: true } } : {}),
+        ...(o?.temperature != null ? { temperature: o.temperature } : {}),
+        ...(o?.maxTokens != null ? { max_tokens: o.maxTokens } : {}),
+        ...(o?.jsonObject ? { response_format: { type: 'json_object' as const } } : {}),
       },
     };
   }
 
   /** 纯函数:env 口径请求构造(单测用,不读运行态/不发网络) */
-  buildRequest(req: { model: string; messages: Msg[]; stream: boolean }): BuiltRequest {
+  buildRequest(req: { model: string; messages: Msg[]; stream: boolean; options?: ChatOptions }): BuiltRequest {
     return this.buildRequestWith(req, {
       baseUrl: this.envBaseUrl(),
       model: this.envModel(),
@@ -135,19 +144,45 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     });
   }
 
-  async *chat(req: { model: string; messages: Msg[]; feature: AiFeature }): AsyncIterable<Chunk> {
+  async *chat(req: { model: string; messages: Msg[]; feature: AiFeature; options?: ChatOptions }): AsyncIterable<Chunk> {
     const conf = await this.resolveConfig();
     if (!conf.apiKey) throw new Error('LLM API Key 未配置,openai_compatible 供应商不可用');
-    const built = this.buildRequestWith({ model: req.model, messages: req.messages, stream: true }, conf);
-    const res = await fetch(built.url, {
-      method: 'POST',
-      headers: built.headers,
-      body: JSON.stringify(built.body),
-    });
-    if (!res.ok || !res.body) {
-      throw new Error(`LLM 上游响应异常:HTTP ${res.status}`);
+    const built = this.buildRequestWith(
+      { model: req.model, messages: req.messages, stream: true, options: req.options },
+      conf,
+    );
+    const ctrl = new AbortController();
+    const headerTimer = setTimeout(() => ctrl.abort(), CHAT_HEADER_TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetch(built.url, {
+        method: 'POST',
+        headers: built.headers,
+        body: JSON.stringify(built.body),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      clearTimeout(headerTimer);
+      const err = e as Error;
+      if (err.name === 'AbortError') {
+        throw new Error(`LLM 上游建连超时(${CHAT_HEADER_TIMEOUT_MS / 1000}s)`);
+      }
+      throw new Error(`LLM 上游连接失败:${redactUpstreamError(err.message, conf.apiKey)}`);
     }
-    yield* readOpenAiSse(res.body as ReadableStream<Uint8Array>, messagesEstTokens(req.messages));
+    clearTimeout(headerTimer);
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => '');
+      const detail = text ? `:${redactUpstreamError(text, conf.apiKey)}` : '';
+      throw new Error(`LLM 上游响应异常:HTTP ${res.status}${detail}`);
+    }
+    try {
+      yield* readOpenAiSse(res.body as ReadableStream<Uint8Array>, messagesEstTokens(req.messages), {
+        idleTimeoutMs: DEFAULT_SSE_IDLE_TIMEOUT_MS,
+        onAbort: () => ctrl.abort(),
+      });
+    } finally {
+      ctrl.abort();
+    }
   }
 
   /**
@@ -181,11 +216,12 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
+        const clean = redactUpstreamError(text, conf.apiKey);
         return {
           ok: false,
           latencyMs: Date.now() - started,
           sample: null,
-          error: `上游 HTTP ${res.status}${text ? `:${text.slice(0, 120)}` : ''}`,
+          error: `上游 HTTP ${res.status}${clean ? `:${clean}` : ''}`,
         };
       }
       const data = (await res.json().catch(() => null)) as
@@ -200,7 +236,10 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       };
     } catch (e) {
       const err = e as Error;
-      const msg = err.name === 'AbortError' ? '连接超时(15s)' : err.message || '连接失败';
+      const msg =
+        err.name === 'AbortError'
+          ? '连接超时(15s)'
+          : redactUpstreamError(err.message || '连接失败', conf.apiKey);
       return { ok: false, latencyMs: Date.now() - started, sample: null, error: msg };
     } finally {
       clearTimeout(timer);

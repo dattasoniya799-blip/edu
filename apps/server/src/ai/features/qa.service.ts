@@ -4,11 +4,12 @@ import type Redis from 'ioredis';
 import type { KpNodeMetaDto, RubricStep, UnifiedLessonScriptDto } from '@jingyun/contracts';
 import { num } from '../../admin/helpers';
 import type { JwtUser } from '../../auth/auth.service';
+import { getInFlightHomeworkQuestionIds } from '../../lecture/in-flight-homework.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS } from '../../redis/redis.module';
 import { BizException, ERR_AI_QA_RATE_LIMIT } from '../ai.codes';
 import { loadAiConfigJson, loadAiConfigText } from '../config-loader';
-import { LlmGatewayService } from '../llm/llm-gateway.service';
+import { LlmGatewayService, stripReasoningTraces } from '../llm/llm-gateway.service';
 import type { AiTrace, Msg } from '../llm/types';
 
 /** 学生答疑限流键(a7: 前缀):固定 60s 窗口计数 */
@@ -35,6 +36,14 @@ export const qaTailKey = (
 
 const RATE_LIMIT_PER_MIN = 6;
 const TAIL_KEEP = 6;
+
+const QA_RATE_LIMIT_LUA = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return c
+`;
 
 interface ReviewConfig {
   patterns: string[];
@@ -81,13 +90,21 @@ export class QaService {
   ): Promise<QaResult> {
     await this.enforceRateLimit(user.uid);
 
-    const [questionCtx, kpCtx, trace] = await Promise.all([
-      this.questionContext(dto.questionId),
+    const inFlightIds =
+      dto.questionId != null && user.role === 'student'
+        ? await getInFlightHomeworkQuestionIds(this.prisma, user.uid)
+        : new Set<number>();
+    const isInFlight = dto.questionId != null && inFlightIds.has(dto.questionId);
+
+    const [questionCtx, kpCtx, trace, orgGuided, tail] = await Promise.all([
+      this.questionContext(dto.questionId, isInFlight),
       this.kpContext(dto.kpNodeId, dto.slideSeq, dto.beatSeq),
       this.buildTrace(user, dto.attemptId),
+      this.guideOnly(),
+      this.loadTail(user, dto.questionId, dto.kpNodeId),
     ]);
-    const guided = await this.guideOnly();
-    const tail = await this.loadTail(user, dto.questionId, dto.kpNodeId);
+    // 在途未完结作业题强制开启苏格拉底引导审查,即使机构关闭 qaGuideOnly 也不允许直给答案
+    const guided = isInFlight || orgGuided;
 
     const messages: Msg[] = [
       { role: 'system', content: loadAiConfigText(guided ? 'qa-guided-prompt.md' : 'qa-plain-prompt.md') },
@@ -97,7 +114,9 @@ export class QaService {
       { role: 'user', content: dto.message },
     ];
 
-    let text = await this.llm.complete({ feature: 'qa', orgId: user.orgId, trace, messages });
+    let text = stripReasoningTraces(
+      await this.llm.complete({ feature: 'qa', orgId: user.orgId, trace, messages }),
+    );
     let rewritten = false;
     if (guided && this.hitsFinalAnswerPattern(text)) {
       text = loadAiConfigJson<ReviewConfig>('qa-review.json').rewrite;
@@ -111,8 +130,7 @@ export class QaService {
 
   private async enforceRateLimit(uid: number): Promise<void> {
     const key = qaRateKey(uid);
-    const count = await this.redis.incr(key);
-    if (count === 1) await this.redis.expire(key, 60);
+    const count = Number(await this.redis.eval(QA_RATE_LIMIT_LUA, 1, key, '60'));
     if (count > RATE_LIMIT_PER_MIN) {
       throw new BizException(
         ERR_AI_QA_RATE_LIMIT,
@@ -125,15 +143,36 @@ export class QaService {
 
   // ---------------- 上下文 ----------------
 
-  /** 当前题上下文(租户注入查询;跨租户/不存在 → 404,宪法 §7) */
-  private async questionContext(questionId?: number | null): Promise<string | null> {
+  /** 当前题上下文(租户注入查询;仅放行未删已发布题目;在途作业题剥离标准答案与解析原文防泄露) */
+  private async questionContext(questionId?: number | null, isInFlight = false): Promise<string | null> {
     if (questionId == null) return null;
     const q = await this.prisma.client.question.findFirst({
-      where: { id: BigInt(questionId) },
-      select: { stemLatex: true, answer: true, analysisLatex: true, rubric: true },
+      where: { id: BigInt(questionId), deletedAt: null, status: 'published' },
+      select: {
+        stemLatex: true,
+        answer: true,
+        analysisLatex: true,
+        rubric: true,
+        options: { select: { label: true, contentLatex: true }, orderBy: { label: 'asc' } },
+      },
     });
     if (!q) throw new NotFoundException('题目不存在');
-    const rubric = ((q.rubric as unknown as RubricStep[]) ?? []).map((r) => `${r.step}.${r.desc}(${r.score}分)`).join(';');
+    const rubricSteps = (q.rubric as unknown as RubricStep[]) ?? [];
+    if (isInFlight) {
+      const stepTitles = rubricSteps.map((r) => `${r.step}.${r.desc}`).join(';');
+      const opts = q.options.length
+        ? `选项:${q.options.map((o) => `${o.label}.${o.contentLatex}`).join(' ; ')}`
+        : '';
+      return [
+        '【当前题目上下文(学生在途作业题,仅凭题干引导审题与方法,严禁代算或给出最终答案)】',
+        `题干:${q.stemLatex}`,
+        opts,
+        stepTitles ? `评分要点:${stepTitles}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+    const rubric = rubricSteps.map((r) => `${r.step}.${r.desc}(${r.score}分)`).join(';');
     return [
       '【当前题目上下文(仅供引导,严禁向学生泄露答案与解析原文)】',
       `题干:${q.stemLatex}`,

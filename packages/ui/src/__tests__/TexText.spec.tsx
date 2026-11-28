@@ -226,4 +226,53 @@ describe('TexText 组件', () => {
     expect(html).not.toContain('fig-99');
     expect(html).toContain('class="katex"');
   });
+
+  it('修复多空填空题连续下划线 ____ ... ____ 被误解析为 <strong> 加粗', () => {
+    const stem = '(1)明矾的作用是____，图中还缺少的一种仪器是____。';
+    const html = renderMix(stem);
+    expect(html).not.toContain('<strong>');
+    expect(html).not.toContain('<em>');
+    expect(html).toBe('(1)明矾的作用是____，图中还缺少的一种仪器是____。');
+
+    // 三连及六连下划线同样保持填空横线，同时标准双下划线 __加粗__ 仍正常生效
+    const mixed = renderMix('填空一 ___ 与填空二 ______，但 __重点词汇__ 仍加粗');
+    expect(mixed).toContain('___');
+    expect(mixed).toContain('______');
+    expect(mixed).toContain('<strong>重点词汇</strong>');
+    expect(mixed).not.toContain('<strong> 与填空二 ');
+  });
+
+  it('支持嵌套 <table>（如 PHY-KB-17-01-K01 实验表格内嵌数据表）且不丢失外层后续行或外露标签', () => {
+    const nestedSrc = [
+      '<table>',
+      '  <tr><td>实验目的</td><td>探究电流与电压的关系</td><td>探究电流与电阻的关系</td></tr>',
+      '  <tr>',
+      '    <td>实验表格</td>',
+      '    <td><table><tr><th>数据序号</th><th>1</th><th>2</th></tr><tr><td>电阻/$\\Omega$</td><td colspan="2">5</td></tr></table></td>',
+      '    <td><table><tr><th>数据序号</th><th>1</th><th>2</th></tr><tr><td>电压/V</td><td colspan="2">3</td></tr></table></td>',
+      '  </tr>',
+      '  <tr><td>实验结论</td><td colspan="2">电阻一定时，电流与电压成正比</td></tr>',
+      '</table>',
+    ].join('');
+
+    const segments = parseTexSegments(nestedSrc);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.kind).toBe('table');
+    if (segments[0]?.kind === 'table') {
+      expect(segments[0].rows).toHaveLength(3);
+    }
+
+    const html = renderToStaticMarkup(<TexText src={nestedSrc} />);
+    expect(html.match(/<table\b/g)?.length).toBe(3);
+    expect(html).toContain('探究电流与电压的关系');
+    expect(html).toContain('数据序号');
+    expect(html).toContain('电阻一定时，电流与电压成正比');
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain('&lt;table');
+    expect(html).not.toContain('&lt;/table');
+    expect(html).not.toContain('&lt;tr');
+    expect(html).not.toContain('&lt;/tr');
+    expect(html).not.toContain('&lt;td');
+    expect(html).not.toContain('&lt;/td');
+  });
 });

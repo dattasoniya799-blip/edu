@@ -38,9 +38,11 @@ export class AiController {
     res.setHeader('content-type', 'text/event-stream');
     res.setHeader('cache-control', 'no-cache');
     res.setHeader('connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
-    for (let i = 0; i < result.text.length; i += SSE_CHUNK_CHARS) {
-      this.writeEvent(res, 'delta', { text: result.text.slice(i, i + SSE_CHUNK_CHARS) });
+    const chars = Array.from(result.text);
+    for (let i = 0; i < chars.length; i += SSE_CHUNK_CHARS) {
+      this.writeEvent(res, 'delta', { text: chars.slice(i, i + SSE_CHUNK_CHARS).join('') });
     }
     this.writeEvent(res, 'done', { requestId: result.requestId });
     res.end();

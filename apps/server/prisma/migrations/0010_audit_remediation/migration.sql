@@ -9,25 +9,25 @@ ALTER TABLE "grading_records"
 
 ALTER TABLE "wrong_book_entries"
   ADD COLUMN IF NOT EXISTS "last_redo_assignment_id" BIGINT,
-  ALTER COLUMN "error_cause_at" TYPE TIMESTAMP(3);
+  ALTER COLUMN "error_cause_at" TYPE TIMESTAMP(3) USING "error_cause_at" AT TIME ZONE 'UTC';
 
 ALTER TABLE "review_cards"
   ADD COLUMN IF NOT EXISTS "learning_steps" SMALLINT NOT NULL DEFAULT 0,
-  ALTER COLUMN "due" TYPE TIMESTAMP(3),
-  ALTER COLUMN "last_review" TYPE TIMESTAMP(3),
-  ALTER COLUMN "created_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3);
+  ALTER COLUMN "due" TYPE TIMESTAMP(3) USING "due" AT TIME ZONE 'UTC',
+  ALTER COLUMN "last_review" TYPE TIMESTAMP(3) USING "last_review" AT TIME ZONE 'UTC',
+  ALTER COLUMN "created_at" TYPE TIMESTAMP(3) USING "created_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3) USING "updated_at" AT TIME ZONE 'UTC';
 
 ALTER TABLE "kp_lessons"
-  ALTER COLUMN "published_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "created_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3);
+  ALTER COLUMN "published_at" TYPE TIMESTAMP(3) USING "published_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "created_at" TYPE TIMESTAMP(3) USING "created_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3) USING "updated_at" AT TIME ZONE 'UTC';
 
 ALTER TABLE "question_explainers"
-  ALTER COLUMN "published_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "created_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3);
+  ALTER COLUMN "published_at" TYPE TIMESTAMP(3) USING "published_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "created_at" TYPE TIMESTAMP(3) USING "created_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "updated_at" TYPE TIMESTAMP(3) USING "updated_at" AT TIME ZONE 'UTC';
 
 ALTER TABLE "diagnosis_sessions"
-  ALTER COLUMN "started_at" TYPE TIMESTAMP(3),
-  ALTER COLUMN "completed_at" TYPE TIMESTAMP(3);
+  ALTER COLUMN "started_at" TYPE TIMESTAMP(3) USING "started_at" AT TIME ZONE 'UTC',
+  ALTER COLUMN "completed_at" TYPE TIMESTAMP(3) USING "completed_at" AT TIME ZONE 'UTC';

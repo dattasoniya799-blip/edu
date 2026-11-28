@@ -67,6 +67,8 @@ export interface LectureSegmentProps {
   chat?: ChatMsg[];
   guideOnly?: boolean;
   onAskAi?: (text: string) => void;
+  /** 双模讲解环节携带 kpNodeId/slideSeq/beatSeq 的 SSE 答疑回调 */
+  onHandUpAsk?: (req: { kpNodeId: number; slideSeq: number; beatSeq: number; message: string }) => void;
   /** 活跃信号(心跳 idle 复位) */
   onTouch(): void;
   onDone(): void;
@@ -84,6 +86,7 @@ export function LectureSegment({
   chat = [],
   guideOnly = true,
   onAskAi,
+  onHandUpAsk,
   onTouch,
   onDone,
 }: LectureSegmentProps) {
@@ -93,11 +96,15 @@ export function LectureSegment({
   const [quizState, setQuizState] = useState<'idle' | 'right' | 'wrong'>('idle');
   const [showTutor, setShowTutor] = useState(true);
   const [prefill, setPrefill] = useState<{ key: number; text: string } | null>(null);
+  const [localStep, setLocalStep] = useState<{ slideSeq?: number; beatSeq?: number }>({});
 
   const locked = viewPolicy === 'follow_teacher';
   const lockSegmentAdvance = locked || syncSegments;
 
   if (dualLesson) {
+    const firstSlide = dualLesson.script.slides[0];
+    const curSlideSeq = (locked ? activeSlideSeq : localStep.slideSeq) ?? activeSlideSeq ?? firstSlide?.seq ?? 1;
+    const curBeatSeq = (locked ? activeBeatSeq : localStep.beatSeq) ?? activeBeatSeq ?? firstSlide?.beats[0]?.seq ?? 1;
     const syncStepHint =
       locked && activeSlideSeq != null
         ? `（第 ${activeSlideSeq} 页${activeBeatSeq != null ? ` · 第 ${activeBeatSeq} 拍` : ''}）`
@@ -146,8 +153,12 @@ export function LectureSegment({
             externalSlideSeq={locked ? activeSlideSeq : undefined}
             externalBeatSeq={locked ? activeBeatSeq : undefined}
             lockNavigation={locked}
-            onStepChange={() => onTouch()}
+            onStepChange={(slideSeq, beatSeq) => {
+              setLocalStep({ slideSeq, beatSeq });
+              onTouch();
+            }}
             onAskAi={(ctx) => {
+              setLocalStep({ slideSeq: ctx.slideSeq, beatSeq: ctx.beatSeq });
               setShowTutor(true);
               setPrefill({
                 key: Date.now(),
@@ -162,7 +173,16 @@ export function LectureSegment({
               guideOnly={guideOnly}
               prefill={prefill}
               onAsk={(text) => {
-                onAskAi?.(text);
+                if (onHandUpAsk) {
+                  onHandUpAsk({
+                    kpNodeId: dualLesson.kpNodeId,
+                    slideSeq: curSlideSeq,
+                    beatSeq: curBeatSeq,
+                    message: text,
+                  });
+                } else {
+                  onAskAi?.(text);
+                }
                 onTouch();
               }}
             />
@@ -288,6 +308,14 @@ export function LectureSegment({
             </button>
           </div>
         )}
+        <TutorPanel
+          chat={chat}
+          guideOnly={guideOnly}
+          onAsk={(text) => {
+            onAskAi?.(text);
+            onTouch();
+          }}
+        />
       </div>
     </div>
   );

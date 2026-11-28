@@ -40,7 +40,16 @@ export {
   type FigureTarget,
 } from './QuestionFigure';
 export { OssImage, type OssImageProps } from './OssImage';
-export { resolveOssUrl, resolveOssUrlAsync, type ViewUrlFetcher, type FigureSrcResolver } from './oss';
+export {
+  resolveOssUrl,
+  resolveOssUrlAsync,
+  evictViewUrlCacheKey,
+  clearViewUrlCache,
+  createViewUrlResolver,
+  VIEW_URL_CACHE_TTL_MS,
+  type ViewUrlFetcher,
+  type FigureSrcResolver,
+} from './oss';
 export { MockBadge, type MockBadgeProps } from './MockBadge';
 export {
   DualModeLessonPlayer,

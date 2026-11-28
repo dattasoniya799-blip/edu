@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupServer } from 'msw/node';
+import { http, HttpResponse } from 'msw';
 import { ToastProvider } from '@jingyun/ui';
 import { handlers } from '../../../mocks/handlers';
 import * as D from '../../../mocks/data';
@@ -46,6 +47,7 @@ afterEach(() => {
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
+  server.resetHandlers();
 });
 
 async function settle(): Promise<void> {
@@ -163,5 +165,83 @@ describe('GradingReviewPage · 教师定错因(errorCause)', () => {
     });
     await settle();
     expect(D.gradingAnswers[0].errorCause).toBeNull();
+  });
+
+  it('P0-2：公式填空空 rubric 兜底满分(绝不锁死 0–0)，且优先采用本卷自定义题分 pqScore', async () => {
+    // 1) 模拟服务端返回 rubric=[] 的极端公式填空作答(且不在卷内题单)→ 兜底 5 分而非 0 分
+    server.use(
+      http.get('*/api/v1/grading/answers/44', () =>
+        HttpResponse.json({
+          code: 0,
+          message: 'ok',
+          data: {
+            ...D.gradingAnswers[3],
+            questionId: 999,
+            rubric: [],
+            aiScore: 5,
+            aiSteps: [],
+          },
+        }),
+      ),
+    );
+    const host = await mountPage();
+
+    // 切到郑一鸣(answerId=44,公式填空)
+    const blankTab = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('郑一鸣'),
+    )!;
+    await act(async () => {
+      blankTab.click();
+    });
+    await settle();
+
+    const scoreInput = host.querySelector<HTMLInputElement>('input[aria-label="最终得分"]')!;
+    expect(scoreInput.max).toBe('5');
+    expect(host.textContent).toContain('/ 5');
+
+    // 提交 5 分成功,不被「得分需在 0–0 之间」拦截
+    const confirmBtn = [...host.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('确认'),
+    )!;
+    await act(async () => {
+      confirmBtn.click();
+    });
+    await settle();
+    expect(D.gradingAnswers[3].finalScore).toBe(5);
+
+    // 2) 验证 mock handler 对 rubric=[] 的填空题自动合成单步 rubric(不为 0)
+    server.resetHandlers();
+    const savedRubric = D.gradingAnswers[3].rubric;
+    D.gradingAnswers[3].rubric = [];
+    D.gradingAnswers[3].finalScore = null;
+    try {
+      await act(async () => {
+        blankTab.click();
+      });
+      await settle();
+      const res = await fetch('http://localhost/api/v1/grading/answers/44', {
+        headers: { Authorization: 'Bearer mock-token-teacher' },
+      });
+      const json = (await res.json()) as { data: { rubric: { score: number }[] } };
+      expect(json.data.rubric.length).toBe(1);
+      expect(json.data.rubric[0].score).toBeGreaterThan(0);
+    } finally {
+      D.gradingAnswers[3].rubric = savedRubric;
+    }
+
+    // 3) 自定义卷面题分(pqScore=15 ≠ 题库默认 rubric 之和 10)→ 优先取 pqScore=15
+    const origScore = D.papers[1].questions.find((q) => q.questionId === 4)!.score;
+    D.papers[1].questions.find((q) => q.questionId === 4)!.score = 15;
+    try {
+      act(() => root?.unmount());
+      document.body.innerHTML = '';
+      const host2 = await mountPage();
+      await settle();
+      const input2 = host2.querySelector<HTMLInputElement>('input[aria-label="最终得分"]')!;
+      expect(input2.max).toBe('15');
+      expect(host2.textContent).toContain('/ 15');
+    } finally {
+      D.papers[1].questions.find((q) => q.questionId === 4)!.score = origScore;
+    }
   });
 });

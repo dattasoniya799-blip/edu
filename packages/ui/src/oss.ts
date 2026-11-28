@@ -66,27 +66,71 @@ export function resolveOssUrl(ossKey: string): string | null {
   return null;
 }
 
-/** 按 ossKey 缓存换签名直链的 in-flight / 已完成 Promise,避免同图多次回签名 */
-const viewUrlCache = new Map<string, Promise<string | null>>();
+/** 签名直链前端缓存有效期:8 分钟(安全低于后端 10 分钟签名过期阈值) */
+export const VIEW_URL_CACHE_TTL_MS = 480_000;
+
+interface ViewUrlCacheEntry {
+  promise: Promise<string | null>;
+  expiresAt: number;
+}
+
+/** 按 ossKey 缓存换签名直链的 in-flight / 已完成 Promise 及过期时刻,避免同图重复回签且防过期死链 */
+const viewUrlCache = new Map<string, ViewUrlCacheEntry>();
+
+/** 驱逐单个 ossKey 的签名直链缓存(供 <OssImage onError> 过期自动重签使用) */
+export function evictViewUrlCacheKey(ossKey: string): void {
+  if (!ossKey) return;
+  viewUrlCache.delete(ossKey);
+}
+
+/** 清空全部签名直链缓存(供登出/单测隔离使用) */
+export function clearViewUrlCache(): void {
+  viewUrlCache.clear();
+}
+
+/** 构造注入业务端 ViewUrlFetcher 的通用插图解析器 */
+export function createViewUrlResolver(fetchViewUrl: ViewUrlFetcher): FigureSrcResolver {
+  return (ossKey: string) => resolveOssUrl(ossKey) ?? resolveOssUrlAsync(ossKey, fetchViewUrl);
+}
 
 /**
  * 异步解析:已是直链 / mock 占位 → 立即 resolve;真实模式 → 经 fetchViewUrl 换签名直链
- * 并按 ossKey 缓存。fetchViewUrl 失败 → resolve(null)(渲染层降级为占位框,不抛)。
+ * 并按 ossKey 带 8 分钟 TTL 缓存。fetchViewUrl 失败 → resolve(null)(渲染层降级为占位框,不抛)。
  */
 export function resolveOssUrlAsync(ossKey: string, fetchViewUrl: ViewUrlFetcher): Promise<string | null> {
   if (!ossKey) return Promise.resolve(null);
   if (isLoadable(ossKey)) return Promise.resolve(ossKey);
   if (isMockMode()) return Promise.resolve(mockPlaceholder(ossKey));
-  let p = viewUrlCache.get(ossKey);
-  if (!p) {
-    p = fetchViewUrl(ossKey)
-      .then((u) => (u ? u : null))
-      .catch(() => {
-        // 失败不长期缓存:下次仍可重试
-        viewUrlCache.delete(ossKey);
-        return null;
-      });
-    viewUrlCache.set(ossKey, p);
+
+  const now = Date.now();
+  const cached = viewUrlCache.get(ossKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.promise;
   }
-  return p;
+  if (cached) {
+    viewUrlCache.delete(ossKey);
+  }
+
+  const expiresAt = now + VIEW_URL_CACHE_TTL_MS;
+  const promise = fetchViewUrl(ossKey)
+    .then((u) => {
+      if (!u) {
+        const cur = viewUrlCache.get(ossKey);
+        if (cur?.promise === promise) viewUrlCache.delete(ossKey);
+        return null;
+      }
+      const cur = viewUrlCache.get(ossKey);
+      if (cur?.promise === promise) {
+        cur.expiresAt = Date.now() + VIEW_URL_CACHE_TTL_MS;
+      }
+      return u;
+    })
+    .catch(() => {
+      // 失败不长期缓存:下次仍可重试
+      const cur = viewUrlCache.get(ossKey);
+      if (cur?.promise === promise) viewUrlCache.delete(ossKey);
+      return null;
+    });
+  viewUrlCache.set(ossKey, { promise, expiresAt });
+  return promise;
 }

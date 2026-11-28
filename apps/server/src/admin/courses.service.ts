@@ -126,11 +126,17 @@ export class CoursesService {
           select: { id: true, status: true },
         });
         const extraIds = extra.map((l) => l.id);
-        const [segCount, assignCount] = await Promise.all([
+        const [segCount, assignCount, sessionCount] = await Promise.all([
           tx.lessonSegment.count({ where: { lessonId: { in: extraIds } } }),
           tx.assignment.count({ where: { lessonId: { in: extraIds } } }),
+          tx.classSession.count({ where: { lessonId: { in: extraIds } } }),
         ]);
-        if (extra.some((l) => l.status !== 'draft') || segCount > 0 || assignCount > 0) {
+        if (
+          extra.some((l) => l.status !== 'draft') ||
+          segCount > 0 ||
+          assignCount > 0 ||
+          sessionCount > 0
+        ) {
           throw new ConflictException('多余讲次已被编排或使用,无法缩减讲次数');
         }
         await tx.lesson.deleteMany({ where: { id: { in: extraIds } } });
@@ -155,9 +161,12 @@ export class CoursesService {
     return null;
   }
 
-  // ---------------- 名单(到课/作业概览) ----------------
-  async roster(id: number): Promise<RosterItem[]> {
+  // ---------------- 名单(到课/作业概览;教师仅可读本人授课课程) ----------------
+  async roster(id: number, actor?: JwtUser): Promise<RosterItem[]> {
     const course = await this.findCourseOr404(id);
+    if (actor?.role === 'teacher' && course.teacherId !== BigInt(actor.uid)) {
+      throw new NotFoundException('课程不存在');
+    }
     // 名单 = 当前在册(active)学生;退班(quit)不计入,前端据此判定"可选学生"= 全体 − 在册 active
     const enrollments = await this.prisma.client.courseStudent.findMany({
       where: { courseId: course.id, status: 'active' },

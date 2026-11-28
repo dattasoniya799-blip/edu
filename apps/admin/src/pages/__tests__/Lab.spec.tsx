@@ -100,6 +100,17 @@ describe('实验服务卡片 [2026-09-17 task/lab-kg-lecture]', () => {
       expect(a!.rel).toContain('noreferrer');
     }
   });
+
+  it('生产模式(isDev=false)下:本机地址服务标记「仅本地开发环境」且不暴露坏死 localhost 链接', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<Lab isDev={false} />); });
+
+    expect(host.textContent).toContain('仅本地开发环境');
+    expect(host.querySelectorAll('a[data-service]')).toHaveLength(0);
+    expect(host.querySelectorAll('[data-service-disabled]')).toHaveLength(LAB_SERVICES.length);
+  });
 });
 
 describe('讲解件静态文件入库', () => {

@@ -25,8 +25,9 @@ export class LocalStorageAdapter implements StorageAdapter {
   async presignPut(ossKey: string, expiresSec: number): Promise<PresignedPut> {
     const token = randomBytes(24).toString('hex');
     await this.redis.set(this.key(token), ossKey, 'EX', expiresSec);
+    const base = this.publicBase.replace(/\/+$/, '');
     return {
-      uploadUrl: `${this.publicBase}/api/v1/uploads/local/${token}`,
+      uploadUrl: `${base}/api/v1/uploads/local/${token}`,
       expiresAt: new Date(Date.now() + expiresSec * 1000),
     };
   }

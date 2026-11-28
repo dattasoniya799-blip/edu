@@ -84,7 +84,18 @@ export const handlers = [
     const me = currentUser(info.request);
     return me ? ok(me) : err(401, 4011, '未登录或登录已过期');
   }),
-  http.put(`${BASE}/me/password`, authed(() => okVoid())),
+  http.put(`${BASE}/me/password`, authed(async (info) => {
+    const me = currentUser(info.request)!;
+    const body = (await info.request.json().catch(() => ({}))) as { oldPassword?: string; newPassword?: string };
+    const acc = D.ACCOUNTS.find((a) => a.me.id === me.id);
+    if (!body.oldPassword || (acc && body.oldPassword !== acc.password)) {
+      return err(401, 4010, '原密码错误');
+    }
+    if (!body.newPassword || body.newPassword.length < 8) {
+      return err(400, 4000, '新密码长度不能少于 8 位');
+    }
+    return okVoid();
+  })),
 
   // ================= 管理员 =================
   http.get(`${BASE}/admin/teachers`, authed(({ request }) => {
@@ -155,7 +166,37 @@ export const handlers = [
     D.students.push(created); // 有状态 mock:刷新列表可见
     return ok(created);
   })),
-  http.put(`${BASE}/admin/students/:id`, authed(() => okVoid())),
+  http.put(`${BASE}/admin/students/:id`, authed(async ({ request, params }) => {
+    const sid = Number(params.id);
+    const s = D.students.find((x) => x.id === sid);
+    if (!s) return err(404, 4040, '学生不存在');
+    const body = (await request.json()) as {
+      name: string; parentPhone: string; grade: string; studentNo?: string; courseIds?: number[];
+    };
+    const nextNo = body.studentNo?.trim().toUpperCase();
+    if (nextNo && nextNo !== s.studentNo && D.students.some((x) => x.id !== sid && x.studentNo === nextNo)) {
+      return err(409, 4090, '学号已存在');
+    }
+    s.name = body.name;
+    s.parentPhone = body.parentPhone;
+    s.grade = body.grade;
+    if (nextNo) s.studentNo = nextNo;
+    if (Array.isArray(body.courseIds)) {
+      const targetSet = new Set(body.courseIds);
+      s.courses = body.courseIds
+        .map((cid) => D.courses.find((c) => c.id === cid))
+        .filter((c): c is NonNullable<typeof c> => !!c)
+        .map((c) => ({ id: c.id, name: c.name, classType: c.classType }));
+      for (const course of D.courses) {
+        const members = (D.courseMembers[course.id] ??= []);
+        const idx = members.indexOf(sid);
+        if (targetSet.has(course.id) && idx < 0) members.push(sid);
+        if (!targetSet.has(course.id) && idx >= 0) members.splice(idx, 1);
+        course.studentCount = members.length;
+      }
+    }
+    return okVoid();
+  })),
   http.delete(`${BASE}/admin/students/:id`, authed(({ params }) => {
     const s = D.students.find((x) => x.id === Number(params.id));
     if (s) s.status = 'disabled'; // 停用(与教师同口径:不软删,仍可在「已停用」筛选看到)

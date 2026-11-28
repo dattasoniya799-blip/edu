@@ -956,4 +956,50 @@ describe('DualModeLessonPlayer · Stage 3 同源双模播放器', () => {
       errSpy.mockRestore();
     }
   });
+
+  it('18. 底部旁白栏渲染 $LaTeX$ 公式、重点圈记裸公式自动补 $ 包裹及自由模式切入 follow_teacher 自动归位首页', () => {
+    const script = buildSampleScript();
+    script.slides[0].beats[0].narration =
+      '阿基米德原理指出浮力 $F_{\\text{浮}} = \\rho_{\\text{液}} g V_{\\text{排}}$ 与排开液体体积成正比。';
+    script.slides[0].beats[0].boardCard = {
+      id: 'bc-1-1',
+      kind: 'formula',
+      label: '对称轴公式',
+      bodyLatex: '$x = -\\frac{b}{2a}$',
+      circleSnippet: '-\\frac{b}{2a}',
+    };
+
+    expect(splitCircleSnippet('$x = -\\frac{b}{2a}$', '-\\frac{b}{2a}')).toEqual({
+      mode: 'callout',
+      snippet: '$-\\frac{b}{2a}$',
+    });
+
+    const entry = mountPlayer(<DualModeLessonPlayer script={script} viewPolicy="student_free" />);
+    const narrationEl = entry.host.querySelector('[data-testid="lesson-narration"]');
+    expect(narrationEl).toBeTruthy();
+    expect(narrationEl?.textContent).toContain('阿基米德原理指出浮力');
+    expect(narrationEl?.querySelector('.katex')).toBeTruthy();
+
+    const circleEl = entry.host.querySelector('[data-board-circle="true"]');
+    expect(circleEl).toBeTruthy();
+    expect(circleEl?.textContent).toContain('重点圈记');
+    expect(circleEl?.querySelector('.katex')).toBeTruthy();
+
+    // 学生在自由模式下自行翻到第 3 页
+    const page3Btn = [...entry.host.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('第 3 页'),
+    )!;
+    act(() => {
+      page3Btn.click();
+    });
+    expect(entry.host.querySelector('[data-testid="timeline-progress"]')?.textContent).toContain(
+      '第 3 / 9 页',
+    );
+
+    // 教师开启 follow_teacher 且尚未下发受控 slideSeq/beatSeq 时，自动同步归位至第 1 页第 1 拍
+    rerenderPlayer(entry, <DualModeLessonPlayer script={script} viewPolicy="follow_teacher" lockNavigation />);
+    expect(entry.host.querySelector('[data-testid="timeline-progress"]')?.textContent).toContain(
+      '节拍 1 / 2 · 第 1 / 9 页',
+    );
+  });
 });

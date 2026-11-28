@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import type Redis from 'ioredis';
 import type {
   AssignmentDto,
@@ -18,6 +19,10 @@ import type { JwtUser } from '../auth/auth.service';
 import { FEATURE_FLASHCARD_FSRS } from '../features/feature-catalog';
 import { FeatureGateService } from '../features/feature-gate.service';
 import { questionNeedsReview } from '../grading/formula-blank.util';
+import {
+  getInFlightHomeworkQuestionIds,
+  stripAnalysisFigures,
+} from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import {
@@ -28,6 +33,13 @@ import {
 
 const FSRS_SCHEDULER = fsrs();
 const DAILY_NEW_CARD_LIMIT = 10;
+const RELEASE_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
 
 const RATING_MAP: Record<FlashcardRating, Grade> = {
   again: Rating.Again,
@@ -126,12 +138,22 @@ export class FlashcardService {
     const subject = q.subject?.trim() || undefined;
     const now = new Date();
 
-    await this.seedKpFlashcardsIfNeeded(sid, limit, subject, now);
+    const [clearedEntries, inFlightIds] = await Promise.all([
+      this.prisma.client.wrongBookEntry.findMany({
+        where: { studentId: sid, status: 'cleared' },
+        select: { questionId: true },
+      }),
+      getInFlightHomeworkQuestionIds(this.prisma, user.uid),
+    ]);
+    const clearedCardKeys = clearedEntries.map((e) => `wq:${e.questionId}`);
 
-    const dueWhere = {
+    await this.seedKpFlashcardsIfNeeded(sid, limit, subject, now, clearedCardKeys);
+
+    const dueWhere: Prisma.ReviewCardWhereInput = {
       studentId: sid,
       due: { lte: now },
       ...(subject ? { kpNode: { graph: { subject } } } : {}),
+      ...(clearedCardKeys.length > 0 ? { cardKey: { notIn: clearedCardKeys } } : {}),
     };
 
     const [dueCount, rows] = await Promise.all([
@@ -146,7 +168,7 @@ export class FlashcardService {
 
     return {
       dueCount,
-      cards: rows.map((r) => this.toDto(r)),
+      cards: rows.map((r) => this.toDto(r, inFlightIds)),
     };
   }
 
@@ -224,15 +246,17 @@ export class FlashcardService {
     const sid = BigInt(user.uid);
     const subject = dto?.subject?.trim() || undefined;
     const now = new Date();
-    const dayStart = utcDayStart(now);
+    const cnDayStart =
+      Math.floor((now.getTime() + 8 * 3600_000) / 86400_000) * 86400_000 - 8 * 3600_000;
+    const windowStart = new Date(Math.min(utcDayStart(now).getTime(), cnDayStart));
 
-    // C-1: 同时覆盖当前到期卡与今日刚刚在闪卡里刷过的错题卡,修复刷完卡后生成复考单 400
+    // C-1: 同时覆盖当前到期卡与今日刚刚在闪卡里刷过的错题卡(兼容 Asia/Shanghai 早 8 点前刷卡窗口)
     const dueWrongCards = await this.prisma.client.reviewCard.findMany({
       where: {
         studentId: sid,
         cardKind: 'wrong_question',
         questionId: { not: null },
-        OR: [{ due: { lte: now } }, { lastReview: { gte: dayStart } }],
+        OR: [{ due: { lte: now } }, { lastReview: { gte: windowStart } }],
       },
       orderBy: [{ due: 'asc' }, { id: 'asc' }],
       include: {
@@ -273,7 +297,7 @@ export class FlashcardService {
       const todayReviews = await db.assignment.findMany({
         where: {
           kind: 'review',
-          publishAt: { gte: dayStart },
+          publishAt: { gte: windowStart },
           target: { path: ['studentIds'], array_contains: [user.uid] },
         },
         orderBy: { id: 'desc' },
@@ -341,9 +365,14 @@ export class FlashcardService {
     const totalScore = scores.reduce((s, x) => s + x, 0);
     const paperName = subject ? `记忆复考 · ${subject}` : '今日记忆复考卷';
     const lockKey = `a5:lock:review-asg:${user.orgId}:${sid}`;
+    const lockToken = randomUUID();
+    let locked = false;
     for (let attempt = 0; attempt < 25; attempt++) {
-      const ok = await this.redis.set(lockKey, '1', 'PX', 10_000, 'NX');
-      if (ok === 'OK') break;
+      const ok = await this.redis.set(lockKey, lockToken, 'PX', 10_000, 'NX');
+      if (ok === 'OK') {
+        locked = true;
+        break;
+      }
       await new Promise((r) => setTimeout(r, 60));
     }
 
@@ -403,7 +432,9 @@ export class FlashcardService {
 
       return this.toAssignmentDto(created);
     } finally {
-      await this.redis.del(lockKey).catch(() => undefined);
+      if (locked) {
+        await this.redis.eval(RELEASE_LOCK_LUA, 1, lockKey, lockToken).catch(() => undefined);
+      }
     }
   }
 
@@ -446,11 +477,13 @@ export class FlashcardService {
     limit: number,
     subject: string | undefined,
     now: Date,
+    clearedCardKeys: string[] = [],
   ): Promise<void> {
-    const dueWhere = {
+    const dueWhere: Prisma.ReviewCardWhereInput = {
       studentId: sid,
       due: { lte: now },
       ...(subject ? { kpNode: { graph: { subject } } } : {}),
+      ...(clearedCardKeys.length > 0 ? { cardKey: { notIn: clearedCardKeys } } : {}),
     };
     const [dueCount, todayNewCount] = await Promise.all([
       this.prisma.client.reviewCard.count({ where: dueWhere }),
@@ -614,14 +647,15 @@ export class FlashcardService {
     });
   }
 
-  private toDto(c: ReviewCardRow): ReviewCardDto {
+  private toDto(c: ReviewCardRow, inFlightIds?: Set<number>): ReviewCardDto {
     const isWrongQuestion = c.cardKind === 'wrong_question' && c.question != null;
+    const qidNum = c.questionId == null ? null : num(c.questionId);
+    const redactBack =
+      isWrongQuestion && qidNum != null && inFlightIds != null && inFlightIds.has(qidNum);
     const rawFigs = isWrongQuestion
       ? ((Array.isArray(c.question?.figures) ? c.question!.figures : []) as unknown as QuestionFigure[])
       : [];
-    const safeFigures = isWrongQuestion
-      ? rawFigs.filter((f) => f?.anchor?.target !== 'analysis')
-      : undefined;
+    const safeFigures = isWrongQuestion ? stripAnalysisFigures(rawFigs) : undefined;
 
     return {
       id: num(c.id),
@@ -631,9 +665,9 @@ export class FlashcardService {
       kpCode: c.kpNode.code,
       kpName: c.kpNode.name,
       subject: c.kpNode.graph.subject,
-      questionId: c.questionId == null ? null : num(c.questionId),
+      questionId: qidNum,
       frontText: c.frontText,
-      backText: c.backText,
+      backText: redactBack ? '该题正在未完结作业/测评中，提交后再查看解析' : c.backText,
       state: c.state,
       due: iso(c.due),
       stability: c.stability,

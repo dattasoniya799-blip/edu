@@ -34,7 +34,9 @@ const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 export function PaperLibraryPage() {
   const navigate = useNavigate();
   const [papers, setPapers] = useState<PaperDto[]>([]);
+  const [referencedIds, setReferencedIds] = useState<Set<number>>(new Set());
   const [referencedNames, setReferencedNames] = useState<Set<string>>(new Set());
+  const [assignmentsError, setAssignmentsError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -55,17 +57,29 @@ export function PaperLibraryPage() {
   useEffect(() => {
     setLoading(true);
     setError(false);
+    setAssignmentsError(false);
     Promise.all([
       collectPaperPages(async (page, size) => {
         const r = await api.get('/papers', { query: { page, size } });
         return r.data;
       }),
-      // 引用态尽力而为;作业拉取失败不阻塞主列表
-      api.get('/assignments').catch(() => ({ data: [] as AssignmentBriefDto[] })),
+      // 引用态优先按 paperId 精确判定,无 paperId 时回退 paperName;拉取失败提示可重试而不阻塞试卷浏览
+      api.get('/assignments')
+        .then((r) => ({ ok: true as const, data: r.data }))
+        .catch(() => ({ ok: false as const, data: [] as AssignmentBriefDto[] })),
     ])
       .then(([paperItems, ar]) => {
         setPapers(paperItems);
-        setReferencedNames(new Set(ar.data.map((a) => a.paperName)));
+        setAssignmentsError(!ar.ok);
+        const ids = new Set<number>();
+        const names = new Set<string>();
+        for (const a of ar.data) {
+          const pid = (a as { paperId?: number }).paperId;
+          if (typeof pid === 'number') ids.add(pid);
+          else if (a.paperName) names.add(a.paperName);
+        }
+        setReferencedIds(ids);
+        setReferencedNames(names);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
@@ -158,6 +172,16 @@ export function PaperLibraryPage() {
         </div>
       </div>
 
+      {assignmentsError && !loading && !error && (
+        <div
+          role="alert"
+          className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange bg-orange-soft px-4 py-2.5 text-[12.5px] text-ink"
+        >
+          <span>作业引用状态未能加载,部分已被布置的试卷保存编辑时可能被拦截(4302)。</span>
+          <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>重试同步</Button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-24 w-full" />
@@ -184,7 +208,7 @@ export function PaperLibraryPage() {
       ) : (
         <div className="flex flex-col gap-3">
           {shown.map((p) => {
-            const referenced = referencedNames.has(p.name);
+            const referenced = referencedIds.has(p.id) || referencedNames.has(p.name);
             const expanded = expandedId === p.id;
             const detail = detailCache[p.id];
             return (

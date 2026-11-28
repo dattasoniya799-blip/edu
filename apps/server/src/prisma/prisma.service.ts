@@ -1,10 +1,11 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { currentOrgId, isTenantBypassed } from '../common/tenant-context';
 
 /**
  * 租户注入(宪法 §4 机制红线):
- * - 带 org_id 的模型:读/改/删自动 AND { orgId },create/createMany 自动填充 orgId
+ * - 带 org_id 的模型:读/改/删自动 AND { orgId },create/createMany/createManyAndReturn 自动填充 orgId,
+ *   update/updateMany/updateManyAndReturn 自动剔除调用方试图覆盖的 data.orgId
  *   (Prisma 5 whereUnique 允许附加非唯一条件,update/delete 同样生效)
  * - Org 模型本身无 org_id:一律限定 id = 当前 orgId
  * - 无上下文且未显式 bypass → 抛错,从机制上杜绝"忘了带租户"的查询
@@ -17,7 +18,16 @@ const READ_OPS = new Set([
   'findMany', 'findFirst', 'findFirstOrThrow', 'findUnique', 'findUniqueOrThrow',
   'count', 'aggregate', 'groupBy',
 ]);
-const WRITE_WHERE_OPS = new Set(['update', 'updateMany', 'delete', 'deleteMany']);
+const WRITE_WHERE_OPS = new Set(['update', 'updateMany', 'updateManyAndReturn', 'delete', 'deleteMany']);
+const UPDATE_DATA_OPS = new Set(['update', 'updateMany', 'updateManyAndReturn']);
+
+function stripOrgIdOverride(data: unknown): unknown {
+  if (data && typeof data === 'object' && !Array.isArray(data) && 'orgId' in data) {
+    const { orgId: _ignored, ...rest } = data as Record<string, unknown>;
+    return rest;
+  }
+  return data;
+}
 
 function tenantExtension() {
   return Prisma.defineExtension({
@@ -40,14 +50,18 @@ function tenantExtension() {
           }
           if (READ_OPS.has(operation) || WRITE_WHERE_OPS.has(operation)) {
             a.where = { ...(a.where ?? {}), orgId };
+            if (UPDATE_DATA_OPS.has(operation)) {
+              a.data = stripOrgIdOverride(a.data);
+            }
           } else if (operation === 'create') {
             a.data = { ...(a.data ?? {}), orgId };
-          } else if (operation === 'createMany') {
+          } else if (operation === 'createMany' || operation === 'createManyAndReturn') {
             const data = Array.isArray(a.data) ? a.data : [a.data];
             a.data = data.map((d: any) => ({ ...d, orgId }));
           } else if (operation === 'upsert') {
             a.where = { ...(a.where ?? {}), orgId };
             a.create = { ...(a.create ?? {}), orgId };
+            a.update = stripOrgIdOverride(a.update);
           }
           return query(a);
         },
@@ -57,7 +71,7 @@ function tenantExtension() {
 }
 
 @Injectable()
-export class PrismaService implements OnModuleInit, OnModuleDestroy {
+export class PrismaService implements OnModuleInit, OnApplicationShutdown {
   private readonly base = new PrismaClient();
   /** 业务代码统一使用 client(已带租户注入) */
   readonly client = this.base.$extends(tenantExtension());
@@ -65,7 +79,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     await this.base.$connect();
   }
-  async onModuleDestroy() {
+  async onApplicationShutdown() {
     await this.base.$disconnect();
   }
   async healthy(): Promise<boolean> {

@@ -1,12 +1,18 @@
 import { HttpStatus, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type Redis from 'ioredis';
 import type { AiFeature } from '@jingyun/contracts';
-import { periodOf, round4 } from '../../admin/helpers';
+import { periodOf, round4, utcMonthStart } from '../../admin/helpers';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS } from '../../redis/redis.module';
 import { BizException, ERR_AI_QUOTA_EXCEEDED } from '../ai.codes';
-import { DEFAULT_CONCURRENCY, PROVIDER_CONFIG_KEY } from './providers/openai-compatible.provider';
+import {
+  DEFAULT_CONCURRENCY,
+  ENV_MODEL,
+  OpenAiCompatibleProvider,
+  PROVIDER_CONFIG_KEY,
+} from './providers/openai-compatible.provider';
+import { QwenProvider } from './providers/qwen.provider';
 import { messagesEstTokens } from './content';
 import { RouteTableService } from './route-table.service';
 import { Semaphore } from './semaphore';
@@ -28,6 +34,17 @@ import type {
 export const costKey = (orgId: number, period = periodOf()) => `a7:ai:cost:${orgId}:${period}`;
 /** 额度告警只发一次的 SETNX 守卫键 */
 export const alertKey = (orgId: number, period = periodOf()) => `a7:ai:alert:${orgId}:${period}`;
+
+const COST_KEY_TTL_SEC = 45 * 86400;
+
+/** 剥离推理模型(DeepSeek-R1 / Qwen3 等)可能输出的 <think>...</think> 及未闭合尾部,防推理链泄露或破坏 JSON 提取 */
+export function stripReasoningTraces(text: string): string {
+  if (!text || !/<think>/i.test(text)) return text;
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/i, '')
+    .trim();
+}
 
 /**
  * over_policy → 超额时被关闭的能力(契约枚举 disable_qa / pause_all / record_only):
@@ -181,11 +198,11 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
     })();
   }
 
-  /** 非流式便捷封装:聚合全文(预批/模板能力用) */
+  /** 非流式便捷封装:聚合全文并剥离 <think> 思考块(答疑/预批/大纲/剧本能力共用) */
   async complete(req: Omit<LlmChatRequest, 'stream'>): Promise<string> {
     let text = '';
     for await (const chunk of this.chat({ ...req, stream: false })) text += chunk.delta;
-    return text;
+    return stripReasoningTraces(text);
   }
 
   /**
@@ -285,8 +302,11 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
   // ---------------- 额度护栏 ----------------
 
   private async quotaOf(): Promise<{ monthlyLimit: number; alertThreshold: number; overPolicy: string } | null> {
-    // 经 PrismaService(租户注入)读当月配额;未配置 = 不限额
-    const row = await this.prisma.client.aiQuota.findFirst({ where: { period: periodOf() } });
+    // 经 PrismaService(租户注入)读当月配额;未落当月行时自动沿用最近一个历史月份配额,均无则不限额
+    const row = await this.prisma.client.aiQuota.findFirst({
+      where: { period: { lte: periodOf() } },
+      orderBy: { period: 'desc' },
+    });
     if (!row) return null;
     return {
       monthlyLimit: Number(row.monthlyLimit),
@@ -300,7 +320,20 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
     quota: { monthlyLimit: number; overPolicy: string } | null,
   ): Promise<void> {
     if (!quota || quota.monthlyLimit <= 0) return;
-    const used = Number((await this.redis.get(costKey(req.orgId))) ?? 0);
+    const key = costKey(req.orgId);
+    const rawUsed = await this.redis.get(key);
+    let used: number;
+    if (rawUsed === null) {
+      // Redis 重启/冷启动回补:从 ai_calls 汇总当月累计成本并以 NX 写回缓存
+      const agg = await this.prisma.client.aiCall.aggregate({
+        where: { createdAt: { gte: utcMonthStart() } },
+        _sum: { cost: true },
+      });
+      used = round4(Number(agg._sum.cost ?? 0));
+      await this.redis.set(key, String(used), 'EX', COST_KEY_TTL_SEC, 'NX').catch(() => undefined);
+    } else {
+      used = Number(rawUsed);
+    }
     if (used < quota.monthlyLimit) return;
     // 三种合法策略均已直接命中(DTO 已校验枚举);未知值不再兜底 disable_qa,按 record_only 放行
     const blocked = OVER_POLICY_BLOCKS[quota.overPolicy] ?? [];
@@ -330,7 +363,18 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
     quota?: { monthlyLimit: number; alertThreshold: number } | null,
     images = 0,
   ): Promise<void> {
-    const pricing = await this.routes.pricingOf(active.model);
+    let pricingModel = active.model;
+    if (active.model === ENV_MODEL) {
+      if (active.provider === 'openai_compatible') {
+        const openai = this.providers.get('openai_compatible') as OpenAiCompatibleProvider | undefined;
+        const conf = await openai?.resolveConfig().catch(() => null);
+        if (conf?.model) pricingModel = conf.model;
+      } else if (active.provider === 'qwen') {
+        const qwen = this.providers.get('qwen') as QwenProvider | undefined;
+        if (qwen) pricingModel = qwen.resolveModel(active.model);
+      }
+    }
+    const pricing = await this.routes.pricingOf(pricingModel);
     const byToken = (usage.tokensIn / 1000) * pricing.inPer1k + (usage.tokensOut / 1000) * pricing.outPer1k;
     const byImage = images > 0 && pricing.perImage != null ? pricing.perImage * images : 0;
     const cost = round4(Math.max(byToken, byImage));
@@ -355,7 +399,13 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
         } as never,
       });
       if (cost > 0) {
-        const total = Number(await this.redis.incrbyfloat(costKey(req.orgId), cost));
+        const cKey = costKey(req.orgId);
+        const execRes = await this.redis
+          .multi()
+          .incrbyfloat(cKey, cost)
+          .expire(cKey, COST_KEY_TTL_SEC)
+          .exec();
+        const total = Number(execRes?.[0]?.[1] ?? 0);
         if (quota && quota.monthlyLimit > 0 && total >= (quota.monthlyLimit * quota.alertThreshold) / 100) {
           await this.alertOnce(req, total, quota);
         }
@@ -412,13 +462,29 @@ export class LlmGatewayService implements LlmGateway, OnModuleInit {
    */
   private async primeStream(stream: AsyncIterable<Chunk>): Promise<AsyncIterable<Chunk>> {
     const it = stream[Symbol.asyncIterator]();
-    const first = await it.next();
+    let first: IteratorResult<Chunk>;
+    try {
+      first = await it.next();
+    } catch (e) {
+      await it.return?.().catch(() => undefined);
+      throw e;
+    }
     return (async function* () {
-      if (!first.done) yield first.value;
-      for (;;) {
-        const n = await it.next();
-        if (n.done) return;
-        yield n.value;
+      let completed = Boolean(first.done);
+      try {
+        if (!first.done) yield first.value;
+        while (!completed) {
+          const n = await it.next();
+          if (n.done) {
+            completed = true;
+            return;
+          }
+          yield n.value;
+        }
+      } finally {
+        if (!completed) {
+          await it.return?.().catch(() => undefined);
+        }
       }
     })();
   }

@@ -1046,9 +1046,17 @@ async function main() {
       ``,
     ];
     const reportOut = path.isAbsolute(reportArg) ? reportArg : path.join(dataDir, reportArg);
-    fs.writeFileSync(reportOut, reportLines.join('\n'), 'utf8');
-    console.log(reportLines.join('\n'));
-    console.log(`报告已写入: ${reportOut}`);
+    const reportBody = reportLines.join('\n');
+    console.log(reportBody);
+    try {
+      fs.writeFileSync(reportOut, reportBody, 'utf8');
+      console.log(`报告已写入: ${reportOut}`);
+    } catch (writeErr) {
+      const code = (writeErr as NodeJS.ErrnoException)?.code;
+      console.warn(
+        `警告: 数据库事务已成功 COMMIT,但无法写入报告文件 ${reportOut}${code ? ` (${code})` : ''}，请改用 --report /tmp/kb53-report.md 指定可写路径。`,
+      );
+    }
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('导入失败,已回滚:', err);

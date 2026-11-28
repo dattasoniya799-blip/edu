@@ -13,6 +13,8 @@ const FEATURE_LABELS: Record<string, string> = {
   qa: 'AI 答疑',
   pre_grading: '主观题预批',
   diagnosis: '学情诊断',
+  courseware: 'AI 生成课件',
+  lecture: '双模讲课与讲题',
 };
 
 export interface DashboardData {
@@ -101,7 +103,7 @@ export class InsightsService {
         where: { createdAt: { gte: monthStart } },
         _sum: { tokensIn: true, tokensOut: true, cost: true },
       }),
-      this.prisma.client.aiQuota.findFirst({ where: { period: periodOf() } }),
+      this.effectiveQuota(),
       this.prisma.client.aiCall.findMany({
         where: { createdAt: { gte: monthStart }, lessonId: { not: null } },
         select: { lessonId: true },
@@ -168,12 +170,20 @@ export class InsightsService {
 
   // ---------------- 额度读写 ----------------
   async quotaGet(): Promise<{ monthlyLimit: number; alertThreshold: number; overPolicy: string }> {
-    const quota = await this.prisma.client.aiQuota.findFirst({ where: { period: periodOf() } });
+    const quota = await this.effectiveQuota();
     return {
       monthlyLimit: Number(quota?.monthlyLimit ?? 0),
       alertThreshold: quota?.alertThreshold ?? 80,
       overPolicy: quota?.overPolicy ?? 'disable_qa',
     };
+  }
+
+  /** 当月优先,未落当月行时自动沿用最近一个历史月份的配额设置(防跨月归零变无限额) */
+  private effectiveQuota() {
+    return this.prisma.client.aiQuota.findFirst({
+      where: { period: { lte: periodOf() } },
+      orderBy: { period: 'desc' },
+    });
   }
 
   async quotaPut(user: JwtUser, dto: AiQuotaInputDto, ip?: string): Promise<null> {

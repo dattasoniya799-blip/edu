@@ -17,8 +17,8 @@ import { useFeatures } from '../../features/FeaturesProvider';
 import { FEATURE_AI_COURSEWARE } from '../../features/lib/features';
 import { GroupedPicker, type GroupedItem } from '../../components/GroupedPicker';
 import { PageHead } from '../Shell';
-import { PAPER_TYPE_LABEL, paperQuestions } from '../paper/lib/paperLibrary';
-import { TYPE_META } from '../resources/lib/resource';
+import { PAPER_TYPE_LABEL, collectPaperPages, paperQuestions } from '../paper/lib/paperLibrary';
+import { TYPE_META, collectResourcePages } from '../resources/lib/resource';
 import { CHECKLIST_LABEL, bizError, missingMessages, newSegment, pendingPaperKeys } from './lib/segments';
 import { arrangeKpGraphId, homeworkPaperChoices } from './lib/pickers';
 import { buildKpDirectory, curriculumGraphs, paperGrade, paperGroupPath, resourceGroupPath } from './lib/kpDirectory';
@@ -102,17 +102,17 @@ export function LessonArrangePage() {
     Promise.all([
       api.get('/lessons/{id}', { params: { id: lessonId } }),
       api.get('/lessons/{id}/segments', { params: { id: lessonId } }),
-      api.get('/papers', { query: { page: 1, size: 50 } }),
-      api.get('/resources', { query: { page: 1, size: 50 } }),
+      collectPaperPages((page, size) => api.get('/papers', { query: { page, size } }).then((r) => r.data)),
+      collectResourcePages((page, size) => api.get('/resources', { query: { page, size } }).then((r) => r.data)),
     ])
-      .then(([l, s, p, r]) => {
+      .then(([l, s, paperItems, resourceItems]) => {
         const lessonDto = l.data;
         setLesson(lessonDto);
         setOpening(openingFromLesson(lessonDto));
         setUnits(segmentsToUnits(s.data));
         setExtras(outsideSegments(s.data));
-        setPapers(p.data.items);
-        setResources(r.data.items);
+        setPapers(paperItems);
+        setResources(resourceItems);
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
@@ -142,7 +142,12 @@ export function LessonArrangePage() {
   const [assigned, setAssigned] = useState<Set<number>>(new Set()); // 本讲已布置的 paperId
   useEffect(() => {
     api.get('/assignments', { query: { lessonId } })
-      .then((r) => setAssigned(new Set(r.data.filter((a) => a.kind === 'homework').map((a) => papers.find((p) => p.name === a.paperName)?.id).filter((x): x is number => x != null))))
+      .then((r) => setAssigned(new Set(
+        r.data
+          .filter((a) => a.kind === 'homework')
+          .map((a) => (a as { paperId?: number }).paperId ?? papers.find((p) => p.name === a.paperName)?.id)
+          .filter((x): x is number => x != null),
+      )))
       .catch(() => undefined);
   }, [lessonId, papers]);
   const [assigning, setAssigning] = useState(false);
@@ -243,8 +248,9 @@ export function LessonArrangePage() {
       if (!(await save({ silent: true }))) return;
       await api.post('/lessons/{id}/publish', { params: { id: lessonId } });
       toast('课堂已发布,讲次已就绪', { variant: 'success' });
+      setLesson((prev) => (prev ? { ...prev, status: 'ready' } : prev));
       const l = await api.get('/lessons/{id}', { params: { id: lessonId } });
-      setLesson(l.data);
+      setLesson(l.data.status === 'draft' ? { ...l.data, status: 'ready' } : l.data);
     } catch (e) {
       const biz = bizError(e);
       if (biz?.code === ERROR_CODES.LESSON_CHECKLIST) {
@@ -364,14 +370,22 @@ export function LessonArrangePage() {
           <span className="inline-flex items-center gap-2">
             按「知识点单元」编排:开场白 + 若干单元(讲解 · 随堂练 · 小结)· 共 {units.length} 个单元 · 约 {unitsDuration(units)} 分钟
             {lesson.status === 'ready' && <Tag tone="green">已就绪</Tag>}
+            {lesson.status === 'in_progress' && <Tag tone="orange">上课中</Tag>}
             {dirty && <Tag tone="orange">有未保存修改</Tag>}
             {readOnly && <Tag tone="gray">他人课程 · 只读</Tag>}
           </span>
         )}
         actions={(
           <>
-            <Button onClick={() => void save()} disabled={busy || !dirty || readOnly}>保存编排</Button>
-            <Button variant="primary" onClick={publish} disabled={busy || readOnly}>发布课堂</Button>
+            <Button onClick={() => void save()} disabled={busy || !dirty || readOnly || lesson.status === 'in_progress'}>保存编排</Button>
+            {lesson.status !== 'in_progress' && (
+              <Button variant={lesson.status === 'ready' ? 'secondary' : 'primary'} onClick={publish} disabled={busy || readOnly}>发布课堂</Button>
+            )}
+            {(lesson.status === 'ready' || lesson.status === 'in_progress') && (
+              <Button variant="primary" onClick={() => navigate(`/lessons/${lesson.id}/monitor`)}>
+                进入课堂监控 →
+              </Button>
+            )}
           </>
         )}
       />

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   AssignmentKind,
@@ -60,6 +60,8 @@ type PaperQMeta = { type: string; fullScore: number; needsReview: boolean };
  */
 @Injectable()
 export class GradingService {
+  private readonly logger = new Logger(GradingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cfg: ConfigService,
@@ -76,7 +78,7 @@ export class GradingService {
     if (!ans) return; // 作答已被清理,任务作废
     const question = await this.prisma.client.question.findFirst({
       where: { id: ans.questionId },
-      select: { type: true, answer: true, rubric: true },
+      select: { type: true, answer: true, rubric: true, analysisLatex: true },
     });
     // solution 大题不跑 AI 预批(仅进教师人工复核);blank 仅公式填空(参考答案含 LaTeX)走预批。
     // 即便有历史/误投的 solution 预批任务到达,这里也短路,保证大题绝不被 AI 预批。
@@ -93,10 +95,16 @@ export class GradingService {
         : typeof resp?.text === 'string'
           ? resp.text
           : `[photo:${resp?.photoOssKey ?? ''}]`;
-    const referenceAnswer =
+    let referenceAnswer =
       question.type === 'blank'
         ? ((question.answer as { texts?: string[] } | null)?.texts ?? []).join(' | ')
         : ((question.answer as { referenceLatex?: string } | null)?.referenceLatex ?? '');
+    const analysisText = question.analysisLatex?.trim() ?? '';
+    if ((!referenceAnswer.trim() || referenceAnswer.includes('见解析')) && analysisText) {
+      referenceAnswer = referenceAnswer.trim()
+        ? `${referenceAnswer}（解析参考：${analysisText}）`
+        : `见解析（解析参考：${analysisText}）`;
+    }
     // FIXB · B1:公式填空普遍无 rubric(题库 rubric=[]),而预批提示词规定
     // ai_score=通过 rubric 步骤分值之和 → 空 rubric 必然恒 0 分,正确作答也被标「AI 0分」误导教师。
     // rubric 为空时合成单步评分标准:对照参考答案给 满分/0;满分口径 = 该题在本卷的
@@ -334,7 +342,7 @@ export class GradingService {
     const [question, pq, wrongEntry] = await Promise.all([
       this.prisma.client.question.findFirst({
         where: { id: ans.questionId },
-        select: { stemLatex: true, rubric: true },
+        select: { stemLatex: true, rubric: true, answer: true },
       }),
       this.prisma.client.paperQuestion.findFirst({
         where: { paperId: ans.attempt.assignment.paperId, questionId: ans.questionId },
@@ -354,6 +362,24 @@ export class GradingService {
       resp?.text ?? (Array.isArray(resp?.texts) ? resp.texts.join(' | ') : null);
     const finalScoreVal = dec(ans.grading?.finalScore);
     const fullScore = dec(pq?.score) ?? 0;
+    const rawRubric = (question.rubric as unknown as RubricStep[]) ?? [];
+    let rubric: RubricStep[] = rawRubric;
+    if (rawRubric.length === 0 && fullScore > 0) {
+      const rawAns = question.answer as { texts?: string[]; referenceLatex?: string } | null;
+      const ansText =
+        Array.isArray(rawAns?.texts) && rawAns.texts.length > 0
+          ? rawAns.texts.filter((t) => typeof t === 'string' && t.trim()).join('；')
+          : typeof rawAns?.referenceLatex === 'string' && rawAns.referenceLatex.trim()
+            ? rawAns.referenceLatex.trim()
+            : '';
+      rubric = [
+        {
+          step: 1,
+          desc: ansText ? `参考答案：${ansText}` : '对照参考答案与解析赋分',
+          score: fullScore,
+        },
+      ];
+    }
     const isFullScore = finalScoreVal != null && finalScoreVal >= fullScore;
     const gradingCause = (ans.grading?.errorCause as ErrorCause | null) ?? null;
     const wrongTeacherCause =
@@ -373,7 +399,7 @@ export class GradingService {
       studentName: ans.attempt.student.name,
       questionId: num(ans.questionId),
       stemLatex: question.stemLatex,
-      rubric: (question.rubric as unknown as RubricStep[]) ?? [],
+      rubric,
       photoUrl: resp?.photoOssKey ? this.signPhotoUrl(resp.photoOssKey, user.orgId) : null,
       textResponse,
       aiScore: dec(ans.grading?.aiScore),
@@ -668,29 +694,36 @@ export class GradingService {
       include: { answers: { select: { isCorrect: true, score: true } } },
     });
     for (const at of attempts) {
-      if (at.status === 'in_progress') {
-        // 客观分口径同 AttemptService.submit:已判定(isCorrect 非空)题的得分求和
-        const objective = round1(
-          at.answers.reduce((s, a) => s + (a.isCorrect != null ? (dec(a.score) ?? 0) : 0), 0),
-        );
-        const now = new Date();
-        const claimed = await this.prisma.client.attempt.updateMany({
-          where: { id: at.id, status: 'in_progress' },
-          data: {
-            status: 'submitted',
-            submittedAt: now,
-            objectiveScore: objective,
-            durationSec: Math.max(0, Math.round((now.getTime() - at.startedAt.getTime()) / 1000)),
-          },
-        });
-        // 凡是把 attempt 转成 submitted 的一方,都负责客观题即时入账(与 AttemptService.submit 同口径);
-        // 含需复核题时 settleAttempt 只再入账需复核题,故这里必须先补客观题,否则课堂随堂练的客观错题会漏账
-        if (claimed.count === 1 && (await this.paperNeedsReview(at.assignmentId))) {
-          await this.accountObjectiveOnSubmit(at.id);
+      try {
+        if (at.status === 'in_progress') {
+          // 客观分口径同 AttemptService.submit:已判定(isCorrect 非空)题的得分求和
+          const objective = round1(
+            at.answers.reduce((s, a) => s + (a.isCorrect != null ? (dec(a.score) ?? 0) : 0), 0),
+          );
+          const now = new Date();
+          const claimed = await this.prisma.client.attempt.updateMany({
+            where: { id: at.id, status: 'in_progress' },
+            data: {
+              status: 'submitted',
+              submittedAt: now,
+              objectiveScore: objective,
+              durationSec: Math.max(0, Math.round((now.getTime() - at.startedAt.getTime()) / 1000)),
+            },
+          });
+          // 凡是把 attempt 转成 submitted 的一方,都负责客观题即时入账(与 AttemptService.submit 同口径);
+          // 含需复核题时 settleAttempt 只再入账需复核题,故这里必须先补客观题,否则课堂随堂练的客观错题会漏账
+          if (claimed.count === 1 && (await this.paperNeedsReview(at.assignmentId))) {
+            await this.accountObjectiveOnSubmit(at.id);
+          }
         }
+        // submitted→graded 由 finalizeAttempt 内的原子夺取保证错题入账/掌握度恰好一次
+        await this.finalizeAttempt(at.id);
+      } catch (err) {
+        this.logger.error(
+          `settleInClassAttempts failed for attempt=${at.id} (lesson=${lessonId})`,
+          err instanceof Error ? err.stack : String(err),
+        );
       }
-      // submitted→graded 由 finalizeAttempt 内的原子夺取保证错题入账/掌握度恰好一次
-      await this.finalizeAttempt(at.id);
     }
   }
 

@@ -25,7 +25,7 @@ import { FEATURE_GRAPH_DIAGNOSIS } from '../features/feature-catalog';
 import { FeatureGateService } from '../features/feature-gate.service';
 import { questionNeedsReview } from '../grading/formula-blank.util';
 import {
-  getInFlightHomeworkQuestionIds,
+  getDiagnosisExcludedQuestionIds,
   stripAnalysisFigures,
 } from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
@@ -90,7 +90,7 @@ export class DiagnosisService {
     const maxQuestions = dto.maxQuestions ?? 12;
     const studentBid = BigInt(user.uid);
 
-    // 0. 限制每生同学科同时最多 1 个 in_progress 会话：同范围断点续测，异范围先关闭旧会话
+    // 0. 限制每生同学科同时最多 1 个 in_progress 会话：同范围断点续测，异范围清理旧会话(0 题未答直接删除，已作答归档 completed)
     const activeSessions = await this.prisma.client.diagnosisSession.findMany({
       where: { studentId: studentBid, subject, status: 'in_progress' },
       orderBy: { id: 'desc' },
@@ -100,23 +100,45 @@ export class DiagnosisService {
       const latestScope = this.parseScope(latestActive.scopeConfig);
       if ((latestScope.grade ?? null) === grade && (latestScope.chapter ?? null) === chapter) {
         if (activeSessions.length > 1) {
-          await this.prisma.client.diagnosisSession.updateMany({
-            where: {
-              studentId: studentBid,
-              subject,
-              status: 'in_progress',
-              id: { not: latestActive.id },
-            },
-            data: { status: 'completed', completedAt: new Date() },
-          });
+          const extras = activeSessions.slice(1);
+          const emptyExtraIds = extras
+            .filter((s) => this.parseHistory(s.history).length === 0)
+            .map((s) => s.id);
+          const answeredExtraIds = extras
+            .filter((s) => this.parseHistory(s.history).length > 0)
+            .map((s) => s.id);
+          if (emptyExtraIds.length > 0) {
+            await this.prisma.client.diagnosisSession.deleteMany({
+              where: { studentId: studentBid, status: 'in_progress', id: { in: emptyExtraIds } },
+            });
+          }
+          if (answeredExtraIds.length > 0) {
+            await this.prisma.client.diagnosisSession.updateMany({
+              where: { studentId: studentBid, status: 'in_progress', id: { in: answeredExtraIds } },
+              data: { status: 'completed', completedAt: new Date() },
+            });
+          }
         }
         return this.getState(user, num(latestActive.id));
       }
 
-      await this.prisma.client.diagnosisSession.updateMany({
-        where: { studentId: studentBid, subject, status: 'in_progress' },
-        data: { status: 'completed', completedAt: new Date() },
-      });
+      const emptyIds = activeSessions
+        .filter((s) => this.parseHistory(s.history).length === 0)
+        .map((s) => s.id);
+      const answeredIds = activeSessions
+        .filter((s) => this.parseHistory(s.history).length > 0)
+        .map((s) => s.id);
+      if (emptyIds.length > 0) {
+        await this.prisma.client.diagnosisSession.deleteMany({
+          where: { studentId: studentBid, subject, status: 'in_progress', id: { in: emptyIds } },
+        });
+      }
+      if (answeredIds.length > 0) {
+        await this.prisma.client.diagnosisSession.updateMany({
+          where: { studentId: studentBid, subject, status: 'in_progress', id: { in: answeredIds } },
+          data: { status: 'completed', completedAt: new Date() },
+        });
+      }
     }
 
     // 频控：每生每分钟最多新建 5 次诊断会话，防恶意遍历刷题库
@@ -184,7 +206,7 @@ export class DiagnosisService {
 
     const eligibleNodeIds = eligibleNodes.map((n) => n.id);
     const [inFlightIds, rawQuestions] = await Promise.all([
-      getInFlightHomeworkQuestionIds(this.prisma, user.uid),
+      getDiagnosisExcludedQuestionIds(this.prisma, user.uid),
       this.prisma.client.question.findMany({
         where: {
           deletedAt: null,

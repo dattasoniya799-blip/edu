@@ -305,4 +305,30 @@ describe('Stage 4 · 教师端出版级双版讲义 PDF 导出与学生 Graph-CA
     expect(dialog.textContent).toContain('#12、#18');
     expect(dialog.textContent).toContain('有效期 10 分钟');
   });
+
+  it('P1：学情分析页加载全班在册名单(/admin/courses/{id}/roster)，支持选择非「需关注」在册学生下钻并导出周清册', async () => {
+    const captured: GenerateHandoutReq[] = [];
+    server.use(
+      http.post('*/api/v1/handouts/pdf', async ({ request }) => {
+        const body = (await request.json()) as GenerateHandoutReq;
+        captured.push(body);
+        return HttpResponse.json({ code: 0, message: 'ok', data: buildHandoutPdfMock(body) });
+      }),
+    );
+
+    const host = await mountElement(<AnalyticsPage />);
+    // 全班 12 名在册学生全部列出;吴佳怡带「需关注」标签,非需关注学生林小满(id=4)亦可选
+    expect(host.textContent).toContain('全部在册 (12)');
+    expect(host.textContent).toContain('林小满');
+
+    await click(buttonByText(host, '林小满'));
+    expect(host.textContent).toContain('林小满 · 近 30 天');
+    expect(host.textContent).toContain('Graph-CAT 自适应知识诊断记录');
+
+    await click(buttonByText(host, '导出该生专属错题周清册 PDF'));
+    expect(captured[0]).toMatchObject({
+      kind: 'student_wrong_booklet',
+      studentId: 4,
+    });
+  });
 });

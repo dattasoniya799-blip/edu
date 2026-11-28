@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import type { StudentKpCatalogItemDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag } from '@jingyun/ui';
 import { api, errorMessage, type GetData } from '../../api';
+import { FEATURE_GRAPH_DIAGNOSIS, useFeatures } from '../../features/FeaturesProvider';
 
 const DEFAULT_SUBJECTS = ['数学', '物理', '化学'];
 const CATALOG_LIMIT = 300;
@@ -44,6 +45,7 @@ function deriveChaptersFromItems(list: StudentKpCatalogItemDto[]): ChapterSummar
 
 export function KpCatalogPage() {
   const navigate = useNavigate();
+  const features = useFeatures();
   const [subject, setSubject] = useState<string>('');
   const [grade, setGrade] = useState<string>('');
   const [chapter, setChapter] = useState<string>('');
@@ -177,21 +179,23 @@ export function KpCatalogPage() {
       </div>
 
       {/* 🧭 Graph-CAT 极速知识摸底入口 */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4">
-        <div className="min-w-0 flex-1">
-          <div className="text-[14.5px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
-          <p className="mt-0.5 text-xs text-ink-2">
-            不确定从哪一章开始学？支持按全学科或指定章节做自适应诊断，直接定位薄弱基础并跳转精讲
-          </p>
+      {features.has(FEATURE_GRAPH_DIAGNOSIS) && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14.5px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
+            <p className="mt-0.5 text-xs text-ink-2">
+              不确定从哪一章开始学？支持按全学科或指定章节做自适应诊断，直接定位薄弱基础并跳转精讲
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            className="min-h-touch shrink-0 !border-violet !bg-violet"
+            onClick={() => navigate('/diagnosis')}
+          >
+            进入知识摸底
+          </Button>
         </div>
-        <Button
-          variant="primary"
-          className="min-h-touch shrink-0 !border-violet !bg-violet"
-          onClick={() => navigate('/diagnosis')}
-        >
-          进入知识摸底
-        </Button>
-      </div>
+      )}
 
       {/* 学科 + 年级 + 章节筛选栏 */}
       <div className="mb-5 flex flex-col gap-3 rounded-lg border border-line bg-card p-4 shadow-card">

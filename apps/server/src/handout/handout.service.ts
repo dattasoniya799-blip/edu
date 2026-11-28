@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
@@ -31,6 +32,7 @@ import { basename, join, resolve, sep } from 'path';
 import { num } from '../admin/helpers';
 import type { JwtUser } from '../auth/auth.service';
 import { getJwtSecret } from '../common/env-assert';
+import { getInFlightHomeworkQuestionIds } from '../lecture/in-flight-homework.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { REDIS } from '../redis/redis.module';
 import { LocalStorageAdapter } from '../upload/storage/local-storage.adapter';
@@ -39,10 +41,10 @@ import { STORAGE_ADAPTER, StorageAdapter } from '../upload/storage/storage.adapt
 import { GenerateHandoutDto } from './handout.dto';
 import {
   cleanBareFigureTags,
-  escapeTypstString,
   escapeTypstText,
   renderFallbackSafeTypst,
   renderMixedToTypst,
+  splitBalancedHtmlTables,
 } from './latex-to-typst.util';
 import { TypstCompilerService } from './typst-compiler.service';
 
@@ -89,8 +91,10 @@ interface WrongBookRenderItem {
 }
 
 interface LoadedFigureAsset {
+  virtualPath: string;
+  shadowRelName: string;
   format: 'jpg' | 'png' | 'gif' | 'svg';
-  bytes: Buffer;
+  bytes: Uint8Array;
 }
 
 interface RenderModeContext {
@@ -152,6 +156,7 @@ export class HandoutService {
     let subtitle = '';
     let allQuestions: QuestionRenderItem[] = [];
     let allKpItems: KpRenderItem[] = [];
+    let compilerFiles: Record<string, Uint8Array> | undefined;
     let buildBody: (ctx: RenderModeContext) => string;
     let buildQuestionProbe: ((q: QuestionRenderItem) => string) | null = null;
     let buildKpProbe: ((kp: KpRenderItem) => string) | null = null;
@@ -162,10 +167,12 @@ export class HandoutService {
       }
       const isTeacherKey = dto.kind === 'lesson_teacher_key';
       const { kpItems, paperTitle, paperQuestions } = await this.loadLessonData(dto);
-      const figMap = await this.preloadQuestionFigures([
-        ...kpItems.flatMap((k) => k.examples),
-        ...paperQuestions,
-      ]);
+      const figMap = await this.preloadQuestionFigures(
+        [...kpItems.flatMap((k) => k.examples), ...paperQuestions],
+        user.orgId,
+        isTeacherKey,
+      );
+      compilerFiles = this.buildCompilerFiles(figMap);
 
       const anchorKey = kpItems.length
         ? `KP-${kpItems[0].id}`
@@ -173,7 +180,7 @@ export class HandoutService {
       qrAnchorCode = `JY-${isTeacherKey ? 'H2' : 'H1'}-${anchorKey}-${shortId}`;
       qrPayload = kpItems.length
         ? `${webBase}/kp/${kpItems[0].id}`
-        : `${webBase}/papers/${dto.paperId}`;
+        : `${webBase}/teacher/papers/${dto.paperId}/edit`;
       filenamePrefix = isTeacherKey ? '鲸云讲义-教师红字详案' : '鲸云讲义-学生挖空版';
       badgeText = isTeacherKey ? '教师红字批注详案' : '学生挖空笔记讲义';
       badgeColor = isTeacherKey ? '#b91c1c' : '#1d4ed8';
@@ -215,10 +222,13 @@ export class HandoutService {
       const bookletData = await this.loadWrongBookletData(user, dto.studentId, dto.subject);
       const figMap = await this.preloadQuestionFigures(
         bookletData.items.map((it) => it.question),
+        user.orgId,
+        true,
       );
+      compilerFiles = this.buildCompilerFiles(figMap);
 
       qrAnchorCode = `JY-WB-${user.orgId}-${bookletData.studentId}-${shortId}`;
-      qrPayload = `${webBase}/wrong`;
+      qrPayload = `${webBase}/wrong-book`;
       filenamePrefix = `鲸云错题周清册-${bookletData.studentName}`;
       badgeText = '专属二维码错题周清册';
       badgeColor = '#7c3aed';
@@ -275,10 +285,17 @@ export class HandoutService {
     const degradedKpIdSet = new Set<number>();
 
     try {
-      const fastCompiled = await this.compiler.compilePdfRaw(preamble + buildBody(primaryCtx));
+      const fastCompiled = await this.compiler.compilePdfRaw(
+        preamble + buildBody(primaryCtx),
+        false,
+        compilerFiles,
+      );
       buffer = fastCompiled.buffer;
       pageCount = fastCompiled.pageCount;
     } catch (firstErr) {
+      if (firstErr instanceof ServiceUnavailableException) {
+        throw firstErr;
+      }
       // D-8 / C-3: 整本首次编译异常时，逐题/逐知识块独立探针校验，仅将问题块局部切换为 safeMode=true
       this.logger.warn(
         `讲义整本首次编译异常，启动单题级局部探针降级: kind=${dto.kind}, err=${firstErr instanceof Error ? firstErr.message : String(firstErr)}`,
@@ -288,11 +305,18 @@ export class HandoutService {
       if (buildQuestionProbe && allQuestions.length > 0) {
         for (const q of allQuestions) {
           try {
-            await this.compiler.compilePdfRaw(probeHeader + buildQuestionProbe(q));
+            await this.compiler.compilePdfRaw(
+              probeHeader + buildQuestionProbe(q),
+              false,
+              compilerFiles,
+            );
           } catch (qErr) {
+            if (qErr instanceof ServiceUnavailableException) {
+              throw qErr;
+            }
             degradedQuestionIdSet.add(q.id);
             this.logger.warn(
-              `单题公式编译异常，已局部降级为纯文本安全块: questionId=${q.id}, err=${qErr instanceof Error ? qErr.message : String(qErr)}`,
+              `单题公式或配图编译异常，已局部降级为纯文本安全块: questionId=${q.id}, err=${qErr instanceof Error ? qErr.message : String(qErr)}`,
             );
           }
         }
@@ -303,6 +327,9 @@ export class HandoutService {
           try {
             await this.compiler.compilePdfRaw(probeHeader + buildKpProbe(kp));
           } catch (kpErr) {
+            if (kpErr instanceof ServiceUnavailableException) {
+              throw kpErr;
+            }
             degradedKpIdSet.add(kp.id);
             this.logger.warn(
               `知识点块公式编译异常，已局部降级为纯文本安全块: kpNodeId=${kp.id}, err=${kpErr instanceof Error ? kpErr.message : String(kpErr)}`,
@@ -325,6 +352,7 @@ export class HandoutService {
       const recovered = await this.compiler.compilePdf(
         preamble + buildBody(partialCtx),
         preamble + buildBody(fullSafeCtx),
+        compilerFiles,
       );
       buffer = recovered.buffer;
       pageCount = recovered.pageCount;
@@ -469,22 +497,32 @@ export class HandoutService {
     return out;
   }
 
-  // ==================== 题图读取与 Typst 内联编码 ====================
+  // ==================== 题图读取与 Typst 零拷贝虚拟文件映射 ====================
+
+  private isAnswerSideFigure(f: QuestionFigure): boolean {
+    const t = f.anchor?.target;
+    return t === 'analysis' || t === 'reference' || t === 'rubric';
+  }
 
   private async preloadQuestionFigures(
     questions: QuestionRenderItem[],
+    orgId: number,
+    includeAnswerFigures = true,
   ): Promise<Map<string, LoadedFigureAsset>> {
     const map = new Map<string, LoadedFigureAsset>();
     const keys = new Set<string>();
     for (const q of questions) {
       for (const f of q.figures) {
+        if (!includeAnswerFigures && this.isAnswerSideFigure(f)) continue;
         if (f?.ossKey && typeof f.ossKey === 'string') {
           keys.add(f.ossKey);
         }
       }
     }
+    const batchId = randomBytes(4).toString('hex');
+    let idx = 0;
     for (const ossKey of keys) {
-      const asset = await this.loadFigureAsset(ossKey);
+      const asset = await this.loadFigureAsset(ossKey, orgId, batchId, idx++);
       if (asset) {
         map.set(ossKey, asset);
       }
@@ -492,22 +530,49 @@ export class HandoutService {
     return map;
   }
 
-  private async loadFigureAsset(ossKey: string): Promise<LoadedFigureAsset | null> {
-    if (!ossKey || ossKey.includes('..')) return null;
+  private buildCompilerFiles(
+    figMap: Map<string, LoadedFigureAsset>,
+  ): Record<string, Uint8Array> | undefined {
+    if (figMap.size === 0) return undefined;
+    const files: Record<string, Uint8Array> = {};
+    for (const asset of figMap.values()) {
+      files[asset.shadowRelName] = asset.bytes;
+    }
+    return files;
+  }
 
+  private async loadFigureAsset(
+    ossKey: string,
+    orgId: number,
+    batchId: string,
+    index: number,
+  ): Promise<LoadedFigureAsset | null> {
+    if (!ossKey || ossKey.includes('..') || ossKey.includes('\\')) return null;
+
+    // 严防跨租户 / 跨用途路径穿越读取 UPLOAD_ROOT：仅放行当前机构 question_figure/${orgId}/ 前缀
+    const scopedOrgMatch = /^(?:question_figure|answer_photo|resource|handout_teacher)\/(\d+)\//.exec(
+      ossKey,
+    );
+    if (scopedOrgMatch && scopedOrgMatch[1] !== String(orgId)) {
+      return null;
+    }
+
+    const allowedUploadPrefix = `question_figure/${orgId}/`;
     let buf: Buffer | null = null;
-    const uploadRoot = resolve(this.cfg.get<string>('UPLOAD_ROOT', './storage'));
-    const localTarget = resolve(uploadRoot, ossKey);
-    if (localTarget.startsWith(uploadRoot + sep)) {
-      try {
-        buf = await readFile(localTarget);
-      } catch {
-        buf = null;
+    if (ossKey.startsWith(allowedUploadPrefix)) {
+      const uploadRoot = resolve(this.cfg.get<string>('UPLOAD_ROOT', './storage'));
+      const localTarget = resolve(uploadRoot, ossKey);
+      if (localTarget.startsWith(uploadRoot + sep)) {
+        try {
+          buf = await readFile(localTarget);
+        } catch {
+          buf = null;
+        }
       }
     }
 
-    // 测试或未同步环境回退查找 data/kb53/figs/ 对应原图
-    if (!buf) {
+    // 测试或未同步环境回退查找只读题库图目录 data/kb53/figs/
+    if (!buf && (ossKey.startsWith(allowedUploadPrefix) || ossKey.startsWith('kb53/'))) {
       const fileName = basename(ossKey);
       if (/^[A-Za-z0-9_.-]+$/.test(fileName)) {
         const fallbackPath = this.findKb53FallbackFigPath(fileName);
@@ -527,7 +592,14 @@ export class HandoutService {
 
     const format = this.detectImageFormat(ossKey, buf);
     if (!format) return null;
-    return { format, bytes: buf };
+
+    const shadowRelName = `__jy_fig_${batchId}_${index}.${format}`;
+    return {
+      virtualPath: `/${shadowRelName}`,
+      shadowRelName,
+      format,
+      bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+    };
   }
 
   private findKb53FallbackFigPath(fileName: string): string | null {
@@ -587,20 +659,20 @@ export class HandoutService {
   ): string | null {
     const asset = figMap.get(ossKey);
     if (!asset) return null;
-    if (asset.format === 'svg') {
-      const svgText = escapeTypstString(asset.bytes.toString('utf8').replace(/\r?\n/g, ''));
-      return `#image(bytes("${svgText}"), format: "svg", width: ${width})`;
-    }
-    const byteTuple = Array.from(asset.bytes).join(',');
-    return `#image(bytes((${byteTuple},)), format: "${asset.format}", width: ${width})`;
+    return `#image("${asset.virtualPath}", format: "${asset.format}", width: ${width})`;
   }
 
   private renderFigureGallery(
     figures: QuestionFigure[],
     figMap: Map<string, LoadedFigureAsset>,
     width = '42mm',
+    safeMode = false,
   ): string {
     if (!figures.length) return '';
+    if (safeMode) {
+      const hasAny = figures.some((f) => figMap.has(f.ossKey) || Boolean(f.ossKey));
+      return hasAny ? `#v(4pt)\n  #text(size: 8.5pt, fill: rgb("#64748b"))[\\[配图略\\]]` : '';
+    }
     const exprs = figures
       .map((f) => this.renderFigureImageExpr(f.ossKey, figMap, width))
       .filter((v): v is string => Boolean(v));
@@ -927,15 +999,21 @@ export class HandoutService {
     await this.assertTeacherTeachesStudent(user, targetStudentId);
 
     const normalizedSubject = subjectFilter?.trim() || undefined;
+    const inFlightQIds =
+      user.role === 'student'
+        ? await getInFlightHomeworkQuestionIds(this.prisma, user.uid)
+        : new Set<number>();
 
-    // C-6: 学科过滤在 take: 30 截断前下推到 wrongBookEntry 查询条件，防止被其他学科前 30 题挤掉
-    let subjectEntryWhere: { questionId?: { in: bigint[] } } = {};
+    // C-6 + 防作弊门禁: 学科过滤与在途未完结作业题目剔除在 take: 30 截断前下推到 wrongBookEntry 查询条件
+    let subjectEntryWhere: { questionId?: { in?: bigint[]; notIn?: bigint[] } } = {};
     if (normalizedSubject) {
       const studentQuestionLinks = await this.prisma.client.wrongBookEntry.findMany({
         where: { studentId: targetStudentId },
         select: { questionId: true },
       });
-      const candidateQIds = [...new Set(studentQuestionLinks.map((r) => r.questionId))];
+      const candidateQIds = [...new Set(studentQuestionLinks.map((r) => r.questionId))].filter(
+        (qid) => !inFlightQIds.has(num(qid)),
+      );
       const subjectQuestions = candidateQIds.length
         ? await this.prisma.client.question.findMany({
             where: {
@@ -947,6 +1025,10 @@ export class HandoutService {
           })
         : [];
       subjectEntryWhere = { questionId: { in: subjectQuestions.map((q) => q.id) } };
+    } else if (inFlightQIds.size > 0) {
+      subjectEntryWhere = {
+        questionId: { notIn: [...inFlightQIds].map((id) => BigInt(id)) },
+      };
     }
 
     let entries = await this.prisma.client.wrongBookEntry.findMany({
@@ -1030,6 +1112,7 @@ export class HandoutService {
 
     const items: WrongBookRenderItem[] = [];
     for (const entry of entries) {
+      if (inFlightQIds.has(num(entry.questionId))) continue;
       const q = qMap.get(String(entry.questionId));
       if (!q) continue;
       const seq = items.length + 1;
@@ -1282,20 +1365,7 @@ export class HandoutService {
   /** 将教材要点中关键结论/公式等号右侧转为挖空下划线（保留 HTML 表格完整渲染不被按行切碎） */
   private buildBlankedContent(content: string, safeMode: boolean): string {
     const cleaned = cleanBareFigureTags(content);
-    const segments: Array<{ isTable: boolean; raw: string }> = [];
-    let last = 0;
-    const tableRe = /<table\b[^>]*>[\s\S]*?<\/table>/gi;
-    let m: RegExpExecArray | null;
-    while ((m = tableRe.exec(cleaned)) !== null) {
-      if (m.index > last) {
-        segments.push({ isTable: false, raw: cleaned.slice(last, m.index) });
-      }
-      segments.push({ isTable: true, raw: m[0] });
-      last = m.index + m[0].length;
-    }
-    if (last < cleaned.length) {
-      segments.push({ isTable: false, raw: cleaned.slice(last) });
-    }
+    const segments = splitBalancedHtmlTables(cleaned);
 
     const blankSlot = `#box(width: 36mm, stroke: (bottom: 0.75pt + rgb("#334155")))[#h(36mm)]`;
     const outBlocks: string[] = [];
@@ -1365,11 +1435,15 @@ export class HandoutService {
         const optFigs = q.figures.filter(
           (f) => f.anchor?.target === 'option' && f.anchor?.ref === o.label,
         );
-        const optImgExprs = optFigs
-          .map((f) => this.renderFigureImageExpr(f.ossKey, figMap, '42mm'))
-          .filter((v): v is string => Boolean(v));
+        const optImgExprs = safeMode
+          ? optFigs.length > 0
+            ? ['#text(size: 8.5pt, fill: rgb("#64748b"))[\\[配图略\\]]']
+            : []
+          : optFigs
+              .map((f) => this.renderFigureImageExpr(f.ossKey, figMap, '42mm'))
+              .filter((v): v is string => Boolean(v));
         const textLabel =
-          o.contentLatex === '[见选项图]' && optImgExprs.length > 0
+          o.contentLatex === '[见选项图]' && optImgExprs.length > 0 && !safeMode
             ? ''
             : this.tex(o.contentLatex, safeMode);
         const imgPart = optImgExprs.length > 0 ? ` ${optImgExprs.join(' ')}` : '';
@@ -1384,7 +1458,7 @@ export class HandoutService {
         f.anchor?.target === 'option' &&
         (!f.anchor?.ref || !q.options.some((o) => o.label === f.anchor?.ref)),
     );
-    const unmatchedGallery = this.renderFigureGallery(unmatchedOptFigs, figMap, '42mm');
+    const unmatchedGallery = this.renderFigureGallery(unmatchedOptFigs, figMap, '42mm', safeMode);
     if (unmatchedGallery) {
       parts.push(unmatchedGallery);
     }
@@ -1402,11 +1476,15 @@ export class HandoutService {
     const typeLabel = QUESTION_TYPE_LABELS[q.type] ?? '练习题';
     const scoreTag = q.score != null ? `（${q.score} 分）` : '';
 
-    // 题干区严格只取非 analysis 且非 option 的图片
+    // 题干区严格排除 analysis / reference / rubric / option 图片，防止泄露答案或重复渲染选项图
     const stemFigs = q.figures.filter(
-      (f) => f.anchor?.target !== 'analysis' && f.anchor?.target !== 'option',
+      (f) =>
+        f.anchor?.target !== 'analysis' &&
+        f.anchor?.target !== 'reference' &&
+        f.anchor?.target !== 'rubric' &&
+        f.anchor?.target !== 'option',
     );
-    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm');
+    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm', safeMode);
     const optsTypst = this.renderOptionsWithFigures(q, isTeacherKey, safeMode, figMap);
 
     let tail = '';
@@ -1419,8 +1497,8 @@ export class HandoutService {
         : '按标准答案要点与步骤分步给分。';
       const analysisRaw =
         q.analysisDetailLatex || q.analysisLatex || q.analysisBriefLatex || '（暂无文字解析）';
-      const analysisFigs = q.figures.filter((f) => f.anchor?.target === 'analysis');
-      const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm');
+      const analysisFigs = q.figures.filter((f) => this.isAnswerSideFigure(f));
+      const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm', safeMode);
 
       tail = `
   #v(4pt)
@@ -1593,7 +1671,7 @@ export class HandoutService {
     return chunks.join('\n');
   }
 
-  /** 错题本正面单题卡片（仅渲染非 analysis 的题干图与选项图，严禁泄露解析附图） */
+  /** 错题本正面单题卡片（仅渲染题干图与选项图，严禁泄露 analysis / reference / rubric 附图） */
   private renderWrongBookFrontCard(
     item: WrongBookRenderItem,
     safeMode: boolean,
@@ -1601,9 +1679,13 @@ export class HandoutService {
   ): string {
     const q = item.question;
     const stemFigs = q.figures.filter(
-      (f) => f.anchor?.target !== 'analysis' && f.anchor?.target !== 'option',
+      (f) =>
+        f.anchor?.target !== 'analysis' &&
+        f.anchor?.target !== 'reference' &&
+        f.anchor?.target !== 'rubric' &&
+        f.anchor?.target !== 'option',
     );
-    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm');
+    const stemGallery = this.renderFigureGallery(stemFigs, figMap, '42mm', safeMode);
     const optsTypst = this.renderOptionsWithFigures(q, false, safeMode, figMap);
     const kpStr = item.kpNames.length ? item.kpNames.map(escapeTypstText).join('、') : '综合';
 
@@ -1655,8 +1737,8 @@ export class HandoutService {
     const ansStr = this.formatAnswerText(q.answer, safeMode);
     const analysis =
       q.analysisDetailLatex || q.analysisLatex || q.analysisBriefLatex || '请核对标准答案步骤。';
-    const analysisFigs = q.figures.filter((f) => f.anchor?.target === 'analysis');
-    const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm');
+    const analysisFigs = q.figures.filter((f) => this.isAnswerSideFigure(f));
+    const analysisGallery = this.renderFigureGallery(analysisFigs, figMap, '42mm', safeMode);
 
     return `
 #block(width: 100%, stroke: 0.5pt + rgb("#e2e8f0"), inset: 7pt, radius: 3pt)[

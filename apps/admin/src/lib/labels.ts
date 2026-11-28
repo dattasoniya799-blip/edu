@@ -29,7 +29,7 @@ export const STUDENT_STATUS: Record<UserStatus, { tone: TagTone; label: string }
 
 /** AI 超额策略文案(契约 enum ↔ 原型选项) */
 export const OVER_POLICY_LABEL: Record<string, string> = {
-  disable_qa: '关闭课后 AI 答疑,保留课堂 AI 伴学',
+  disable_qa: '关闭答疑、课件与双模生成(保批改与诊断)',
   pause_all: '全部暂停,人工确认后恢复',
   record_only: '不限制,仅记录超额账单',
 };

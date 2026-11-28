@@ -1696,32 +1696,213 @@ interface ParsedHtmlCell {
   content: string;
 }
 
+export interface BalancedHtmlTableSegment {
+  isTable: boolean;
+  raw: string;
+}
+
+function stripOrphanHtmlTableTags(raw: string): string {
+  return raw.replace(/<\/?(?:table|thead|tbody|tfoot|tr|th|td)\b[^>]*>/gi, '');
+}
+
+function countUnescapedMathDollars(s: string): number {
+  let count = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '$' && (i === 0 || s[i - 1] !== '\\')) count++;
+  }
+  return count;
+}
+
+/**
+ * 按深度平衡切分顶层 `<table>...</table>` 段（支持单元格内嵌套 `<table>`，跳过 `$...$` 内部伪标签）
+ */
+export function splitBalancedHtmlTables(src: string): BalancedHtmlTableSegment[] {
+  if (!src || !/<table\b/i.test(src)) {
+    return src ? [{ isTable: false, raw: src }] : [];
+  }
+
+  const segments: BalancedHtmlTableSegment[] = [];
+  const tagRe = /<\/?table\b[^>]*>/gi;
+  let depth = 0;
+  let outerStart = -1;
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = tagRe.exec(src)) !== null) {
+    const isClose = m[0].startsWith('</');
+    if (!isClose) {
+      if (depth === 0) {
+        if (countUnescapedMathDollars(src.slice(0, m.index)) % 2 === 1) {
+          continue;
+        }
+        depth = 1;
+        outerStart = m.index;
+      } else {
+        depth++;
+      }
+    } else if (depth > 0) {
+      depth--;
+      if (depth === 0 && outerStart >= 0) {
+        if (outerStart > lastIdx) {
+          segments.push({ isTable: false, raw: src.slice(lastIdx, outerStart) });
+        }
+        const outerEnd = m.index + m[0].length;
+        segments.push({ isTable: true, raw: src.slice(outerStart, outerEnd) });
+        lastIdx = outerEnd;
+        outerStart = -1;
+      }
+    }
+  }
+
+  if (lastIdx < src.length) {
+    segments.push({ isTable: false, raw: src.slice(lastIdx) });
+  }
+  return segments;
+}
+
+function unwrapOuterTableTag(tableHtml: string): string {
+  const openMatch = /^[\s\S]*?<table\b[^>]*>/i.exec(tableHtml);
+  if (!openMatch) return tableHtml;
+  const afterOpen = tableHtml.slice(openMatch[0].length);
+  const closeIdx = afterOpen.toLowerCase().lastIndexOf('</table>');
+  return closeIdx >= 0 ? afterOpen.slice(0, closeIdx) : afterOpen;
+}
+
+function extractTopLevelTableRows(tableInner: string): string[] {
+  const rows: string[] = [];
+  const re = /<(\/?)(table|tr)\b[^>]*>/gi;
+  let nestedTableDepth = 0;
+  let trDepth = 0;
+  let trInnerStart = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(tableInner)) !== null) {
+    const isClose = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    if (tag === 'table') {
+      if (!isClose) nestedTableDepth++;
+      else nestedTableDepth = Math.max(0, nestedTableDepth - 1);
+      continue;
+    }
+    if (nestedTableDepth > 0) continue;
+
+    if (!isClose) {
+      if (trDepth === 0) {
+        trDepth = 1;
+        trInnerStart = m.index + m[0].length;
+      } else {
+        trDepth++;
+      }
+    } else if (trDepth > 0) {
+      trDepth--;
+      if (trDepth === 0 && trInnerStart >= 0) {
+        rows.push(tableInner.slice(trInnerStart, m.index));
+        trInnerStart = -1;
+      }
+    }
+  }
+  return rows;
+}
+
+function extractTopLevelRowCells(
+  rowHtml: string,
+): Array<{ tag: 'th' | 'td'; attrs: string; inner: string }> {
+  const cells: Array<{ tag: 'th' | 'td'; attrs: string; inner: string }> = [];
+  const re = /<(\/?)(table|th|td)\b([^>]*)>/gi;
+  let nestedTableDepth = 0;
+  let activeTag: 'th' | 'td' | null = null;
+  let activeAttrs = '';
+  let cellDepth = 0;
+  let cellInnerStart = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(rowHtml)) !== null) {
+    const isClose = m[1] === '/';
+    const name = m[2].toLowerCase() as 'table' | 'th' | 'td';
+    const attrs = m[3] ?? '';
+    if (name === 'table') {
+      if (!isClose) nestedTableDepth++;
+      else nestedTableDepth = Math.max(0, nestedTableDepth - 1);
+      continue;
+    }
+    if (nestedTableDepth > 0) continue;
+
+    if (!isClose) {
+      if (cellDepth === 0) {
+        activeTag = name;
+        activeAttrs = attrs;
+        cellDepth = 1;
+        cellInnerStart = m.index + m[0].length;
+      } else if (activeTag === name) {
+        cellDepth++;
+      }
+    } else if (cellDepth > 0 && activeTag === name) {
+      cellDepth--;
+      if (cellDepth === 0 && cellInnerStart >= 0) {
+        cells.push({
+          tag: activeTag,
+          attrs: activeAttrs,
+          inner: rowHtml.slice(cellInnerStart, m.index),
+        });
+        activeTag = null;
+        activeAttrs = '';
+        cellInnerStart = -1;
+      }
+    }
+  }
+  return cells;
+}
+
+function renderCellContentToTypst(rawCellHtml: string, safeMode: boolean): string {
+  if (!rawCellHtml) return '';
+  if (!/<table\b/i.test(rawCellHtml)) {
+    return safeMode
+      ? escapeTypstText(stripOrphanHtmlTableTags(decodeHtmlEntities(cleanBareFigureTags(rawCellHtml)).trim()))
+      : renderNonTableMixedToTypst(rawCellHtml.trim());
+  }
+  const segs = splitBalancedHtmlTables(cleanBareFigureTags(rawCellHtml));
+  return segs
+    .map((seg) => {
+      if (seg.isTable) {
+        return convertHtmlTableToTypst(seg.raw, safeMode, true);
+      }
+      const trimmed = seg.raw.trim();
+      if (!trimmed) return '';
+      return safeMode
+        ? escapeTypstText(stripOrphanHtmlTableTags(decodeHtmlEntities(trimmed)))
+        : renderNonTableMixedToTypst(trimmed);
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
  * 将 HTML `<table>...</table>` 解析转换为整洁的 Typst `#table(...)` 网格，
- * 完整支持 `<th>`/`<td>`、`colspan`、`rowspan`、单元格内 `<br>` 与 LaTeX 公式。
+ * 完整支持嵌套 `<table>`、`<th>`/`<td>`、`colspan`、`rowspan`、单元格内 `<br>` 与 LaTeX 公式。
  */
-export function convertHtmlTableToTypst(tableHtml: string, safeMode = false): string {
-  const trMatches = [...tableHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
-  if (!trMatches.length) return '';
+export function convertHtmlTableToTypst(
+  tableHtml: string,
+  safeMode = false,
+  isNested = false,
+): string {
+  const tableInner = unwrapOuterTableTag(tableHtml);
+  const trInners = extractTopLevelTableRows(tableInner);
+  if (!trInners.length) return '';
 
   const parsedRows: ParsedHtmlCell[][] = [];
-  for (const tr of trMatches) {
-    const rowHtml = tr[1];
-    const cellMatches = [...rowHtml.matchAll(/<(th|td)\b([^>]*)>([\s\S]*?)<\/\1>/gi)];
-    if (!cellMatches.length) continue;
-    const cells: ParsedHtmlCell[] = cellMatches.map((cm) => {
-      const tag = cm[1].toLowerCase();
-      const attrs = cm[2] ?? '';
-      const inner = decodeHtmlEntities(cm[3] ?? '').trim();
-      const csMatch = attrs.match(/\bcolspan\s*=\s*["']?(\d+)["']?/i);
-      const rsMatch = attrs.match(/\browspan\s*=\s*["']?(\d+)["']?/i);
+  for (const rowHtml of trInners) {
+    const rawCells = extractTopLevelRowCells(rowHtml);
+    if (!rawCells.length) continue;
+    const cells: ParsedHtmlCell[] = rawCells.map((cm) => {
+      const csMatch = cm.attrs.match(/\bcolspan\s*=\s*["']?(\d+)["']?/i);
+      const rsMatch = cm.attrs.match(/\browspan\s*=\s*["']?(\d+)["']?/i);
       const colspan = Math.max(1, Math.min(20, csMatch ? Number(csMatch[1]) : 1));
       const rowspan = Math.max(1, Math.min(50, rsMatch ? Number(rsMatch[1]) : 1));
       return {
-        isHeader: tag === 'th',
+        isHeader: cm.tag === 'th',
         colspan,
         rowspan,
-        content: inner,
+        content: cm.inner.trim(),
       };
     });
     parsedRows.push(cells);
@@ -1768,9 +1949,7 @@ export function convertHtmlTableToTypst(tableHtml: string, safeMode = false): st
   const typstCells: string[] = [];
   for (let r = 0; r < totalRows; r++) {
     for (const cell of normalizedRows[r].cells) {
-      const renderedInner = safeMode
-        ? escapeTypstText(cleanBareFigureTags(cell.content))
-        : renderNonTableMixedToTypst(cell.content);
+      const renderedInner = renderCellContentToTypst(cell.content, safeMode);
       const bodyMarkup = cell.isHeader && renderedInner
         ? `#strong[${renderedInner}];`
         : renderedInner;
@@ -1797,6 +1976,9 @@ export function convertHtmlTableToTypst(tableHtml: string, safeMode = false): st
   }
 
   const colSpec = Array.from({ length: maxCols }, () => '1fr').join(', ');
+  if (isNested) {
+    return `#table(\n  columns: (${colSpec}),\n  inset: 3.5pt,\n  stroke: 0.4pt + rgb("#cbd5e1"),\n  ${typstCells.join(',\n  ')}\n)`;
+  }
   return `\n#block(width: 100%, breakable: true)[\n  #set text(size: 8.5pt)\n  #table(\n    columns: (${colSpec}),\n    inset: 5pt,\n    stroke: 0.5pt + rgb("#cbd5e1"),\n    ${typstCells.join(',\n    ')}\n  )\n]\n`;
 }
 
@@ -1821,7 +2003,7 @@ function renderNonTableMixedCore(cleaned: string): string {
 
 /** 不含外层 `<table>` 的单段混排文本转 Typst（支持跨 `$...$` 的 `**加粗**`） */
 function renderNonTableMixedToTypst(rawText: string): string {
-  const cleaned = decodeHtmlEntities(cleanBareFigureTags(rawText));
+  const cleaned = stripOrphanHtmlTableTags(decodeHtmlEntities(stripOrphanHtmlTableTags(cleanBareFigureTags(rawText))));
   if (!cleaned) return '';
   if (!cleaned.includes('**')) {
     return renderNonTableMixedCore(cleaned);
@@ -1861,21 +2043,11 @@ export function renderMixedToTypst(text: string | null | undefined): string {
     return renderNonTableMixedToTypst(cleaned);
   }
 
-  const out: string[] = [];
-  let lastIdx = 0;
-  const tableRe = /<table\b[^>]*>[\s\S]*?<\/table>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = tableRe.exec(cleaned)) !== null) {
-    if (m.index > lastIdx) {
-      out.push(renderNonTableMixedToTypst(cleaned.slice(lastIdx, m.index)));
-    }
-    out.push(convertHtmlTableToTypst(m[0], false));
-    lastIdx = m.index + m[0].length;
-  }
-  if (lastIdx < cleaned.length) {
-    out.push(renderNonTableMixedToTypst(cleaned.slice(lastIdx)));
-  }
-  return out.join('');
+  return splitBalancedHtmlTables(cleaned)
+    .map((seg) =>
+      seg.isTable ? convertHtmlTableToTypst(seg.raw, false, false) : renderNonTableMixedToTypst(seg.raw),
+    )
+    .join('');
 }
 
 /**
@@ -1888,22 +2060,14 @@ export function renderFallbackSafeTypst(text: string | null | undefined): string
   if (!cleaned) return '';
 
   if (!/<table\b/i.test(cleaned)) {
-    return escapeTypstText(decodeHtmlEntities(cleaned));
+    return escapeTypstText(stripOrphanHtmlTableTags(decodeHtmlEntities(stripOrphanHtmlTableTags(cleaned))));
   }
 
-  const out: string[] = [];
-  let lastIdx = 0;
-  const tableRe = /<table\b[^>]*>[\s\S]*?<\/table>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = tableRe.exec(cleaned)) !== null) {
-    if (m.index > lastIdx) {
-      out.push(escapeTypstText(decodeHtmlEntities(cleaned.slice(lastIdx, m.index))));
-    }
-    out.push(convertHtmlTableToTypst(m[0], true));
-    lastIdx = m.index + m[0].length;
-  }
-  if (lastIdx < cleaned.length) {
-    out.push(escapeTypstText(decodeHtmlEntities(cleaned.slice(lastIdx))));
-  }
-  return out.join('');
+  return splitBalancedHtmlTables(cleaned)
+    .map((seg) =>
+      seg.isTable
+        ? convertHtmlTableToTypst(seg.raw, true, false)
+        : escapeTypstText(stripOrphanHtmlTableTags(decodeHtmlEntities(stripOrphanHtmlTableTags(seg.raw)))),
+    )
+    .join('');
 }

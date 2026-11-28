@@ -2,6 +2,7 @@ import {
   Component,
   useEffect,
   useId,
+  useRef,
   useState,
   type CSSProperties,
   type ErrorInfo,
@@ -241,6 +242,32 @@ export type BoardCircleResult =
   | { mode: 'callout'; snippet: string }
   | null;
 
+function hasBalancedBraces(s: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (s[i] === '{') depth++;
+    else if (s[i] === '}') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
+function wrapBareLatexSnippet(trimmed: string): string {
+  if (trimmed.includes('$') || trimmed.includes('\\(') || trimmed.includes('\\[')) {
+    return trimmed;
+  }
+  if (/(?:\\[a-zA-Z]+|\^|(?<!_)_(?!_))/.test(trimmed) && hasBalancedBraces(trimmed)) {
+    return `$${trimmed}$`;
+  }
+  return trimmed;
+}
+
 export function splitCircleSnippet(bodyLatex: string, snippet?: string | null): BoardCircleResult {
   const trimmed = snippet?.trim();
   if (!trimmed) return null;
@@ -254,7 +281,7 @@ export function splitCircleSnippet(bodyLatex: string, snippet?: string | null): 
       }
     }
   }
-  return { mode: 'callout', snippet: trimmed };
+  return { mode: 'callout', snippet: wrapBareLatexSnippet(trimmed) };
 }
 
 function getTonePalette(
@@ -2583,13 +2610,26 @@ function DualModeLessonPlayerInner({
   }, [initialSkin, script?.defaultSkin]);
 
   // 同步外部受控页码与拍序 (externalSlideSeq / externalBeatSeq / activeSlideSeq / activeBeatSeq)
+  // 且当从自由模式切换至 follow_teacher 而外部尚未指定页/拍时，自动归位第 1 页第 1 拍防学生滞留其他页
+  const prevViewPolicyRef = useRef<ClassroomViewPolicy>(viewPolicy);
   useEffect(() => {
-    if (ctrlSlideSeq === undefined && ctrlBeatSeq === undefined) return;
+    const enteredFollow =
+      prevViewPolicyRef.current !== 'follow_teacher' && viewPolicy === 'follow_teacher';
+    prevViewPolicyRef.current = viewPolicy;
+
+    if (ctrlSlideSeq === undefined && ctrlBeatSeq === undefined) {
+      if (enteredFollow) {
+        setIsPlaying(false);
+        setSlideIdx(0);
+        setBeatIdx(0);
+      }
+      return;
+    }
     const next = resolveInitialIndices(slides, ctrlSlideSeq, ctrlBeatSeq);
-    if (ctrlSlideSeq !== undefined) setSlideIdx(next.slideIdx);
+    if (ctrlSlideSeq !== undefined || enteredFollow) setSlideIdx(next.slideIdx);
     if (ctrlBeatSeq !== undefined) setBeatIdx(next.beatIdx);
-    else if (ctrlSlideSeq !== undefined) setBeatIdx(0);
-  }, [slides, ctrlSlideSeq, ctrlBeatSeq]);
+    else if (ctrlSlideSeq !== undefined || enteredFollow) setBeatIdx(0);
+  }, [viewPolicy, slides, ctrlSlideSeq, ctrlBeatSeq]);
 
   // 开启翻页锁定时立即终止自动连播
   useEffect(() => {
@@ -2873,9 +2913,9 @@ function DualModeLessonPlayerInner({
               {safeSlideIdx + 1} / {slides.length} 页
             </span>
           </div>
-          <p data-testid="lesson-narration" className="text-sm leading-relaxed text-ink">
-            {currentBeat?.narration ?? '当前页暂无旁白'}
-          </p>
+          <div data-testid="lesson-narration" className="text-sm leading-relaxed text-ink">
+            {currentBeat?.narration ? <TexText src={currentBeat.narration} /> : '当前页暂无旁白'}
+          </div>
           {currentBeats.length > 0 && (
             <div className="flex gap-1" aria-hidden="true">
               {currentBeats.map((b, idx) => (

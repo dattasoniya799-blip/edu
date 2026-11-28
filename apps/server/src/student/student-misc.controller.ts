@@ -10,6 +10,7 @@ import {
 import type { Response } from 'express';
 import type { JwtUser } from '../auth/auth.service';
 import { CurrentUser, Public, Roles } from '../common/decorators';
+import { contentTypeByExt, needsSandbox } from '../upload/upload.controller';
 import { ResourceViewService } from './resource-view.service';
 import { StudentMiscService } from './student-misc.service';
 
@@ -65,7 +66,15 @@ export class StudentResourceDownloadController {
     if (!ossKey) throw new ForbiddenException('回看凭证无效或已过期');
     const body = await this.view.readObject(ossKey);
     if (!body) throw new NotFoundException('课件文件不存在');
-    res.setHeader('Content-Type', 'application/octet-stream');
+    const isCanonicalResource = ossKey.startsWith('resource/');
+    res.setHeader(
+      'Content-Type',
+      isCanonicalResource ? contentTypeByExt(ossKey) : 'application/octet-stream',
+    );
+    if (isCanonicalResource && needsSandbox(ossKey)) {
+      res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Length', String(body.length));
     res.end(body);
   }

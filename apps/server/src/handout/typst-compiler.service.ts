@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { HandoutPaperSize } from '@jingyun/contracts';
 import * as QRCode from 'qrcode';
 import { Worker } from 'worker_threads';
@@ -22,24 +27,57 @@ export interface CompiledPdfResult {
 interface WorkerCompileTask {
   id: number;
   typstSource: string;
+  files?: Record<string, Uint8Array>;
   resetCompiler?: boolean;
   resolve: (buf: Buffer) => void;
   reject: (err: Error) => void;
 }
 
 const COMPILE_TIMEOUT_MS = 15_000;
+export const MAX_QUEUE_DEPTH = 24;
 
 const INLINE_TYPST_WORKER_CODE = `
 const { parentPort, workerData } = require('worker_threads');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { NodeCompiler } = require(workerData.compilerEntry);
 
-let compiler = NodeCompiler.create();
+const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jy-typst-ws-'));
+let compiler = NodeCompiler.create({ workspace: workspaceDir });
+let compileCount = 0;
+
+process.once('exit', () => {
+  try {
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  } catch {}
+});
+
+function formatCompilerError(err) {
+  if (!err) return 'Typst worker 编译失败';
+  if (typeof err === 'object') {
+    const code = typeof err.code === 'string' && err.code.trim() ? err.code.trim() : '';
+    const msg = typeof err.message === 'string' && err.message.trim() ? err.message.trim() : '';
+    if (code && msg && code !== msg) return code + ': ' + msg;
+    if (code) return code;
+    if (msg) return msg;
+  }
+  return String(err);
+}
 
 parentPort.on('message', (msg) => {
-  const { id, typstSource, resetCompiler } = msg;
+  const { id, typstSource, files, resetCompiler } = msg;
   try {
     if (resetCompiler) {
-      compiler = NodeCompiler.create();
+      compiler = NodeCompiler.create({ workspace: workspaceDir });
+    }
+    compiler.resetShadow();
+    if (files && typeof files === 'object') {
+      for (const [relName, rawBytes] of Object.entries(files)) {
+        if (!relName || relName.includes('..') || path.isAbsolute(relName) || !rawBytes) continue;
+        const buf = Buffer.from(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+        compiler.mapShadow(path.join(workspaceDir, relName), buf);
+      }
     }
     const rawBuf = compiler.pdf({ mainFileContent: typstSource });
     const view = new Uint8Array(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength);
@@ -49,8 +87,18 @@ parentPort.on('message', (msg) => {
     parentPort.postMessage({
       id,
       ok: false,
-      error: err && err.message ? err.message : String(err),
+      error: formatCompilerError(err),
     });
+  } finally {
+    try {
+      compiler.resetShadow();
+    } catch {}
+    compileCount += 1;
+    if (compileCount % 8 === 0 && typeof compiler.evictCache === 'function') {
+      try {
+        compiler.evictCache(10);
+      } catch {}
+    }
   }
 });
 `;
@@ -89,6 +137,7 @@ export class TypstCompilerService implements OnModuleDestroy {
     if (this.worker) {
       const w = this.worker;
       this.worker = null;
+      w.removeAllListeners();
       await w.terminate().catch(() => undefined);
     }
   }
@@ -179,8 +228,9 @@ export class TypstCompilerService implements OnModuleDestroy {
   async compilePdfRaw(
     typstSource: string,
     resetCompiler = false,
+    files?: Record<string, Uint8Array>,
   ): Promise<{ buffer: Buffer; pageCount: number }> {
-    const buffer = await this.runInWorker(typstSource, resetCompiler);
+    const buffer = await this.runInWorker(typstSource, resetCompiler, files);
     return {
       buffer,
       pageCount: this.extractPageCount(buffer),
@@ -190,27 +240,37 @@ export class TypstCompilerService implements OnModuleDestroy {
   /**
    * 编译 Typst 源码为 PDF Buffer，带防崩双保险降级重试
    */
-  async compilePdf(typstSource: string, fallbackTypstSource?: string): Promise<CompiledPdfResult> {
+  async compilePdf(
+    typstSource: string,
+    fallbackTypstSource?: string,
+    files?: Record<string, Uint8Array>,
+  ): Promise<CompiledPdfResult> {
     try {
-      const { buffer, pageCount } = await this.compilePdfRaw(typstSource);
+      const { buffer, pageCount } = await this.compilePdfRaw(typstSource, false, files);
       return {
         buffer,
         pageCount,
         degraded: false,
       };
     } catch (primaryErr) {
+      if (primaryErr instanceof ServiceUnavailableException) {
+        throw primaryErr;
+      }
       this.logger.warn(
         `Typst 编译异常，触发安全降级重试: ${primaryErr instanceof Error ? primaryErr.message : String(primaryErr)}`,
       );
       const retrySource = fallbackTypstSource ?? this.stripMathToSafeRaw(typstSource);
       try {
-        const { buffer, pageCount } = await this.compilePdfRaw(retrySource);
+        const { buffer, pageCount } = await this.compilePdfRaw(retrySource, false, files);
         return {
           buffer,
           pageCount,
           degraded: true,
         };
       } catch (secondaryErr) {
+        if (secondaryErr instanceof ServiceUnavailableException) {
+          throw secondaryErr;
+        }
         this.logger.error(
           `Typst 降级源二次编译仍失败，启用兜底纯文本编译: ${secondaryErr instanceof Error ? secondaryErr.message : String(secondaryErr)}`,
         );
@@ -222,7 +282,10 @@ export class TypstCompilerService implements OnModuleDestroy {
             pageCount,
             degraded: true,
           };
-        } catch {
+        } catch (tertiaryErr) {
+          if (tertiaryErr instanceof ServiceUnavailableException) {
+            throw tertiaryErr;
+          }
           const minimal = `#set page(paper: "a4")\n#set text(font: ("Noto Sans CJK SC", "PingFang SC", "Source Han Sans SC", "Songti SC", "SimHei"), lang: "zh")\n鲸云AI教育平台 · 文档安全降级输出（部分公式无法解析，请核对原题）。`;
           const { buffer, pageCount } = await this.compilePdfRaw(minimal, true);
           return {
@@ -235,14 +298,24 @@ export class TypstCompilerService implements OnModuleDestroy {
     }
   }
 
-  private runInWorker(typstSource: string, resetCompiler = false): Promise<Buffer> {
+  private runInWorker(
+    typstSource: string,
+    resetCompiler = false,
+    files?: Record<string, Uint8Array>,
+  ): Promise<Buffer> {
     if (this.destroyed) {
       return Promise.reject(new Error('TypstCompilerService 已停止'));
+    }
+    if (this.queue.length >= MAX_QUEUE_DEPTH) {
+      return Promise.reject(
+        new ServiceUnavailableException('PDF 排版队列繁忙，请稍后重试'),
+      );
     }
     return new Promise<Buffer>((resolve, reject) => {
       this.queue.push({
         id: this.nextTaskId++,
         typstSource,
+        files,
         resetCompiler,
         resolve,
         reject,
@@ -260,6 +333,7 @@ export class TypstCompilerService implements OnModuleDestroy {
     w.unref();
 
     w.on('message', (msg: { id: number; ok: boolean; pdf?: Uint8Array; error?: string }) => {
+      if (this.worker !== w) return;
       if (!this.activeTask || this.activeTask.id !== msg.id) return;
       const finished = this.activeTask;
       this.activeTask = null;
@@ -278,9 +352,7 @@ export class TypstCompilerService implements OnModuleDestroy {
     });
 
     w.on('exit', (code) => {
-      if (this.worker === w) {
-        this.handleWorkerCrash(w, new Error(`Typst worker 异常退出 (code=${code})`));
-      }
+      this.handleWorkerCrash(w, new Error(`Typst worker 异常退出 (code=${code})`));
     });
 
     this.worker = w;
@@ -288,9 +360,9 @@ export class TypstCompilerService implements OnModuleDestroy {
   }
 
   private handleWorkerCrash(deadWorker: Worker, err: Error): void {
-    if (this.worker === deadWorker) {
-      this.worker = null;
-    }
+    if (this.worker !== deadWorker) return;
+    this.worker = null;
+    deadWorker.removeAllListeners();
     void deadWorker.terminate().catch(() => undefined);
     this.clearActiveTimer();
     if (this.activeTask) {
@@ -323,6 +395,7 @@ export class TypstCompilerService implements OnModuleDestroy {
     w.postMessage({
       id: next.id,
       typstSource: next.typstSource,
+      ...(next.files ? { files: next.files } : {}),
       resetCompiler: Boolean(next.resetCompiler),
     });
   }
@@ -340,10 +413,12 @@ export class TypstCompilerService implements OnModuleDestroy {
     return Math.max(1, matches ? matches.length : 1);
   }
 
-  /** 将 Typst 源码中的 `$...$` 数学块替换为安全的 raw/纯文本块 */
+  /** 将 Typst 源码中的 `$...$` 数学块与外部配图调用替换为安全的纯文本块 */
   private stripMathToSafeRaw(src: string): string {
-    return src.replace(/(?<!\\)\$((?:\\\$|[^$])+?)(?<!\\)\$/g, (_full, inner: string) => {
-      return `\`${String(inner).replace(/`/g, "'").trim()}\``;
-    });
+    return src
+      .replace(/#image\("\/__jy_fig_[^"]*"[^)]*\)/g, '[配图略]')
+      .replace(/(?<!\\)\$((?:\\\$|[^$])+?)(?<!\\)\$/g, (_full, inner: string) => {
+        return `\`${String(inner).replace(/`/g, "'").trim()}\``;
+      });
   }
 }

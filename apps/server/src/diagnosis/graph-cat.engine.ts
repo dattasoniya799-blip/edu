@@ -513,11 +513,13 @@ export function buildNodeStates(params: {
       const curP = clampProb(posterior[String(n.nodeId)] ?? initP);
       const prob = toPercentProb(curP);
       const testedDirect = testedNodeIds.has(n.nodeId);
+      const hasQuestions = n.questionIds.length > 0;
 
+      // 无可用探测母题且未直接测过的节点一律保持 untested，防止被下游错题反向传播误标为假根因断点
       const isUntested =
         !testedDirect &&
-        !hasPriorMastery &&
-        Math.abs(curP - initP) < UNTESTED_DELTA_THRESHOLD;
+        (!hasQuestions ||
+          (!hasPriorMastery && Math.abs(curP - initP) < UNTESTED_DELTA_THRESHOLD));
 
       return {
         nodeId: n.nodeId,

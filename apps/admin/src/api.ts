@@ -3,16 +3,36 @@ import { createClient } from '@jingyun/contracts';
 import { getToken } from './auth/token';
 
 let unauthorizedHandler: () => void = () => {};
+/** 自助改密 PUT /me/password 原密码输错会返 401:抑制全局清 token 跳登录,交由弹窗提示「原密码错误」 */
+let suppressUnauthorized = 0;
 
 /** AuthProvider 挂载时注入(401 → 清 token 跳登录) */
 export function setUnauthorizedHandler(fn: () => void): void {
   unauthorizedHandler = fn;
 }
 
-export const api = createClient({
+const rawApi = createClient({
   getToken,
-  onUnauthorized: () => unauthorizedHandler(),
+  onUnauthorized: () => {
+    if (suppressUnauthorized > 0) return;
+    unauthorizedHandler();
+  },
 });
+
+export const api: typeof rawApi = {
+  ...rawApi,
+  put: (async (path, args) => {
+    if (path === '/me/password') {
+      suppressUnauthorized += 1;
+      try {
+        return await rawApi.put(path, args);
+      } finally {
+        suppressUnauthorized -= 1;
+      }
+    }
+    return rawApi.put(path, args);
+  }) as typeof rawApi.put,
+};
 
 /**
  * 端点响应 data 的推导类型(从客户端签名反推,页面不再本地重声明报文形状 ——

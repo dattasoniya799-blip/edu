@@ -6,12 +6,14 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState, ProgressBar, Skeleton, StatCard } from '@jingyun/ui';
 import { api, type GetData } from '../../api';
+import { FEATURE_GRAPH_DIAGNOSIS, useFeatures } from '../../features/FeaturesProvider';
 import { formatCorrectRate } from '../../lib/format';
 
 type ReportData = GetData<'/student/report'>;
 
 export function ReportPage() {
   const navigate = useNavigate();
+  const features = useFeatures();
   const [data, setData] = useState<ReportData | null>(null);
   const [error, setError] = useState(false); // 加载失败别停在骨架(可重试)
   const [reload, setReload] = useState(0);
@@ -41,13 +43,15 @@ export function ReportPage() {
           <h2 className="text-[21px] font-extrabold">我的学习报告</h2>
           <p className="mt-1 text-[13px] text-ink-2">数据范围:近 30 天 · 掌握度按知识点正确率加权计算</p>
         </div>
-        <Button
-          variant="primary"
-          className="min-h-touch shrink-0 !border-violet !bg-violet"
-          onClick={() => navigate('/diagnosis')}
-        >
-          🧭 12 分钟极速知识摸底（Graph-CAT）
-        </Button>
+        {features.has(FEATURE_GRAPH_DIAGNOSIS) && (
+          <Button
+            variant="primary"
+            className="min-h-touch shrink-0 !border-violet !bg-violet"
+            onClick={() => navigate('/diagnosis')}
+          >
+            🧭 12 分钟极速知识摸底（Graph-CAT）
+          </Button>
+        )}
       </div>
 
       <div className="mb-5 grid grid-cols-4 gap-4">

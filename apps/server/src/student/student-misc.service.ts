@@ -102,17 +102,30 @@ export class StudentMiscService {
   }
 
   private async findTodayLesson(sid: bigint): Promise<TodayLessonView | null> {
+    const queryWindow = (start: Date, end: Date) =>
+      this.prisma.client.lesson.findMany({
+        where: {
+          scheduledStart: { gte: start, lt: end },
+          scheduledEnd: { not: null },
+          course: { deletedAt: null, students: { some: { studentId: sid, status: 'active' } } },
+        },
+        orderBy: { scheduledStart: 'asc' },
+        include: { course: { select: { name: true } } },
+      });
+
     const dayStart = utcDayStart();
     const dayEnd = new Date(dayStart.getTime() + DAY_MS);
-    const lessons = await this.prisma.client.lesson.findMany({
-      where: {
-        scheduledStart: { gte: dayStart, lt: dayEnd },
-        scheduledEnd: { not: null },
-        course: { deletedAt: null, students: { some: { studentId: sid, status: 'active' } } },
-      },
-      orderBy: { scheduledStart: 'asc' },
-      include: { course: { select: { name: true } } },
-    });
+    let lessons = await queryWindow(dayStart, dayEnd);
+
+    // 兜底 Asia/Shanghai 本地自然日窗口：修复北京时间 00:00–08:00(对应 UTC 前一日 16:00–24:00)
+    // 当天下午/晚上排课因跨 UTC 日界线而被判为“今天没有排课”的问题，同时保持既有 UTC 测试 100% 兼容。
+    if (!lessons.length) {
+      const nowMs = Date.now();
+      const cnDayStartMs = Math.floor((nowMs + 8 * 3600_000) / DAY_MS) * DAY_MS - 8 * 3600_000;
+      if (cnDayStartMs !== dayStart.getTime()) {
+        lessons = await queryWindow(new Date(cnDayStartMs), new Date(cnDayStartMs + DAY_MS));
+      }
+    }
     if (!lessons.length) return null;
 
     // FIX4 · #5:当天讲次按开课时间升序后,优先"已发布"(status≠draft 或已建未结束会话)的一条,

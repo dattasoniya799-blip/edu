@@ -14,9 +14,19 @@ import { Pager } from './Pager';
 /** 后端 GET /admin/students 单页上限 50(超限 400),教师列表沿用同一口径 */
 const PAGE_SIZE = 50;
 
+/** 师生跨端联动功能:beta 白名单须同时支持勾选教师与学生 */
+export const CROSS_ROLE_FEATURE_KEYS = new Set([
+  'dual_classroom',
+  'handout_typst',
+  'graph_diagnosis',
+]);
+
+type RoleFilter = 'all' | 'teacher' | 'student';
+
 interface Candidate {
   id: number;
   name: string;
+  role: 'teacher' | 'student';
   /** 副标题:教师用工号 + 学科,学生用学号 + 年级 */
   sub: string;
 }
@@ -33,47 +43,70 @@ export function FeatureWhitelistModal({ feature, onClose, onSaved }: FeatureWhit
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<Map<number, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
 
   const audienceRole = feature?.audienceRole;
+  const isCrossRole = feature != null && CROSS_ROLE_FEATURE_KEYS.has(feature.key);
 
-  const load = useCallback(async (p: number, kw: string) => {
+  const load = useCallback(async (p: number, kw: string, rf: RoleFilter) => {
     if (!audienceRole) return;
     setItems(null);
     setError(false);
     const query = { page: p, size: PAGE_SIZE, ...(kw.trim() ? { keyword: kw.trim() } : {}) };
     try {
-      if (audienceRole === 'student') {
+      if (isCrossRole) {
+        if (rf === 'teacher') {
+          const r = await api.get('/admin/teachers', { query });
+          setItems(r.data.items.map((t) => ({ id: t.id, name: t.name, role: 'teacher', sub: `教师 · ${t.teacherNo} · ${t.subject}` })));
+          setTotal(r.data.total);
+        } else if (rf === 'student') {
+          const r = await api.get('/admin/students', { query });
+          setItems(r.data.items.map((s) => ({ id: s.id, name: s.name, role: 'student', sub: `学生 · ${s.studentNo} · ${s.grade}` })));
+          setTotal(r.data.total);
+        } else {
+          const [tr, sr] = await Promise.all([
+            api.get('/admin/teachers', { query }),
+            api.get('/admin/students', { query }),
+          ]);
+          setItems([
+            ...tr.data.items.map((t): Candidate => ({ id: t.id, name: t.name, role: 'teacher', sub: `教师 · ${t.teacherNo} · ${t.subject}` })),
+            ...sr.data.items.map((s): Candidate => ({ id: s.id, name: s.name, role: 'student', sub: `学生 · ${s.studentNo} · ${s.grade}` })),
+          ]);
+          setTotal(Math.max(tr.data.total, sr.data.total));
+        }
+      } else if (audienceRole === 'student') {
         const r = await api.get('/admin/students', { query });
-        setItems(r.data.items.map((s) => ({ id: s.id, name: s.name, sub: `${s.studentNo} · ${s.grade}` })));
+        setItems(r.data.items.map((s) => ({ id: s.id, name: s.name, role: 'student', sub: `${s.studentNo} · ${s.grade}` })));
         setTotal(r.data.total);
       } else {
         const r = await api.get('/admin/teachers', { query });
-        setItems(r.data.items.map((t) => ({ id: t.id, name: t.name, sub: `${t.teacherNo} · ${t.subject}` })));
+        setItems(r.data.items.map((t) => ({ id: t.id, name: t.name, role: 'teacher', sub: `${t.teacherNo} · ${t.subject}` })));
         setTotal(r.data.total);
       }
     } catch {
       setError(true);
       setItems(null);
     }
-  }, [audienceRole]);
+  }, [audienceRole, isCrossRole]);
 
   // 打开时:用当前名单回填选中集,拉第一页候选
   useEffect(() => {
     if (!feature) return;
     setSelected(new Map(feature.whitelist.map((w) => [w.userId, w.name])));
     setKeyword('');
+    setRoleFilter('all');
     setPage(1);
-    void load(1, '');
+    void load(1, '', 'all');
   }, [feature, load]);
 
   // 关键字防抖服务端搜索(>50 人也能搜到)
   useEffect(() => {
     if (!feature) return;
-    const t = setTimeout(() => { setPage(1); void load(1, keyword); }, 250);
+    const t = setTimeout(() => { setPage(1); void load(1, keyword, roleFilter); }, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyword]);
@@ -104,7 +137,12 @@ export function FeatureWhitelistModal({ feature, onClose, onSaved }: FeatureWhit
     }
   };
 
-  const goPage = (p: number) => { setPage(p); void load(p, keyword); };
+  const goPage = (p: number) => { setPage(p); void load(p, keyword, roleFilter); };
+  const switchRoleFilter = (rf: RoleFilter) => {
+    setRoleFilter(rf);
+    setPage(1);
+    void load(1, keyword, rf);
+  };
 
   return (
     <Modal
@@ -124,7 +162,10 @@ export function FeatureWhitelistModal({ feature, onClose, onSaved }: FeatureWhit
       {feature && (
         <>
           <div className="mb-3 rounded-[10px] bg-bg px-3.5 py-2.5 text-xs leading-relaxed text-ink-2">
-            白名单只在「内测」阶段生效:名单内的{feature.audienceRole === 'student' ? '学生' : '教师'}可见可用,名单外一律拦截。
+            白名单只在「内测」阶段生效:
+            {isCrossRole
+              ? '该功能涉及师生双端联动,可同时勾选教师与学生加入白名单,名单外一律拦截。'
+              : `名单内的${feature.audienceRole === 'student' ? '学生' : '教师'}可见可用,名单外一律拦截。`}
             保存为整表覆写,取消全部勾选即清空名单。
           </div>
           {selected.size > 0 && (
@@ -132,10 +173,36 @@ export function FeatureWhitelistModal({ feature, onClose, onSaved }: FeatureWhit
               {[...selected].map(([id, name]) => <Tag key={id} tone="primary">{name}</Tag>)}
             </div>
           )}
+          {isCrossRole && (
+            <div className="mb-2.5 flex items-center gap-1.5" role="group" aria-label="角色筛选">
+              {([
+                { key: 'all', label: '全部(教师+学生)' },
+                { key: 'teacher', label: '仅看教师' },
+                { key: 'student', label: '仅看学生' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => switchRoleFilter(tab.key)}
+                  className={`rounded-pill px-3 py-1 text-xs font-semibold transition-colors ${
+                    roleFilter === tab.key ? 'bg-primary text-card' : 'bg-bg text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mb-3">
             <TextInput
               className="w-full"
-              placeholder={feature.audienceRole === 'student' ? '搜索姓名 / 学号' : '搜索姓名 / 手机号 / 工号'}
+              placeholder={
+                isCrossRole
+                  ? '搜索教师或学生(姓名 / 工号 / 学号 / 手机号)'
+                  : feature.audienceRole === 'student'
+                    ? '搜索姓名 / 学号'
+                    : '搜索姓名 / 手机号 / 工号'
+              }
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
             />
@@ -145,7 +212,7 @@ export function FeatureWhitelistModal({ feature, onClose, onSaved }: FeatureWhit
               icon="!"
               text="用户列表加载失败"
               hint="请检查网络后重试"
-              action={<Button variant="primary" onClick={() => void load(page, keyword)}>重新加载</Button>}
+              action={<Button variant="primary" onClick={() => void load(page, keyword, roleFilter)}>重新加载</Button>}
             />
           ) : items == null ? (
             <Skeleton className="h-40 w-full" lines={5} />

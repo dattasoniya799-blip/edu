@@ -1,14 +1,14 @@
 /**
- * 学情分析(B4:知识点掌握热力 + 待关注名单 + 单生下钻 + AI 诊断)
+ * 学情分析(B4:知识点掌握热力 + 全班在册名单/需关注标注 + 单生下钻 + AI 诊断)
  * 数据端点(真实后端已实现,mock 亦补齐):
  *   GET  /analytics/courses/{id}/mastery    课程知识点掌握热力 [{nodeId,nodeName,avgMastery,studentCount}]
  *   GET  /analytics/courses/{id}/attention  待关注学生名单     [{studentId,name,reason}]
+ *   GET  /admin/courses/{id}/roster         全班在册名单(@Roles('admin','teacher'))
  *   GET  /analytics/students/{id}           单生 30 天报告     {mastery[],wrongOpenCount,attempts30d}
  *   POST /analytics/students/{id}/diagnose  AI 学情诊断        AiDiagnosisDto {summary,weakPoints[]}
- * 结构:选课程 → 掌握度热力图 + 待关注名单 → 点学生下钻看详情 + AI 诊断。
- * 口径:热力/名单为课程级;下钻只能选「待关注名单」里的学生(现有端点未提供全员列表)。
+ * 结构:选课程 → 掌握度热力图 + 全班学生名单(需关注置顶打标) → 点任意在册学生下钻看详情 + Graph-CAT 诊断 + 错题周清册 PDF。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { DiagnosisSessionSummaryDto, HandoutPdfResultDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, StatCard, Tag, useToast } from '@jingyun/ui';
@@ -20,8 +20,17 @@ import { HandoutResultBanner, StudentDiagnosisPanel } from './components/Student
 
 /** 报文形状一律从客户端签名推导,不本地重声明(契约一改这里立刻编译报错) */
 type AttentionItem = GetData<'/analytics/courses/{id}/attention'>[number];
+type RosterRow = GetData<'/admin/courses/{id}/roster'>[number];
 type StudentReport = GetData<'/analytics/students/{id}'>;
 type Diagnosis = PostData<'/analytics/students/{id}/diagnose'>;
+
+interface SelectableStudent {
+  studentId: number;
+  name: string;
+  attentionReason?: string;
+  attendance?: string;
+  homeworkAvg?: number | null;
+}
 
 /** 掌握度分档配色(与全局 soft 色板一致;bar 用字面类名,避免 Tailwind 扫描不到) */
 function masteryTone(pct: number): { bg: string; text: string; bar: string; label: string } {
@@ -43,12 +52,15 @@ export function AnalyticsPage() {
   const [coursesLoaded, setCoursesLoaded] = useState(false); // 无课教师给空态而不是空白(走查 E-2)
   const [heat, setHeat] = useState<GetData<'/analytics/courses/{id}/mastery'>>([]);
   const [attention, setAttention] = useState<AttentionItem[]>([]);
+  const [roster, setRoster] = useState<RosterRow[]>([]);
+  const [onlyAttention, setOnlyAttention] = useState(false);
+  const [studentKeyword, setStudentKeyword] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
 
   // 单生下钻
-  const [selected, setSelected] = useState<AttentionItem | null>(null);
+  const [selected, setSelected] = useState<SelectableStudent | null>(null);
   const [report, setReport] = useState<StudentReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
 
@@ -78,17 +90,56 @@ export function AnalyticsPage() {
     setSelected(null);
     setReport(null);
     setDiagnosis(null);
+    setOnlyAttention(false);
+    setStudentKeyword('');
     Promise.all([
       api.get('/analytics/courses/{id}/mastery', { params: { id: courseId } }),
       api.get('/analytics/courses/{id}/attention', { params: { id: courseId } }),
+      api.get('/admin/courses/{id}/roster', { params: { id: courseId } }).catch(() => ({ data: [] as RosterRow[] })),
     ])
-      .then(([m, a]) => {
+      .then(([m, a, r]) => {
         setHeat(m.data);
         setAttention(a.data);
+        setRoster(r.data);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, [courseId, reload]);
+
+  const students = useMemo<SelectableStudent[]>(() => {
+    const attentionMap = new Map(attention.map((a) => [a.studentId, a]));
+    const activeRoster = roster.filter((r) => r.status === 'active');
+    const seen = new Set<number>();
+    const merged: SelectableStudent[] = [];
+    for (const r of activeRoster) {
+      seen.add(r.studentId);
+      merged.push({
+        studentId: r.studentId,
+        name: r.name,
+        attentionReason: attentionMap.get(r.studentId)?.reason,
+        attendance: r.attendance,
+        homeworkAvg: r.homeworkAvg,
+      });
+    }
+    for (const a of attention) {
+      if (!seen.has(a.studentId)) {
+        merged.push({ studentId: a.studentId, name: a.name, attentionReason: a.reason });
+      }
+    }
+    // 需关注学生置顶,其余保持班级在册顺序
+    return [
+      ...merged.filter((s) => s.attentionReason != null),
+      ...merged.filter((s) => s.attentionReason == null),
+    ];
+  }, [roster, attention]);
+
+  const visibleStudents = useMemo(() => {
+    const kw = studentKeyword.trim().toLowerCase();
+    return students.filter((s) =>
+      (!onlyAttention || s.attentionReason != null) &&
+      (!kw || s.name.toLowerCase().includes(kw)),
+    );
+  }, [students, onlyAttention, studentKeyword]);
 
   // 选中学生 → 并行拉 30 天报告 & Graph-CAT 自适应诊断记录
   useEffect(() => {
@@ -211,14 +262,61 @@ export function AnalyticsPage() {
           </Card>
 
           <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(0,360px) minmax(0,1fr)' }}>
-            {/* 待关注名单 */}
-            <Card title={<span>待关注学生 <span className="tabular-nums text-ink-3">· {attention.length} 人</span></span>} bodyClassName="p-0">
-              {attention.length === 0 ? (
-                <EmptyState icon="✓" text="暂无待关注学生" hint="全班掌握情况良好,无明显掉队学生" className="py-8" />
+            {/* 全班在册名单(需关注学生置顶打标) */}
+            <Card
+              title={(
+                <span>
+                  班级学生 <span className="tabular-nums text-ink-3">· {students.length} 人</span>
+                  {attention.length > 0 && <Tag tone="orange" className="ml-2">需关注 {attention.length}</Tag>}
+                </span>
+              )}
+              bodyClassName="p-0"
+            >
+              {students.length > 0 && (
+                <div className="flex flex-col gap-2 border-b border-line p-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyAttention(false)}
+                      className={`rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        !onlyAttention ? 'bg-primary text-card' : 'bg-bg text-ink-2 hover:text-ink'
+                      }`}
+                    >
+                      全部在册 ({students.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnlyAttention(true)}
+                      className={`rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        onlyAttention ? 'bg-orange text-card' : 'bg-bg text-ink-2 hover:text-ink'
+                      }`}
+                    >
+                      只看需关注 ({attention.length})
+                    </button>
+                  </div>
+                  <input
+                    value={studentKeyword}
+                    onChange={(e) => setStudentKeyword(e.target.value)}
+                    placeholder="搜索学生姓名…"
+                    aria-label="搜索班级学生"
+                    className="w-full rounded-[9px] border-[1.5px] border-line px-3 py-1.5 text-[12.5px] outline-none focus:border-primary"
+                  />
+                </div>
+              )}
+              {students.length === 0 ? (
+                <EmptyState icon="✓" text="本班暂无在册学生" hint="管理员在「课程与班级」添加学生入班后,可在此查看任意学生的掌握明细与诊断报告" className="py-8" />
+              ) : visibleStudents.length === 0 ? (
+                <EmptyState
+                  icon="✓"
+                  text={onlyAttention && !studentKeyword.trim() ? '暂无需关注学生' : '没有匹配的学生'}
+                  hint={onlyAttention && !studentKeyword.trim() ? '全班掌握情况良好,可切换到「全部在册」查看任意学生' : '请更换搜索词或筛选条件'}
+                  className="py-8"
+                />
               ) : (
-                <div className="flex flex-col">
-                  {attention.map((s) => {
+                <div className="flex max-h-[68vh] flex-col overflow-auto">
+                  {visibleStudents.map((s) => {
                     const active = selected?.studentId === s.studentId;
+                    const isAttention = s.attentionReason != null;
                     return (
                       <button
                         key={s.studentId}
@@ -228,12 +326,24 @@ export function AnalyticsPage() {
                           active ? 'bg-primary-soft' : 'hover:bg-bg'
                         }`}
                       >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-orange-soft text-[13px] font-extrabold text-orange">
+                        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-[13px] font-extrabold ${
+                          isAttention ? 'bg-orange-soft text-orange' : 'bg-primary-soft text-primary'
+                        }`}>
                           {s.name.slice(0, 1)}
                         </div>
-                        <div className="min-w-0">
-                          <b className={`text-[13.5px] ${active ? 'text-primary' : 'text-ink'}`}>{s.name}</b>
-                          <div className="text-[12px] leading-snug text-ink-2">{s.reason}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <b className={`text-[13.5px] ${active ? 'text-primary' : 'text-ink'}`}>{s.name}</b>
+                            {isAttention && <Tag tone="orange">需关注</Tag>}
+                          </div>
+                          <div className="mt-0.5 text-[12px] leading-snug text-ink-2">
+                            {s.attentionReason ?? (
+                              <>
+                                到课 {s.attendance ?? '—'}
+                                {s.homeworkAvg != null && <> · 作业均分 {s.homeworkAvg}</>}
+                              </>
+                            )}
+                          </div>
                         </div>
                       </button>
                     );
@@ -245,8 +355,8 @@ export function AnalyticsPage() {
             {/* 单生下钻 + AI 诊断 */}
             {!selected ? (
               <Card title="学生详情">
-                <EmptyState icon="◔" text="选择左侧待关注学生查看详情"
-                  hint={diagnosisEnabled ? '点名单里的学生:看其近 30 天掌握度、错题量,并可一键 AI 诊断' : '点名单里的学生:看其近 30 天掌握度与错题量'} className="py-10" />
+                <EmptyState icon="◔" text="选择左侧班级学生查看详情"
+                  hint={diagnosisEnabled ? '点任意在册学生:看其近 30 天掌握度、Graph-CAT 诊断、错题周清册及 AI 诊断' : '点任意在册学生:看其近 30 天掌握度、Graph-CAT 诊断与错题周清册'} className="py-10" />
               </Card>
             ) : (
               <div className="flex flex-col gap-4">

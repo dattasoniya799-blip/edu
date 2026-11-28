@@ -144,6 +144,7 @@ export class BailianCosyVoiceProvider implements SpeechProvider {
         TASK_TIMEOUT_MS,
       );
       const send = (action: string, payload: Record<string, unknown>): void => {
+        if (ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({ header: { action, task_id: taskId, streaming: 'duplex' }, payload }));
       };
 

@@ -77,6 +77,7 @@ vi.mock('../../monitor/source', () => ({
     control(c) {
       monitorControlCalls.push(c);
       activeMonitorHandlers?.onControl?.(c);
+      return true;
     },
   }),
 }));

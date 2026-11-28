@@ -4,7 +4,7 @@ import type { AiFeature, AiTestResultDto } from '@jingyun/contracts';
 import { messagesEstTokens } from '../content';
 import type { ChatOptions, Chunk, LlmProvider, Msg } from '../types';
 import { ENV_MODEL } from './openai-compatible.provider';
-import { readOpenAiSse } from './openai-sse';
+import { readOpenAiSse, redactUpstreamError } from './openai-sse';
 
 /** 路由表 provider 名 */
 export const QWEN_PROVIDER_NAME = 'qwen';
@@ -81,7 +81,8 @@ export class QwenProvider implements LlmProvider {
   }
 
   async *chat(req: { model: string; messages: Msg[]; feature: AiFeature; options?: ChatOptions }): AsyncIterable<Chunk> {
-    if (!this.apiKey()) throw new Error('DASHSCOPE_API_KEY 未配置,qwen 供应商不可用');
+    const key = this.apiKey();
+    if (!key) throw new Error('DASHSCOPE_API_KEY 未配置,qwen 供应商不可用');
     const built = this.buildRequest({ model: req.model, messages: req.messages, stream: true, options: req.options });
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), CHAT_TIMEOUT_MS);
@@ -96,15 +97,23 @@ export class QwenProvider implements LlmProvider {
         });
       } catch (e) {
         const err = e as Error;
-        throw new Error(err.name === 'AbortError' ? `qwen 调用超时(${CHAT_TIMEOUT_MS / 1000}s)` : `qwen 连接失败:${err.message}`);
+        throw new Error(
+          err.name === 'AbortError'
+            ? `qwen 调用超时(${CHAT_TIMEOUT_MS / 1000}s)`
+            : `qwen 连接失败:${redactUpstreamError(err.message, key)}`,
+        );
       }
       if (!res.ok || !res.body) {
         const text = await res.text().catch(() => '');
-        throw new Error(`qwen 上游响应异常:HTTP ${res.status}${text ? `:${text.slice(0, 120)}` : ''}`);
+        const clean = redactUpstreamError(text, key);
+        throw new Error(`qwen 上游响应异常:HTTP ${res.status}${clean ? `:${clean}` : ''}`);
       }
-      yield* readOpenAiSse(res.body as ReadableStream<Uint8Array>, messagesEstTokens(req.messages));
+      yield* readOpenAiSse(res.body as ReadableStream<Uint8Array>, messagesEstTokens(req.messages), {
+        onAbort: () => ctrl.abort(),
+      });
     } finally {
       clearTimeout(timer);
+      ctrl.abort();
     }
   }
 
@@ -114,7 +123,8 @@ export class QwenProvider implements LlmProvider {
    */
   async testConnection(prompt = '只回:ok', imageUrl?: string, maxTokens = 16): Promise<AiTestResultDto> {
     const started = Date.now();
-    if (!this.apiKey()) return { ok: false, latencyMs: 0, sample: null, error: '未配置 DASHSCOPE_API_KEY' };
+    const key = this.apiKey();
+    if (!key) return { ok: false, latencyMs: 0, sample: null, error: '未配置 DASHSCOPE_API_KEY' };
     const content: Msg['content'] = imageUrl
       ? [
           { type: 'text', text: prompt },
@@ -138,11 +148,12 @@ export class QwenProvider implements LlmProvider {
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
+        const clean = redactUpstreamError(text, key);
         return {
           ok: false,
           latencyMs: Date.now() - started,
           sample: null,
-          error: `上游 HTTP ${res.status}${text ? `:${text.slice(0, 120)}` : ''}`,
+          error: `上游 HTTP ${res.status}${clean ? `:${clean}` : ''}`,
         };
       }
       const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[] } | null;
@@ -158,7 +169,7 @@ export class QwenProvider implements LlmProvider {
         ok: false,
         latencyMs: Date.now() - started,
         sample: null,
-        error: err.name === 'AbortError' ? '连接超时' : err.message || '连接失败',
+        error: err.name === 'AbortError' ? '连接超时' : redactUpstreamError(err.message || '连接失败', key),
       };
     } finally {
       clearTimeout(timer);

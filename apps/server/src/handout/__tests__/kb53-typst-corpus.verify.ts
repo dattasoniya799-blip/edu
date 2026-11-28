@@ -32,6 +32,7 @@ const FORBIDDEN_RAW_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'overparen', regex: /"overparen"|\boverparen\b/ },
   { label: 'phantom', regex: /"phantom"|\bphantom\b/ },
   { label: 'raw <table>', regex: /\\?<table\b/i },
+  { label: 'orphan table tag', regex: /\\?<\/?(?:table|tr|td|th|thead|tbody)\b/i },
   { label: 'raw [图:xxx]', regex: /\\?\[图:/ },
 ];
 

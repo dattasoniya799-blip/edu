@@ -16,6 +16,14 @@ const ROLE_NOTES: Record<Role, string> = {
   student: '输入老师发给你的学号与密码登录;忘记密码请找老师重置。',
 };
 const APP_PORTS: Record<Role, string> = { admin: '5173', teacher: '5174', student: '5175' };
+const APP_PATHS: Record<Role, string> = { admin: '/admin/', teacher: '/teacher/', student: '/' };
+
+export function roleEntryHint(role: Role, isDev: boolean = Boolean(import.meta.env.DEV)): { prefix: string; target: string; href?: string } {
+  if (isDev) {
+    return { prefix: '本机调试:', target: `localhost:${APP_PORTS[role]}` };
+  }
+  return { prefix: '入口路径:', target: APP_PATHS[role], href: APP_PATHS[role] };
+}
 
 export function LoginPage() {
   const { loginWithPassword } = useAuth();
@@ -84,10 +92,20 @@ export function LoginPage() {
             </div>
 
             {role !== 'student' ? (
-              <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] text-ink-2">
-                请使用电脑浏览器访问{ROLE_LABEL[role]}端(本机调试:
-                <span className="font-mono text-primary">localhost:{APP_PORTS[role]}</span>)。
-              </div>
+              (() => {
+                const hint = roleEntryHint(role);
+                return (
+                  <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] text-ink-2">
+                    请使用电脑浏览器访问{ROLE_LABEL[role]}端({hint.prefix}
+                    {hint.href ? (
+                      <a href={hint.href} className="font-mono text-primary hover:underline">{hint.target}</a>
+                    ) : (
+                      <span className="font-mono text-primary">{hint.target}</span>
+                    )}
+                    )。
+                  </div>
+                );
+              })()
             ) : (
               <form onSubmit={onSubmit}>
                 <div className="mb-4">

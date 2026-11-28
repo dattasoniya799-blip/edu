@@ -12,8 +12,16 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 
 export const FEATURE_PHOTO_PREGRADE = 'photo_pregrade';
+export const FEATURE_FLASHCARD_FSRS = 'flashcard_fsrs';
+export const FEATURE_GRAPH_DIAGNOSIS = 'graph_diagnosis';
 
 let cache: MyFeatureDto[] | null = null;
+let cachedUserId: number | null = null;
+
+export function resetFeaturesCache(): void {
+  cache = null;
+  cachedUserId = null;
+}
 
 interface FeaturesCtx {
   /** null = 目录还没到 */
@@ -23,19 +31,50 @@ interface FeaturesCtx {
 
 const Ctx = createContext<FeaturesCtx | null>(null);
 
+const DEFAULT_UNMOUNTED_KEYS = new Set<string>([FEATURE_FLASHCARD_FSRS, FEATURE_GRAPH_DIAGNOSIS]);
+const FALLBACK_CTX: FeaturesCtx = {
+  features: null,
+  has: (key: string) => DEFAULT_UNMOUNTED_KEYS.has(key),
+};
+
 export function FeaturesProvider({ children }: { children: ReactNode }) {
   const { me } = useAuth();
-  const [features, setFeatures] = useState<MyFeatureDto[] | null>(cache);
+  const [features, setFeatures] = useState<MyFeatureDto[] | null>(() =>
+    me && cachedUserId === me.id ? cache : null,
+  );
 
   useEffect(() => {
-    if (!me) { cache = null; setFeatures(null); return; }
-    if (cache) { setFeatures(cache); return; }
+    if (!me) {
+      cache = null;
+      cachedUserId = null;
+      setFeatures(null);
+      return;
+    }
+    if (cachedUserId !== me.id) {
+      cache = null;
+      cachedUserId = null;
+      setFeatures(null);
+    } else if (cache) {
+      setFeatures(cache);
+      return;
+    }
+    const uid = me.id;
     let alive = true;
     api.get('/features/my')
-      .then((r) => { cache = r.data.features; if (alive) setFeatures(cache); })
-      .catch(() => { cache = []; if (alive) setFeatures([]); });
+      .then((r) => {
+        if (!alive) return;
+        cache = r.data.features;
+        cachedUserId = uid;
+        setFeatures(cache);
+      })
+      .catch(() => {
+        if (!alive) return;
+        cache = [];
+        cachedUserId = uid;
+        setFeatures([]);
+      });
     return () => { alive = false; };
-  }, [me]);
+  }, [me?.id]);
 
   const value = useMemo<FeaturesCtx>(() => ({
     features,
@@ -46,7 +85,5 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
 }
 
 export function useFeatures(): FeaturesCtx {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useFeatures 必须在 <FeaturesProvider> 内使用');
-  return ctx;
+  return useContext(Ctx) ?? FALLBACK_CTX;
 }

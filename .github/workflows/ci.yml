@@ -94,7 +94,7 @@ jobs:
           npm run db:import-kp
           npm run db:import-kp:v2
           npm run db:seed:business
-          npm run db:import-kb53
+          npm run db:import-kb53 -- --allow-missing-figs
       - name: 后端全量 e2e(30 套件,LLM 全 mock)
         working-directory: apps/server
         env:

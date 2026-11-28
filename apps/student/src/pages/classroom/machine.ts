@@ -89,6 +89,7 @@ export type ClassAction =
   | { type: 'answered'; questionId: number; response: AnswerResponse; result: AnswerResult }
   | { type: 'ai_user'; text: string }
   | { type: 'ai_chunk'; requestId: string; delta: string; done: boolean }
+  | { type: 'ai_error'; requestId?: string; message: string }
   | { type: 'control'; control: ClassControl }
   | { type: 'view_mode'; viewMode: DualViewMode }
   | { type: 'state'; self: ParticipantSelfState };
@@ -233,6 +234,33 @@ export function reduceClass(s: ClassState, a: ClassAction): ClassState {
       return { ...s, chat: [...s.chat, { role: 'user', text: a.text }] };
     case 'ai_chunk':
       return { ...s, chat: applyAiChunk(s.chat, a.requestId, a.delta, a.done) };
+    case 'ai_error': {
+      const errText = `⚠ ${a.message}`;
+      if (a.requestId) {
+        const idx = s.chat.findIndex((m) => m.requestId === a.requestId);
+        if (idx !== -1) {
+          return {
+            ...s,
+            chat: s.chat.map((m, i) =>
+              i === idx ? { ...m, text: m.text ? `${m.text}\n${errText}` : errText, streaming: false } : m,
+            ),
+          };
+        }
+      }
+      const last = s.chat[s.chat.length - 1];
+      if (last?.streaming) {
+        return {
+          ...s,
+          chat: s.chat.map((m, i) =>
+            i === s.chat.length - 1 ? { ...m, text: m.text ? `${m.text}\n${errText}` : errText, streaming: false } : m,
+          ),
+        };
+      }
+      if (last?.role === 'user') {
+        return { ...s, chat: [...s.chat, { role: 'assistant', text: errText, streaming: false }] };
+      }
+      return s;
+    }
     case 'view_mode':
       if (s.viewPolicy === 'follow_teacher') return s;
       return { ...s, viewMode: a.viewMode };

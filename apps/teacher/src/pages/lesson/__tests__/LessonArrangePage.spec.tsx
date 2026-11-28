@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { setupServer } from 'msw/node';
 import { ToastProvider } from '@jingyun/ui';
 import { handlers } from '../../../mocks/handlers';
+import * as D from '../../../mocks/data';
 
 /** 同 apps/admin FeatureLab.spec.tsx 的口径:api 单例换成绝对地址的同款客户端,由 msw 拦截 */
 vi.mock('../../../api', async (importOriginal) => {
@@ -40,10 +41,12 @@ afterEach(() => {
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
+  const l4 = D.lessons.find((l) => l.id === 4);
+  if (l4) l4.status = 'draft';
 });
 
 async function settle(): Promise<void> {
-  await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); });
+  await act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); });
 }
 
 async function mountPage(lessonId = 4): Promise<HTMLElement> {
@@ -56,6 +59,7 @@ async function mountPage(lessonId = 4): Promise<HTMLElement> {
         <MemoryRouter initialEntries={[`/lessons/${lessonId}/arrange`]}>
           <Routes>
             <Route path="/lessons/:id/arrange" element={<LessonArrangePage />} />
+            <Route path="/lessons/:id/monitor" element={<div data-testid="monitor-route">课堂监控路由</div>} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>,
@@ -154,5 +158,21 @@ describe('课后作业「选择已有卷」弹窗:按学科›类型分组,三�
     const typeSel = selectByLabel(dialog, '类型');
     const types = [...typeSel.options].map((o) => o.textContent);
     expect(types.some((t) => t?.includes('课后作业'))).toBe(true);
+  });
+});
+
+describe('P0-1:发布课堂后立即露出「进入课堂监控 →」入口', () => {
+  it('draft 讲次初始不展示监控按钮,点击发布课堂成功后立即出现并可跳往 /lessons/:id/monitor', async () => {
+    const host = await mountPage(4);
+    expect([...host.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('进入课堂监控'))).toBe(false);
+
+    await click(buttonByText(host, '发布课堂'));
+    expect(document.body.textContent).toContain('课堂已发布,讲次已就绪');
+
+    const monitorBtn = buttonByText(host, '进入课堂监控 →');
+    expect(monitorBtn).toBeTruthy();
+
+    await click(monitorBtn);
+    expect(host.querySelector('[data-testid="monitor-route"]')?.textContent).toContain('课堂监控路由');
   });
 });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AiFeature, AiTestResultDto } from '@jingyun/contracts';
 import type { ImageProvider, ImageResult } from '../types';
+import { redactUpstreamError } from './openai-sse';
 
 /** 生图供应商标识(路由表 courseware=real 时的 provider 名) */
 export const IMAGE_PROVIDER_NAME = 'openai_compatible_image';
@@ -71,7 +72,8 @@ export class OpenAiCompatibleImageProvider implements ImageProvider {
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new Error(`生图上游 HTTP ${res.status}${text ? `:${text.slice(0, 120)}` : ''}`);
+        const clean = redactUpstreamError(text, apiKey);
+        throw new Error(`生图上游 HTTP ${res.status}${clean ? `:${clean}` : ''}`);
       }
       const body = (await res.json().catch(() => null)) as ImagesResponse | null;
       const b64 = body?.data?.[0]?.b64_json;
@@ -93,7 +95,7 @@ export class OpenAiCompatibleImageProvider implements ImageProvider {
     } catch (e) {
       const err = e as Error;
       if (err.name === 'AbortError') throw new Error(`生图上游超时(${IMAGE_TIMEOUT_MS / 1000}s)`);
-      throw err;
+      throw new Error(redactUpstreamError(err.message, apiKey, 240));
     } finally {
       clearTimeout(timer);
     }
@@ -125,17 +127,21 @@ export class OpenAiCompatibleImageProvider implements ImageProvider {
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
+        const clean = redactUpstreamError(text, apiKey);
         return {
           ok: false,
           latencyMs: Date.now() - started,
           sample: null,
-          error: `生图上游 HTTP ${res.status}${text ? `:${text.slice(0, 120)}` : ''}`,
+          error: `生图上游 HTTP ${res.status}${clean ? `:${clean}` : ''}`,
         };
       }
       return { ok: true, latencyMs: Date.now() - started, sample: `生图供应商可达,model=${model}`, error: null };
     } catch (e) {
       const err = e as Error;
-      const msg = err.name === 'AbortError' ? `连接超时(${PROBE_TIMEOUT_MS / 1000}s)` : err.message || '连接失败';
+      const msg =
+        err.name === 'AbortError'
+          ? `连接超时(${PROBE_TIMEOUT_MS / 1000}s)`
+          : redactUpstreamError(err.message || '连接失败', apiKey);
       return { ok: false, latencyMs: Date.now() - started, sample: null, error: msg };
     } finally {
       clearTimeout(timer);

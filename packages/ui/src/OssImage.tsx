@@ -6,9 +6,9 @@
  * - 返回 Promise → 先 loading 占位(脉冲框),解析完成再换 <img>,失败/为 null → 占位框。
  * 解析按 resolveSrc 自身的缓存语义复用(见 oss.ts resolveOssUrlAsync 的 ossKey 缓存)。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defaultResolveSrc } from './QuestionFigure';
-import type { FigureSrcResolver } from './oss';
+import { evictViewUrlCacheKey, type FigureSrcResolver } from './oss';
 
 function isThenable(v: unknown): v is Promise<string | null> {
   return !!v && typeof (v as { then?: unknown }).then === 'function';
@@ -27,30 +27,93 @@ export interface OssImageProps {
   compact?: boolean;
 }
 
+interface InitialEvalRecord {
+  ossKey: string;
+  resolveSrc: FigureSrcResolver;
+  result: string | null | Promise<string | null>;
+}
+
 export function OssImage({ ossKey, alt, resolveSrc = defaultResolveSrc, className, boxClassName, compact }: OssImageProps) {
-  // 首次同步求值:同步结果直接作为初始 src(SSR 即出图);异步则先进 loading
-  const first = resolveSrc(ossKey);
-  const syncSrc = isThenable(first) ? null : first;
-  const [src, setSrc] = useState<string | null>(syncSrc);
-  const [loading, setLoading] = useState<boolean>(isThenable(first));
+  // 仅在首次挂载惰性求值一次:同步结果立即出图(兼容 SSR renderToStaticMarkup),异步则交由 useEffect 消费同一 Promise
+  const initialEvalRef = useRef<InitialEvalRecord | null>(null);
+  const [state, setState] = useState<{ src: string | null; loading: boolean }>(() => {
+    const res = resolveSrc(ossKey);
+    if (isThenable(res)) {
+      res.catch(() => undefined);
+    }
+    initialEvalRef.current = { ossKey, resolveSrc, result: res };
+    return isThenable(res) ? { src: null, loading: true } : { src: res, loading: false };
+  });
+
+  const [retryCount, setRetryCount] = useState(0);
+  const failedSrcRef = useRef<string | null>(null);
+  const prevTargetRef = useRef<{ ossKey: string; resolveSrc: FigureSrcResolver }>({
+    ossKey,
+    resolveSrc,
+  });
 
   useEffect(() => {
     let alive = true;
-    const r = resolveSrc(ossKey);
-    if (isThenable(r)) {
-      setLoading(true);
-      r.then((u) => { if (alive) { setSrc(u); setLoading(false); } })
-        .catch(() => { if (alive) { setSrc(null); setLoading(false); } });
-    } else {
-      setSrc(r);
-      setLoading(false);
+    const targetChanged =
+      prevTargetRef.current.ossKey !== ossKey || prevTargetRef.current.resolveSrc !== resolveSrc;
+    if (targetChanged) {
+      prevTargetRef.current = { ossKey, resolveSrc };
+      failedSrcRef.current = null;
+      if (retryCount !== 0) {
+        setRetryCount(0);
+        return () => {
+          alive = false;
+        };
+      }
     }
-    return () => { alive = false; };
-  }, [ossKey, resolveSrc]);
+
+    const pendingInit = initialEvalRef.current;
+    initialEvalRef.current = null;
+
+    const r =
+      pendingInit &&
+      pendingInit.ossKey === ossKey &&
+      pendingInit.resolveSrc === resolveSrc &&
+      retryCount === 0
+        ? pendingInit.result
+        : resolveSrc(ossKey);
+
+    if (isThenable(r)) {
+      setState((prev) => (prev.loading && prev.src === null ? prev : { src: null, loading: true }));
+      r.then((u) => {
+        if (!alive) return;
+        if (!u || (retryCount > 0 && u === failedSrcRef.current)) {
+          setState({ src: null, loading: false });
+        } else {
+          setState({ src: u, loading: false });
+        }
+      }).catch(() => {
+        if (alive) setState({ src: null, loading: false });
+      });
+    } else if (!r || (retryCount > 0 && r === failedSrcRef.current)) {
+      setState((prev) => (!prev.loading && prev.src === null ? prev : { src: null, loading: false }));
+    } else {
+      setState((prev) => (!prev.loading && prev.src === r ? prev : { src: r, loading: false }));
+    }
+
+    return () => {
+      alive = false;
+    };
+  }, [ossKey, resolveSrc, retryCount]);
+
+  const handleImgError = () => {
+    if (retryCount === 0 && ossKey) {
+      failedSrcRef.current = state.src;
+      evictViewUrlCacheKey(ossKey);
+      setRetryCount(1);
+      return;
+    }
+    setState({ src: null, loading: false });
+  };
 
   const box = boxClassName ?? (compact ? 'h-12 w-16' : 'h-[120px] w-[160px]');
 
-  if (loading) {
+  if (state.loading) {
     return (
       <span
         className={`inline-flex animate-pulse items-center justify-center rounded-md border border-line bg-bg text-ink-3 ${box}`}
@@ -61,7 +124,7 @@ export function OssImage({ ossKey, alt, resolveSrc = defaultResolveSrc, classNam
       </span>
     );
   }
-  if (!src) {
+  if (!state.src) {
     return (
       <span
         className={`inline-flex items-center gap-1.5 rounded-[7px] bg-primary-soft px-2 py-1 text-primary ${compact ? 'text-[11px]' : 'text-xs'}`}
@@ -71,5 +134,5 @@ export function OssImage({ ossKey, alt, resolveSrc = defaultResolveSrc, classNam
       </span>
     );
   }
-  return <img src={src} alt={alt} className={className} />;
+  return <img src={state.src} alt={alt} className={className} onError={handleImgError} />;
 }

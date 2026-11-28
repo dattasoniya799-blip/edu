@@ -2,7 +2,11 @@
  * 后台布局(原型 .portal:浅色侧边栏 + 58px topbar + 内容区)
  * 激活项 = primarySoft 底 + primary 字(风格基线)
  */
+import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { ApiError } from '@jingyun/contracts';
+import { Button, Modal, useToast } from '@jingyun/ui';
+import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
 import { useFeatures } from '../features/FeaturesProvider';
 
@@ -35,10 +39,125 @@ export function navItems(hasLabEntries: boolean): NavItem[] {
 const ROLE_TITLE = '教师工作台';
 const CRUMB_PREFIX = '教师端';
 
+const PWD_INPUT_CLS = 'w-full rounded-[10px] border-[1.5px] border-line bg-card px-3 py-2 text-[13.5px] outline-none focus:border-primary';
+
+function ChangePasswordModal({
+  open,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const resetAndClose = () => {
+    if (busy) return;
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+    onClose();
+  };
+
+  const submit = async () => {
+    setError('');
+    if (!oldPassword) { setError('请输入原密码'); return; }
+    if (newPassword.length < 8) { setError('新密码长度不能少于 8 位'); return; }
+    if (newPassword === oldPassword) { setError('新密码不能与原密码相同'); return; }
+    if (confirmPassword !== newPassword) { setError('两次输入的新密码不一致'); return; }
+
+    setBusy(true);
+    try {
+      await api.put('/me/password', { body: { oldPassword, newPassword } });
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      onSuccess();
+    } catch (e) {
+      if (e instanceof ApiError && e.httpStatus === 401) {
+        setError('原密码错误');
+      } else {
+        setError(e instanceof Error && e.message ? e.message : '修改密码失败,请重试');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      title="修改登录密码"
+      onClose={resetAndClose}
+      width={420}
+      footer={(
+        <>
+          <Button onClick={resetAndClose} disabled={busy}>取消</Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={busy}>
+            {busy ? '提交中…' : '确认修改'}
+          </Button>
+        </>
+      )}
+    >
+      <div className="flex flex-col gap-3.5">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12.5px] font-bold text-ink-2">原密码</span>
+          <input
+            type="password"
+            autoComplete="current-password"
+            className={PWD_INPUT_CLS}
+            value={oldPassword}
+            onChange={(e) => setOldPassword(e.target.value)}
+            placeholder="请输入当前登录密码"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12.5px] font-bold text-ink-2">新密码</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            className={PWD_INPUT_CLS}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="至少 8 位字符"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12.5px] font-bold text-ink-2">确认新密码</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            className={PWD_INPUT_CLS}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="请再次输入新密码"
+          />
+        </label>
+        {error && (
+          <div role="alert" className="rounded-[9px] bg-red-soft px-3 py-2 text-xs font-semibold text-red">
+            {error}
+          </div>
+        )}
+        <div className="rounded-[10px] bg-bg px-3 py-2 text-xs text-ink-3">
+          修改成功后旧登录凭证立即作废,需使用新密码重新登录。
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function Shell() {
   const { me, ready, logout } = useAuth();
   const { labEntries } = useFeatures();
+  const { toast } = useToast();
   const location = useLocation();
+  const [pwdOpen, setPwdOpen] = useState(false);
   if (!ready) return <div className="flex min-h-screen items-center justify-center text-ink-3">加载中…</div>;
   if (!me) return <Navigate to="/login" replace />;
   const items = navItems(labEntries.length > 0);
@@ -84,11 +203,24 @@ export function Shell() {
           </div>
           <div>
             {me.name}
-            <br />
-            <button type="button" className="text-ink-3 hover:text-primary" onClick={logout}>退出登录</button>
+            <div className="mt-0.5 flex items-center gap-2">
+              <button type="button" className="text-ink-3 hover:text-primary" onClick={() => setPwdOpen(true)}>修改密码</button>
+              <span className="text-line">·</span>
+              <button type="button" className="text-ink-3 hover:text-primary" onClick={logout}>退出登录</button>
+            </div>
           </div>
         </div>
       </aside>
+
+      <ChangePasswordModal
+        open={pwdOpen}
+        onClose={() => setPwdOpen(false)}
+        onSuccess={() => {
+          setPwdOpen(false);
+          toast('密码已修改,请使用新密码重新登录', { variant: 'success' });
+          logout();
+        }}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[58px] items-center gap-3.5 border-b border-line bg-card px-7">

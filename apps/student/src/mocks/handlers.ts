@@ -86,7 +86,9 @@ export const handlers = [
     const role = body.refreshToken?.replace('mock-refresh-', '');
     const me = role === 'admin' ? D.ME_ADMIN : role === 'teacher' ? D.ME_TEACHER : role?.startsWith('student') ? D.ME_STUDENT : null;
     if (!me) return err(401, 4013, '刷新令牌无效');
-    return ok({ accessToken: tokenFor(me), refreshToken: body.refreshToken });
+    const accessToken = tokenFor(me);
+    sessions.set(accessToken, me);
+    return ok({ accessToken, refreshToken: body.refreshToken });
   }),
   http.post(`${BASE}/auth/logout`, authed(() => okVoid())),
   http.get(`${BASE}/me`, (info) => {

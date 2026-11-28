@@ -10,6 +10,8 @@ async function bootstrap() {
   assertProductionEnv();
 
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const expressApp = app.getHttpAdapter().getInstance();
+  if (typeof expressApp?.set === 'function') expressApp.set('trust proxy', 1);
   app.useLogger(app.get(Logger));
 
   // openapi servers: /api/v1;healthz 留在根路径

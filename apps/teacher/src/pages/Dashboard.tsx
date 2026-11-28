@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { CourseDto } from '@jingyun/contracts';
+import type { CourseDto, LessonDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, ProgressBar, StatCard, Tag } from '@jingyun/ui';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthProvider';
@@ -13,6 +13,7 @@ export function Dashboard() {
   const { me } = useAuth();
   const navigate = useNavigate();
   const [courses, setCourses] = useState<CourseDto[]>([]);
+  const [monitorLessons, setMonitorLessons] = useState<Record<number, LessonDto>>({});
   const [pending, setPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false); // REV-front #2:区分加载失败(可重试)与空态
@@ -21,9 +22,22 @@ export function Dashboard() {
     setLoaded(false);
     setError(false);
     Promise.all([api.get('/teacher/courses'), api.get('/grading/pending')])
-      .then(([c, g]) => {
-        setCourses(c.data as CourseDto[]); // openapi Course.status 为宽松 string,收窄为 DTO 联合类型
+      .then(async ([c, g]) => {
+        const courseList = c.data as CourseDto[];
+        setCourses(courseList); // openapi Course.status 为宽松 string,收窄为 DTO 联合类型
         setPending(g.data.reduce((sum, x) => sum + x.pendingCount, 0));
+        const byCourse: Record<number, LessonDto> = {};
+        await Promise.all(courseList.map(async (course) => {
+          try {
+            const lr = await api.get('/courses/{id}/lessons', { params: { id: course.id } });
+            const list = lr.data as LessonDto[];
+            const active = list.find((l) => l.status === 'in_progress') ?? list.find((l) => l.status === 'ready');
+            if (active) byCourse[course.id] = active;
+          } catch {
+            /* 讲次摘要拉取失败不阻断工作台 */
+          }
+        }));
+        setMonitorLessons(byCourse);
       })
       .catch(() => setError(true))
       .finally(() => setLoaded(true));
@@ -59,12 +73,29 @@ export function Dashboard() {
                   {c.nextLessonAt && ` · 下次 ${new Date(c.nextLessonAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
                 </div>
                 <ProgressBar className="mt-3" value={Math.round((c.currentLesson / c.totalLessons) * 100)} tone="primary" />
-                {/* C2 #8:两入口落点不同 —— 讲次列表=看时间线;编排课堂=进下一讲编排页 */}
-                <div className="mt-3.5 flex gap-2">
+                {/* C2 #8:两入口落点不同 —— 讲次列表=看时间线;编排课堂=进下一讲编排页;已就绪/上课中讲次直达课堂监控 */}
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   <Button className="!px-3 !py-1.5 !text-xs" onClick={() => navigate(courseListTo(c.id))}>讲次列表</Button>
-                  <Button variant="primary" className="!px-3 !py-1.5 !text-xs" onClick={() => navigate(courseArrangeTo(c.id))}>
-                    编排课堂
-                  </Button>
+                  {monitorLessons[c.id] ? (
+                    <>
+                      {monitorLessons[c.id].status !== 'in_progress' && (
+                        <Button className="!px-3 !py-1.5 !text-xs" onClick={() => navigate(courseArrangeTo(c.id))}>
+                          编排课堂
+                        </Button>
+                      )}
+                      <Button
+                        variant="primary"
+                        className="!px-3 !py-1.5 !text-xs"
+                        onClick={() => navigate(`/lessons/${monitorLessons[c.id].id}/monitor`)}
+                      >
+                        进入课堂监控
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="primary" className="!px-3 !py-1.5 !text-xs" onClick={() => navigate(courseArrangeTo(c.id))}>
+                      编排课堂
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

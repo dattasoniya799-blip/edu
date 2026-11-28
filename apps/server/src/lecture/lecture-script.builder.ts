@@ -764,7 +764,7 @@ export class LectureScriptBuilder {
             kind: 'formula',
             label: formulaHero ? '核心公式' : '核心定义',
             bodyLatex: formulaHero ? `$${formulaHero}$` : this.clip(point1, 80),
-            circleSnippet: formulaHero ? formulaHero.split('=')[0]?.trim() || node.name : node.name,
+            circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
           },
         },
         {
@@ -886,7 +886,7 @@ export class LectureScriptBuilder {
               kind: 'summary',
               label: '实验结论',
               bodyLatex: formulaHero ? `$${formulaHero}$ 规律成立` : `${node.name} 核心变化规律成立`,
-              circleSnippet: formulaHero ? formulaHero : node.name,
+              circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
             },
           },
         ],
@@ -942,7 +942,7 @@ export class LectureScriptBuilder {
               kind: 'summary',
               label: '规律匹配',
               bodyLatex: formulaHero ? `代入 $${formulaHero}$ 求解` : `对照「${node.name}」判据核验`,
-              circleSnippet: formulaHero ? formulaHero : node.name,
+              circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
             },
           },
         ],
@@ -1127,7 +1127,7 @@ export class LectureScriptBuilder {
             kind: formulaHero ? 'formula' : 'heading',
             label: '① 核心定律',
             bodyLatex: q1Text,
-            circleSnippet: formulaHero || node.name,
+            circleSnippet: formulaHero ? this.wrapMath(formulaHero) : node.name,
           },
         },
         {
@@ -1384,7 +1384,7 @@ export class LectureScriptBuilder {
             kind: 'formula',
             label: '步骤 1',
             bodyLatex: this.clip(step1, 85),
-            circleSnippet: derivationFormula || kpNames[0] || null,
+            circleSnippet: derivationFormula ? this.wrapMath(derivationFormula) : kpNames[0] || null,
           },
         },
         {
@@ -1412,7 +1412,7 @@ export class LectureScriptBuilder {
             kind: 'summary',
             label: '标准答案',
             bodyLatex: answerText,
-            circleSnippet: answerText.slice(0, 20),
+            circleSnippet: this.clip(answerText, 20),
           },
         },
       ],
@@ -1544,9 +1544,22 @@ export class LectureScriptBuilder {
   }
 
   private extractKeyLines(text: string, count: number): string[] {
-    const lines = text
+    const entities: string[] = [];
+    const normalized = text
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&[A-Za-z0-9#]{2,12};/g, (m) => {
+        const idx = entities.length;
+        entities.push(m);
+        return `\uE000ENT${idx}\uE001`;
+      });
+    const lines = normalized
       .split(/[\n。；;]+/)
-      .map((s) => s.replace(/^[-*·\d.\s]+/, '').trim())
+      .map((s) =>
+        s
+          .replace(/\uE000ENT(\d+)\uE001/g, (_, idxStr) => entities[Number(idxStr)] ?? '')
+          .replace(/^[-*·\d.\s]+/, '')
+          .trim(),
+      )
       .filter((s) => s.length >= 4);
     return lines.slice(0, count);
   }
@@ -1644,13 +1657,136 @@ export class LectureScriptBuilder {
     return '见解析';
   }
 
+  private wrapMath(formula: string): string {
+    const t = formula.trim();
+    if (!t) return t;
+    if (t.startsWith('$') && t.endsWith('$')) return t;
+    return `$${t}$`;
+  }
+
   private clip(s: string, maxLen: number): string {
-    const clean = s.replace(/\s+/g, ' ').trim();
-    return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
+    return clipSafeLatex(s, maxLen);
   }
 
   private pickSnippet(text: string, fallback: string): string {
     const tokens = text.match(/\$[^$]+\$|[\u4e00-\u9fa5A-Za-z0-9]{2,8}/g);
     return tokens?.[0] ?? fallback;
   }
+}
+
+/**
+ * 公式/表格/实体感知的安全截断：
+ * 严禁在 `$...$` / `$$...$$` 数学定界符、`{...}` LaTeX 分组、`<table>...</table>` 或 `&...;` HTML 实体中间硬切，
+ * 避免白板卡片与摘要出现半截断裂公式。
+ */
+export function clipSafeLatex(s: string, maxLen: number): string {
+  const clean = s.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+
+  const spans: Array<[number, number]> = [];
+
+  // 1) <table>...</table> 整块保护(未闭合则保护至末尾)
+  const tableLower = clean.toLowerCase();
+  let tPos = 0;
+  while (tPos < tableLower.length) {
+    const open = tableLower.indexOf('<table', tPos);
+    if (open === -1) break;
+    const close = tableLower.indexOf('</table>', open + 6);
+    const end = close === -1 ? clean.length : close + 8;
+    spans.push([open, end]);
+    tPos = end;
+  }
+
+  // 2) HTML 标签与 HTML 实体保护
+  for (const m of clean.matchAll(/<\/?[A-Za-z][^>]*>|&[A-Za-z0-9#]{2,12};/g)) {
+    if (m.index !== undefined) spans.push([m.index, m.index + m[0].length]);
+  }
+
+  // 3) $$...$$ 与 $...$ 公式块保护(忽略转义 \$)
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '$' && clean[i - 1] !== '\\') {
+      const isDouble = clean[i + 1] === '$';
+      const step = isDouble ? 2 : 1;
+      let j = i + step;
+      let end = clean.length;
+      while (j < clean.length) {
+        if (clean[j] === '$' && clean[j - 1] !== '\\') {
+          if (!isDouble || clean[j + 1] === '$') {
+            end = j + step;
+            break;
+          }
+        }
+        j++;
+      }
+      spans.push([i, end]);
+      i = end - 1;
+    }
+  }
+
+  // 4) 裸 LaTeX 命令及 {...} 花括号分组保护(如 \frac{a}{b})
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '{' && clean[i - 1] !== '\\') {
+      let start = i;
+      // 向前吸附紧邻的 \command(如 \frac{1}{2})
+      let cmdScan = i - 1;
+      while (cmdScan >= 0 && /[A-Za-z]/.test(clean[cmdScan])) cmdScan--;
+      if (cmdScan >= 0 && clean[cmdScan] === '\\') start = cmdScan;
+
+      let depth = 1;
+      let j = i + 1;
+      while (j < clean.length && depth > 0) {
+        if (clean[j] === '{' && clean[j - 1] !== '\\') depth++;
+        else if (clean[j] === '}' && clean[j - 1] !== '\\') depth--;
+        j++;
+      }
+      // 连续参数组一并吸附(如 \frac{a}{b})
+      while (j < clean.length && clean[j] === '{') {
+        depth = 1;
+        j++;
+        while (j < clean.length && depth > 0) {
+          if (clean[j] === '{' && clean[j - 1] !== '\\') depth++;
+          else if (clean[j] === '}' && clean[j - 1] !== '\\') depth--;
+          j++;
+        }
+      }
+      spans.push([start, j]);
+      i = j - 1;
+    }
+  }
+
+  // 合并重叠保护区间
+  spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [st, ed] of spans) {
+    const last = merged[merged.length - 1];
+    if (last && st <= last[1]) {
+      if (ed > last[1]) last[1] = ed;
+    } else {
+      merged.push([st, ed]);
+    }
+  }
+
+  let cut = maxLen;
+  for (const [st, ed] of merged) {
+    if (st < cut && cut < ed) {
+      const grace = Math.max(24, Math.floor(maxLen * 0.6));
+      if (ed <= maxLen + grace || st === 0) {
+        cut = ed;
+      } else {
+        cut = st;
+      }
+      break;
+    }
+  }
+
+  // 避免在裸反斜杠命令中间截断
+  if (cut < clean.length) {
+    const tailCmd = /\\[A-Za-z]*$/.exec(clean.slice(0, cut));
+    if (tailCmd && tailCmd.index > 0) {
+      cut = tailCmd.index;
+    }
+  }
+
+  if (cut >= clean.length) return clean;
+  return `${clean.slice(0, cut).trimEnd()}…`;
 }

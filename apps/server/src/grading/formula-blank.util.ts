@@ -22,7 +22,9 @@ export function isFormulaText(s: unknown): boolean {
     s.includes('\\') ||
     s.includes('$') ||
     s.includes('见解析') ||
-    s.includes('或')
+    s.includes('或') ||
+    s.includes('合理即可') ||
+    s.includes('答案不唯一')
   ) {
     return true;
   }

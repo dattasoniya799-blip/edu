@@ -124,8 +124,8 @@ export class AdminController {
 
   @Get('students/:id/profile')
   @Roles('admin', 'teacher')
-  studentProfile(@Param('id', ParseIntPipe) id: number) {
-    return this.students.profile(id);
+  studentProfile(@CurrentUser() user: JwtUser, @Param('id', ParseIntPipe) id: number) {
+    return this.students.profile(id, user);
   }
 
   @Post('students/:id/reset-password')
@@ -164,8 +164,8 @@ export class AdminController {
 
   @Get('courses/:id/roster')
   @Roles('admin', 'teacher')
-  courseRoster(@Param('id', ParseIntPipe) id: number) {
-    return this.courses.roster(id);
+  courseRoster(@CurrentUser() user: JwtUser, @Param('id', ParseIntPipe) id: number) {
+    return this.courses.roster(id, user);
   }
 
   @Post('courses/:id/students')

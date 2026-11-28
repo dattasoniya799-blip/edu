@@ -44,14 +44,88 @@ export type TexSegment =
   | { kind: 'text'; content: string }
   | { kind: 'table'; rows: ParsedTableCell[][] };
 
-function cleanTableCellText(raw: string): string {
+interface BalancedTableSpan {
+  outerStart: number;
+  outerEnd: number;
+  innerHtml: string;
+}
+
+function countUnescapedDollars(s: string): number {
+  let count = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '$' && (i === 0 || s[i - 1] !== '\\')) count++;
+  }
+  return count;
+}
+
+/** 扫描配对闭合的顶层 `<table>...</table>` 块（支持嵌套 `<table>`，并可跳过落在 `$...$` 内的伪标签） */
+function extractBalancedTableSpans(src: string, checkDollarParity: boolean): BalancedTableSpan[] {
+  const spans: BalancedTableSpan[] = [];
+  const tagRe = /<\/?table\b[^>]*>/gi;
+  let depth = 0;
+  let outerStart = -1;
+  let innerStart = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = tagRe.exec(src)) !== null) {
+    const isClose = m[0].startsWith('</');
+    if (!isClose) {
+      if (depth === 0) {
+        if (checkDollarParity && countUnescapedDollars(src.slice(0, m.index)) % 2 === 1) {
+          continue;
+        }
+        depth = 1;
+        outerStart = m.index;
+        innerStart = m.index + m[0].length;
+      } else {
+        depth++;
+      }
+    } else if (depth > 0) {
+      depth--;
+      if (depth === 0) {
+        spans.push({
+          outerStart,
+          outerEnd: m.index + m[0].length,
+          innerHtml: src.slice(innerStart, m.index),
+        });
+        outerStart = -1;
+        innerStart = -1;
+      }
+    }
+  }
+  return spans;
+}
+
+function cleanNonTableCellSlice(raw: string): string {
   return raw
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>\s*<p\b[^>]*>/gi, '\n')
     .replace(/<(?:b|strong)\b[^>]*>([\s\S]*?)<\/(?:b|strong)>/gi, '**$1**')
     .replace(/<\/?(?:p|div|span|thead|tbody|tfoot)\b[^>]*>/gi, '')
-    .replace(/&nbsp;/gi, ' ')
-    .trim();
+    .replace(/&nbsp;/gi, ' ');
+}
+
+function cleanTableCellText(raw: string): string {
+  if (!/<table\b/i.test(raw)) {
+    return cleanNonTableCellSlice(raw).trim();
+  }
+  const nested = extractBalancedTableSpans(raw, false);
+  if (nested.length === 0) {
+    return cleanNonTableCellSlice(raw).trim();
+  }
+  const parts: string[] = [];
+  let last = 0;
+  for (const sp of nested) {
+    if (sp.outerStart > last) {
+      parts.push(cleanNonTableCellSlice(raw.slice(last, sp.outerStart)));
+    }
+    parts.push(raw.slice(sp.outerStart, sp.outerEnd));
+    last = sp.outerEnd;
+  }
+  if (last < raw.length) {
+    parts.push(cleanNonTableCellSlice(raw.slice(last)));
+  }
+  return parts.join('').trim();
 }
 
 function parseSpanAttr(attrs: string, name: 'colspan' | 'rowspan'): number | undefined {
@@ -61,22 +135,108 @@ function parseSpanAttr(attrs: string, name: 'colspan' | 'rowspan'): number | und
   return Number.isInteger(n) && n > 1 && n <= 20 ? n : undefined;
 }
 
+function extractTopLevelTrInners(tableInner: string): string[] {
+  const rows: string[] = [];
+  const re = /<\/?(?:table|tr)\b[^>]*>/gi;
+  let nestedTableDepth = 0;
+  let trDepth = 0;
+  let trInnerStart = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(tableInner)) !== null) {
+    const rawTag = m[0];
+    const isClose = rawTag.startsWith('</');
+    const tagLower = isClose
+      ? rawTag.slice(2).trimStart().slice(0, 5).toLowerCase()
+      : rawTag.slice(1).trimStart().slice(0, 5).toLowerCase();
+
+    if (tagLower.startsWith('table')) {
+      if (!isClose) nestedTableDepth++;
+      else nestedTableDepth = Math.max(0, nestedTableDepth - 1);
+      continue;
+    }
+
+    if (nestedTableDepth > 0) continue;
+
+    if (!isClose) {
+      if (trDepth === 0) {
+        trDepth = 1;
+        trInnerStart = m.index + rawTag.length;
+      } else {
+        trDepth++;
+      }
+    } else if (trDepth > 0) {
+      trDepth--;
+      if (trDepth === 0 && trInnerStart >= 0) {
+        rows.push(tableInner.slice(trInnerStart, m.index));
+        trInnerStart = -1;
+      }
+    }
+  }
+  return rows;
+}
+
+function extractTopLevelCells(
+  rowInner: string,
+): Array<{ isHeader: boolean; attrs: string; inner: string }> {
+  const cells: Array<{ isHeader: boolean; attrs: string; inner: string }> = [];
+  const re = /<(\/?)(table|th|td)\b([^>]*)>/gi;
+  let nestedTableDepth = 0;
+  let activeTag: 'th' | 'td' | null = null;
+  let activeAttrs = '';
+  let cellDepth = 0;
+  let cellInnerStart = -1;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(rowInner)) !== null) {
+    const isClose = m[1] === '/';
+    const name = m[2].toLowerCase() as 'table' | 'th' | 'td';
+    const attrs = m[3] ?? '';
+
+    if (name === 'table') {
+      if (!isClose) nestedTableDepth++;
+      else nestedTableDepth = Math.max(0, nestedTableDepth - 1);
+      continue;
+    }
+
+    if (nestedTableDepth > 0) continue;
+
+    if (!isClose) {
+      if (cellDepth === 0) {
+        activeTag = name;
+        activeAttrs = attrs;
+        cellDepth = 1;
+        cellInnerStart = m.index + m[0].length;
+      } else if (activeTag === name) {
+        cellDepth++;
+      }
+    } else if (cellDepth > 0 && activeTag === name) {
+      cellDepth--;
+      if (cellDepth === 0 && cellInnerStart >= 0) {
+        cells.push({
+          isHeader: activeTag === 'th',
+          attrs: activeAttrs,
+          inner: rowInner.slice(cellInnerStart, m.index),
+        });
+        activeTag = null;
+        activeAttrs = '';
+        cellInnerStart = -1;
+      }
+    }
+  }
+  return cells;
+}
+
 function parseTableRows(tableInner: string): ParsedTableCell[][] {
   const rows: ParsedTableCell[][] = [];
-  const trRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-  let trMatch: RegExpExecArray | null;
-  while ((trMatch = trRegex.exec(tableInner)) !== null) {
+  for (const rowHtml of extractTopLevelTrInners(tableInner)) {
     const rowCells: ParsedTableCell[] = [];
-    const cellRegex = /<(th|td)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
-    let cellMatch: RegExpExecArray | null;
-    while ((cellMatch = cellRegex.exec(trMatch[1])) !== null) {
-      const isHeader = cellMatch[1].toLowerCase() === 'th';
-      const attrs = cellMatch[2] ?? '';
-      const content = cleanTableCellText(cellMatch[3] ?? '');
-      const colSpan = parseSpanAttr(attrs, 'colspan');
-      const rowSpan = parseSpanAttr(attrs, 'rowspan');
+    for (const rawCell of extractTopLevelCells(rowHtml)) {
+      const content = cleanTableCellText(rawCell.inner);
+      const colSpan = parseSpanAttr(rawCell.attrs, 'colspan');
+      const rowSpan = parseSpanAttr(rawCell.attrs, 'rowspan');
       rowCells.push({
-        isHeader,
+        isHeader: rawCell.isHeader,
         content,
         ...(colSpan ? { colSpan } : {}),
         ...(rowSpan ? { rowSpan } : {}),
@@ -89,14 +249,6 @@ function parseTableRows(tableInner: string): ParsedTableCell[][] {
   return rows;
 }
 
-function countUnescapedDollars(s: string): number {
-  let count = 0;
-  for (let i = 0; i < s.length; i++) {
-    if (s[i] === '$' && (i === 0 || s[i - 1] !== '\\')) count++;
-  }
-  return count;
-}
-
 /** 将源文本拆分为普通混排段与结构化表格段(纯解析函数,兼容 SSR 与浏览器) */
 export function parseTexSegments(rawSrc: string): TexSegment[] {
   const cleaned = stripFigurePlaceholders(rawSrc ?? '');
@@ -104,28 +256,27 @@ export function parseTexSegments(rawSrc: string): TexSegment[] {
     return [{ kind: 'text', content: stripOrphanTableTags(cleaned) }];
   }
 
-  const segments: TexSegment[] = [];
-  const tableRegex = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  const tableSpans = extractBalancedTableSpans(cleaned, true);
+  if (tableSpans.length === 0) {
+    return [{ kind: 'text', content: stripOrphanTableTags(cleaned) }];
+  }
 
-  while ((match = tableRegex.exec(cleaned)) !== null) {
-    // 若落在未闭合的 $...$ 公式内部则跳过
-    if (countUnescapedDollars(cleaned.slice(0, match.index)) % 2 === 1) {
-      continue;
-    }
-    if (match.index > lastIndex) {
-      const before = stripOrphanTableTags(cleaned.slice(lastIndex, match.index)).replace(
+  const segments: TexSegment[] = [];
+  let lastIndex = 0;
+
+  for (const span of tableSpans) {
+    if (span.outerStart > lastIndex) {
+      const before = stripOrphanTableTags(cleaned.slice(lastIndex, span.outerStart)).replace(
         /^\r?\n+|\r?\n+$/g,
         (nl, off, str) => (off === 0 && segments.length > 0 ? '' : off + nl.length === str.length ? '' : nl),
       );
       if (before) segments.push({ kind: 'text', content: before });
     }
-    const rows = parseTableRows(match[1] ?? '');
+    const rows = parseTableRows(span.innerHtml);
     if (rows.length > 0) {
       segments.push({ kind: 'table', rows });
     }
-    lastIndex = match.index + match[0].length;
+    lastIndex = span.outerEnd;
   }
 
   if (lastIndex < cleaned.length) {
@@ -154,22 +305,45 @@ function safeTex(t: string, disp: boolean): string {
   }
 }
 
-// 数学占位符:Unicode 私有区字符,esc() 与 Markdown 正则都不会匹配
+// 数学/行内保护占位符:Unicode 私有区字符,esc() 与 Markdown 正则都不会匹配
 const PH_OPEN = '';
 const PH_CLOSE = '';
+const BLANK_OPEN = '';
+const BLANK_CLOSE = '';
+const CODE_OPEN = '';
+const CODE_CLOSE = '';
 const ph = (i: number) => `${PH_OPEN}${i}${PH_CLOSE}`;
 
-/** 行内 Markdown(输入须已 HTML 转义):代码 → 加粗 → 斜体 */
+/** 行内 Markdown(输入须已 HTML 转义):代码 → 保护多下划线填空 → 加粗 → 斜体 */
 function renderInline(escaped: string): string {
+  const codes: string[] = [];
+  const blanks: string[] = [];
   let s = escaped;
-  // 行内代码优先(其内部不再解析强调)
-  s = s.replace(/`([^`\n]+)`/g, '<code class="qm-md-code">$1</code>');
-  // 加粗 **…** / __…__
+  // 行内代码优先(其内部不再解析强调或填空)
+  s = s.replace(/`([^`\n]+)`/g, (_, code: string) => {
+    codes.push(`<code class="qm-md-code">${code}</code>`);
+    return `${CODE_OPEN}${codes.length - 1}${CODE_CLOSE}`;
+  });
+  // 保护 3 个及以上连续下划线填空横线 _{3,}，防止多空之间误触发 __加粗__ / _斜体_
+  s = s.replace(/_{3,}/g, (run) => {
+    blanks.push(run);
+    return `${BLANK_OPEN}${blanks.length - 1}${BLANK_CLOSE}`;
+  });
+  // 加粗 **…** / __…__（要求 __ 起始与结束两侧均不紧邻其他 _）
   s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/__([^_\n]+?)__/g, '<strong>$1</strong>');
+  s = s.replace(/(?<!_)__(?!_)([^_\n]+?)(?<!_)__(?!_)/g, '<strong>$1</strong>');
   // 斜体 *…*(剩余单星号)/ _…_(要求词边界,避免误伤普通下划线)
   s = s.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>');
   s = s.replace(/(^|[^\w])_([^_\n]+?)_(?![\w])/g, '$1<em>$2</em>');
+  // 还原填空连续下划线与行内代码
+  s = s.replace(
+    new RegExp(`${BLANK_OPEN}(\\d+)${BLANK_CLOSE}`, 'g'),
+    (_, n) => blanks[Number(n)] ?? '',
+  );
+  s = s.replace(
+    new RegExp(`${CODE_OPEN}(\\d+)${CODE_CLOSE}`, 'g'),
+    (_, n) => codes[Number(n)] ?? '',
+  );
   return s;
 }
 

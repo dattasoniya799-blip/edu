@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { maskSensitive } from '../logging/mask';
+import { maskDeep, maskSensitive } from '../logging/mask';
 
 /** Prisma 已知错误码 → HTTP 状态 + 人话提示(其余仍走 500) */
 function mapPrismaKnownError(
@@ -72,6 +72,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error(maskSensitive(String((exception as Error)?.stack ?? exception)));
     }
 
-    res.status(status).json({ code: status, message, ...(detail !== undefined ? { detail } : {}) });
+    if (res?.headersSent) return;
+    const safeMessage = maskSensitive(String(message));
+    const safeDetail = detail !== undefined ? maskDeep(detail) : undefined;
+    res.status(status).json({
+      code: status,
+      message: safeMessage,
+      ...(safeDetail !== undefined ? { detail: safeDetail } : {}),
+    });
   }
 }
