@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   AttemptQuestionView,
   KpLessonDto,
@@ -19,6 +19,7 @@ import {
   Skeleton,
   Tag,
   TexText,
+  inspectDualScriptIssues,
   useToast,
 } from '@jingyun/ui';
 import { api } from '../../../api';
@@ -144,6 +145,7 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
   const [draftScript, setDraftScript] = useState<UnifiedLessonScriptDto | null>(null);
   const [scriptDirty, setScriptDirty] = useState(false);
   const [playerSlideSeq, setPlayerSlideSeq] = useState<number | undefined>(undefined);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
 
   // 学生视角预览弹窗
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -161,6 +163,7 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     setScriptDirty(false);
     setEditSlideIdx(0);
     setPlayerSlideSeq(undefined);
+    setIssuesExpanded(false);
   };
 
   useEffect(() => {
@@ -169,6 +172,7 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
     setLoadError(false);
     setFocusNote('');
     setEditorOpen(false);
+    setIssuesExpanded(false);
     api.get('/lecture/kp-nodes/{nodeId}', { params: { nodeId: node.id } })
       .then((res) => {
         if (!alive) return;
@@ -297,6 +301,10 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
 
   const busy = generating || savingDraft || publishing;
   const activeScript = draftScript ?? lesson?.script ?? null;
+  const issueReport = useMemo(
+    () => (activeScript ? inspectDualScriptIssues(activeScript) : null),
+    [activeScript],
+  );
   const scriptSource = activeScript?.source;
   const safeEditSlideIdx = activeScript
     ? Math.max(0, Math.min(editSlideIdx, Math.max(0, activeScript.slides.length - 1)))
@@ -411,6 +419,88 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
                 )}
               </div>
             </div>
+
+            {/* 「发布前静态体检」条 */}
+            {lesson != null && activeScript && issueReport && (
+              issueReport.errorCount === 0 && issueReport.warningCount === 0 ? (
+                <div
+                  data-testid="kp-script-lint-strip"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-green bg-green-soft/60 px-3.5 py-2 text-[12.5px]"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-green">
+                    ✓ 发布前静态体检通过（0 缺陷）
+                  </span>
+                  <span className="text-[11.5px] text-ink-2">
+                    已核验页面完整性、旁白字数、板书卡片、焦点引用、微实验注册与内部标识
+                  </span>
+                </div>
+              ) : (
+                <div
+                  data-testid="kp-script-lint-strip"
+                  className={`flex flex-col gap-2 rounded-md border px-3.5 py-2.5 text-[12.5px] ${
+                    issueReport.errorCount > 0
+                      ? 'border-red bg-red-soft/50'
+                      : 'border-orange bg-orange-soft/55'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-ink">发布前静态体检</span>
+                      <button
+                        type="button"
+                        data-testid="kp-script-lint-toggle"
+                        aria-expanded={issuesExpanded}
+                        onClick={() => setIssuesExpanded((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-[12px] font-semibold transition-colors ${
+                          issueReport.errorCount > 0
+                            ? 'border-red bg-card text-red hover:bg-red-soft'
+                            : 'border-orange bg-card text-orange hover:bg-orange-soft'
+                        }`}
+                      >
+                        <span>
+                          体检发现 {issueReport.errorCount} 项错误 / {issueReport.warningCount} 项建议
+                        </span>
+                        <span aria-hidden="true">{issuesExpanded ? '▴' : '▾'}</span>
+                      </button>
+                    </div>
+                    <span className="text-[11.5px] text-ink-2">
+                      {issuesExpanded ? '点击徽标收起清单' : '点击徽标展开定位与修复建议'}
+                    </span>
+                  </div>
+
+                  {issuesExpanded && (
+                    <ul
+                      data-testid="kp-script-lint-list"
+                      className="flex flex-col gap-2 border-t border-line pt-2"
+                    >
+                      {issueReport.items.map((item, idx) => (
+                        <li
+                          key={`${item.code}-${item.slideSeq ?? 'all'}-${item.beatSeq ?? 'all'}-${idx}`}
+                          className="flex flex-col gap-1 rounded-md border border-line bg-card px-3 py-2"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Tag tone={item.severity === 'error' ? 'red' : 'orange'}>
+                              {item.severity === 'error' ? '错误' : '建议'}
+                            </Tag>
+                            <Tag tone="gray">
+                              {item.slideSeq != null
+                                ? item.beatSeq != null
+                                  ? `第 ${item.slideSeq} 页 · 第 ${item.beatSeq} 拍`
+                                  : `第 ${item.slideSeq} 页`
+                                : '整份剧本'}
+                            </Tag>
+                            <span className="font-semibold text-ink">{item.message}</span>
+                          </div>
+                          <p className="text-[12px] leading-relaxed text-ink-2">
+                            修复建议：{item.suggestion}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            )}
 
             {/* 「微调当前剧本」折叠编辑面板 */}
             {lesson != null && editorOpen && activeScript && editingSlide && (

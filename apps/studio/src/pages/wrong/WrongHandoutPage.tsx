@@ -32,6 +32,7 @@ import { api, errorMessage, resolveFigureSrc } from '../../api';
 import { AiTutorDrawer, type AiTutorContext } from '../../components/AiTutorDrawer';
 import { HandoutPdfBanner } from '../../components/HandoutPdfBanner';
 import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
+import { TextSelectionPopover } from '../../components/TextSelectionPopover';
 
 type WorkbenchMode = 'wrong' | 'cheatsheet';
 type WrongItemWithFigures = WrongBookItemDto & { figures?: QuestionFigure[] };
@@ -134,6 +135,7 @@ interface StudioWrongItemCardProps {
   savingCause?: boolean;
   onOpenExplainer: (questionId: number) => void;
   onAskTutor: (item: WrongItemWithFigures) => void;
+  onAskSelection: (item: WrongItemWithFigures, selectedText: string) => void;
 }
 
 function StudioWrongItemCard({
@@ -143,6 +145,7 @@ function StudioWrongItemCard({
   savingCause,
   onOpenExplainer,
   onAskTutor,
+  onAskSelection,
 }: StudioWrongItemCardProps) {
   const [expanded, setExpanded] = useState(false);
   const cleared = item.status === 'cleared';
@@ -174,11 +177,13 @@ function StudioWrongItemCard({
         </span>
       </div>
 
-      {/* 题干与题干插图 */}
-      <div className="text-[14.5px] leading-7 text-ink">
-        <TexText src={item.stemLatex} />
-      </div>
-      <QuestionFigures figures={item.figures} target="stem" resolveSrc={resolveFigureSrc} />
+      {/* 题干与题干插图（支持划词问小启） */}
+      <TextSelectionPopover onAskSelection={(text) => onAskSelection(item, text)}>
+        <div className="text-[14.5px] leading-7 text-ink">
+          <TexText src={item.stemLatex} />
+        </div>
+        <QuestionFigures figures={item.figures} target="stem" resolveSrc={resolveFigureSrc} />
+      </TextSelectionPopover>
 
       {/* 四类错因内联标注 */}
       {!cleared ? (
@@ -244,15 +249,17 @@ function StudioWrongItemCard({
         )}
       </div>
 
-      {/* 折叠三档解析 */}
+      {/* 折叠三档解析（支持划词问小启） */}
       {expanded && hasAnalysis && (
-        <AnalysisView
-          className="mt-3"
-          brief={item.analysisBriefLatex}
-          normal={item.analysisLatex}
-          detail={item.analysisDetailLatex}
-          extra={<QuestionFigures figures={item.figures} target="analysis" resolveSrc={resolveFigureSrc} />}
-        />
+        <TextSelectionPopover onAskSelection={(text) => onAskSelection(item, text)}>
+          <AnalysisView
+            className="mt-3"
+            brief={item.analysisBriefLatex}
+            normal={item.analysisLatex}
+            detail={item.analysisDetailLatex}
+            extra={<QuestionFigures figures={item.figures} target="analysis" resolveSrc={resolveFigureSrc} />}
+          />
+        </TextSelectionPopover>
       )}
     </div>
   );
@@ -789,6 +796,15 @@ export function WrongHandoutPage() {
                           questionId: w.questionId,
                           title: `错题答疑 · ${w.errorTags[0] ?? w.subject}`,
                           subtitle: w.stemLatex,
+                        })
+                      }
+                      onAskSelection={(w, text) =>
+                        setTutorCtx({
+                          questionId: w.questionId,
+                          title: `错题答疑 · ${w.errorTags[0] ?? w.subject}`,
+                          subtitle: w.stemLatex,
+                          quotedSelection: text,
+                          initialPrompt: `请针对这道错题里的这段内容给我思路提示（先不给最终答案）：「${text}」`,
                         })
                       }
                     />

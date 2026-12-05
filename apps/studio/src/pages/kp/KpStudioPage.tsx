@@ -34,6 +34,7 @@ import { AiTutorDrawer, type AiTutorContext } from '../../components/AiTutorDraw
 import { AnimEmbedPlayer } from '../../components/AnimEmbedPlayer';
 import { HandoutPdfBanner } from '../../components/HandoutPdfBanner';
 import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
+import { TextSelectionPopover } from '../../components/TextSelectionPopover';
 import { matchAnimationsForNode, type AnimTemplateMeta } from '../../lib/animCatalog';
 
 type StudioTab = 'notes' | 'lesson' | 'animations' | 'examples';
@@ -79,12 +80,14 @@ function ExampleSelfCheckCard({
   q,
   onOpenExplainer,
   onAskAi,
+  onAskSelection,
 }: {
   nodeId: number;
   nodeName: string;
   q: AttemptQuestionView;
   onOpenExplainer: (questionId: number) => void;
   onAskAi: (q: AttemptQuestionView) => void;
+  onAskSelection: (q: AttemptQuestionView, selectedText: string) => void;
 }) {
   const blankCount = useMemo(
     () => Math.max(1, (q.stemLatex.match(/_{3,}|＿{2,}/g) ?? []).length),
@@ -197,10 +200,12 @@ function ExampleSelfCheckCard({
         </div>
       </div>
 
-      <div className="text-[14px] leading-7 text-ink">
-        <TexText src={q.stemLatex} />
-      </div>
-      <QuestionFigures figures={q.figures} target="stem" resolveSrc={resolveFigureSrc} />
+      <TextSelectionPopover onAskSelection={(text) => onAskSelection(q, text)}>
+        <div className="text-[14px] leading-7 text-ink">
+          <TexText src={q.stemLatex} />
+        </div>
+        <QuestionFigures figures={q.figures} target="stem" resolveSrc={resolveFigureSrc} />
+      </TextSelectionPopover>
 
       {/* 单选 / 多选作答区 */}
       {(q.type === 'single' || q.type === 'multi') && q.options.length > 0 && (
@@ -324,43 +329,45 @@ function ExampleSelfCheckCard({
       )}
 
       {expanded && checkResult && !dirtyAfterCheck && (
-        <div className="mt-4 flex flex-col gap-2.5 border-t border-line pt-4">
-          {checkResult.judged && checkResult.isCorrect === true && (
-            <div className="rounded-md border border-green/40 bg-green-soft px-3.5 py-2 text-[13px] font-bold text-green">
-              ✓ 自测回答正确！
-            </div>
-          )}
-          {checkResult.judged && checkResult.isCorrect === false && (
-            <div className="rounded-md border border-red/40 bg-red-soft px-3.5 py-2 text-[13px] font-bold text-red">
-              ✗ 自测回答有误，请对照下方标准答案与解析订正，或点击「🎬 看双模讲题」拆解步骤
-            </div>
-          )}
-          {!checkResult.judged && (
-            <div className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-[13px] font-semibold text-primary">
-              请对照下方标准答案与步骤解析进行自评
-            </div>
-          )}
+        <TextSelectionPopover onAskSelection={(text) => onAskSelection(q, text)}>
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-line pt-4">
+            {checkResult.judged && checkResult.isCorrect === true && (
+              <div className="rounded-md border border-green/40 bg-green-soft px-3.5 py-2 text-[13px] font-bold text-green">
+                ✓ 自测回答正确！
+              </div>
+            )}
+            {checkResult.judged && checkResult.isCorrect === false && (
+              <div className="rounded-md border border-red/40 bg-red-soft px-3.5 py-2 text-[13px] font-bold text-red">
+                ✗ 自测回答有误，请对照下方标准答案与解析订正，或点击「🎬 看双模讲题」拆解步骤
+              </div>
+            )}
+            {!checkResult.judged && (
+              <div className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-[13px] font-semibold text-primary">
+                请对照下方标准答案与步骤解析进行自评
+              </div>
+            )}
 
-          {revealedAnswer != null && (
-            <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
-              标准答案：<TexText src={formatCorrectAnswer(revealedAnswer)} />
-            </div>
-          )}
+            {revealedAnswer != null && (
+              <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
+                标准答案：<TexText src={formatCorrectAnswer(revealedAnswer)} />
+              </div>
+            )}
 
-          <QuestionFigures figures={analysisFigures} target="reference" resolveSrc={resolveFigureSrc} />
+            <QuestionFigures figures={analysisFigures} target="reference" resolveSrc={resolveFigureSrc} />
 
-          {((checkResult.analysisLatex ?? q.analysisLatex)
-            || (checkResult.analysisBriefLatex ?? q.analysisBriefLatex)
-            || (checkResult.analysisDetailLatex ?? q.analysisDetailLatex)) && (
-            <AnalysisView
-              brief={checkResult.analysisBriefLatex ?? q.analysisBriefLatex}
-              normal={checkResult.analysisLatex ?? q.analysisLatex}
-              detail={checkResult.analysisDetailLatex ?? q.analysisDetailLatex}
-            />
-          )}
+            {((checkResult.analysisLatex ?? q.analysisLatex)
+              || (checkResult.analysisBriefLatex ?? q.analysisBriefLatex)
+              || (checkResult.analysisDetailLatex ?? q.analysisDetailLatex)) && (
+              <AnalysisView
+                brief={checkResult.analysisBriefLatex ?? q.analysisBriefLatex}
+                normal={checkResult.analysisLatex ?? q.analysisLatex}
+                detail={checkResult.analysisDetailLatex ?? q.analysisDetailLatex}
+              />
+            )}
 
-          <QuestionFigures figures={analysisFigures} target="analysis" resolveSrc={resolveFigureSrc} />
-        </div>
+            <QuestionFigures figures={analysisFigures} target="analysis" resolveSrc={resolveFigureSrc} />
+          </div>
+        </TextSelectionPopover>
       )}
     </article>
   );
@@ -567,6 +574,17 @@ export function KpStudioPage() {
     });
   };
 
+  const openSelectionTutor = (text: string, q?: AttemptQuestionView) => {
+    setTutorCtx({
+      kpNodeId: node.id,
+      ...(q ? { questionId: q.questionId } : {}),
+      title: q ? `${node.name} · 典例 ${q.seq}` : node.name,
+      subtitle: q ? q.stemLatex : (node.summary ?? meta?.aiIntuition ?? undefined),
+      quotedSelection: text,
+      initialPrompt: `请结合当前知识点，帮我通俗讲清楚这段内容：「${text}」`,
+    });
+  };
+
   const TAB_ITEMS: { key: StudioTab; icon: string; label: string; countText: string }[] = [
     {
       key: 'notes',
@@ -704,7 +722,10 @@ export function KpStudioPage() {
       {activeTab === 'notes' && (
         <section aria-label="精读清单" className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="flex flex-col gap-4 lg:col-span-2">
-            <Card title="知识精要与核心考点">
+            <Card
+              title="知识精要与核心考点"
+              extra={<span className="text-xs font-medium text-ink-3">✨ 划选文字可随时问小启</span>}
+            >
               {notesBlockCount === 0 && !node.summary ? (
                 <EmptyState
                   icon="📖"
@@ -726,57 +747,59 @@ export function KpStudioPage() {
                   }
                 />
               ) : (
-                <div className="flex flex-col gap-3.5">
-                  {meta?.aiIntuition && (
-                    <div className="rounded-md border border-violet/30 bg-violet-soft/60 p-4">
-                      <div className="mb-1 text-xs font-bold text-violet">💡 一句话直观理解</div>
-                      <div className="text-[13.5px] leading-7 text-ink">
-                        <TexText src={meta.aiIntuition} />
-                      </div>
-                    </div>
-                  )}
-
-                  {meta?.imageSummary && (
-                    <div className="rounded-md border border-primary/30 bg-primary-soft/60 p-4">
-                      <div className="mb-1 text-xs font-bold text-primary">🖼 图解核心要点</div>
-                      <div className="text-[13.5px] leading-7 text-ink">
-                        <TexText src={meta.imageSummary} />
-                      </div>
-                    </div>
-                  )}
-
-                  {node.content && (
-                    <div className="rounded-md border border-line bg-bg/50 p-4">
-                      <div className="mb-1.5 text-xs font-bold text-ink-2">📖 概念与规律精要</div>
-                      <div className="whitespace-pre-line text-[13.5px] leading-7 text-ink">
-                        <TexText src={node.content} />
-                      </div>
-                    </div>
-                  )}
-
-                  {meta?.quickCheck && (
-                    <div className="rounded-md border border-green/35 bg-green-soft/50 p-4">
-                      <div className="mb-1 text-xs font-bold text-green">⚡ 5 秒快问快答</div>
-                      <div className="text-[13.5px] leading-7 text-ink">
-                        <TexText src={meta.quickCheck.q} />
-                      </div>
-                      <div className="mt-2.5">
-                        <Button
-                          className="min-h-touch"
-                          aria-expanded={quickOpen}
-                          onClick={() => setQuickOpen((v) => !v)}
-                        >
-                          {quickOpen ? '收起秒测答案' : '展开秒测答案'}
-                        </Button>
-                      </div>
-                      {quickOpen && (
-                        <div className="mt-3 rounded-md border border-green/25 bg-card p-3.5 text-[13px] leading-6 text-ink">
-                          <TexText src={meta.quickCheck.a} />
+                <TextSelectionPopover onAskSelection={(text) => openSelectionTutor(text)}>
+                  <div className="flex flex-col gap-3.5">
+                    {meta?.aiIntuition && (
+                      <div className="rounded-md border border-violet/30 bg-violet-soft/60 p-4">
+                        <div className="mb-1 text-xs font-bold text-violet">💡 一句话直观理解</div>
+                        <div className="text-[13.5px] leading-7 text-ink">
+                          <TexText src={meta.aiIntuition} />
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                      </div>
+                    )}
+
+                    {meta?.imageSummary && (
+                      <div className="rounded-md border border-primary/30 bg-primary-soft/60 p-4">
+                        <div className="mb-1 text-xs font-bold text-primary">🖼 图解核心要点</div>
+                        <div className="text-[13.5px] leading-7 text-ink">
+                          <TexText src={meta.imageSummary} />
+                        </div>
+                      </div>
+                    )}
+
+                    {node.content && (
+                      <div className="rounded-md border border-line bg-bg/50 p-4">
+                        <div className="mb-1.5 text-xs font-bold text-ink-2">📖 概念与规律精要</div>
+                        <div className="whitespace-pre-line text-[13.5px] leading-7 text-ink">
+                          <TexText src={node.content} />
+                        </div>
+                      </div>
+                    )}
+
+                    {meta?.quickCheck && (
+                      <div className="rounded-md border border-green/35 bg-green-soft/50 p-4">
+                        <div className="mb-1 text-xs font-bold text-green">⚡ 5 秒快问快答</div>
+                        <div className="text-[13.5px] leading-7 text-ink">
+                          <TexText src={meta.quickCheck.q} />
+                        </div>
+                        <div className="mt-2.5">
+                          <Button
+                            className="min-h-touch"
+                            aria-expanded={quickOpen}
+                            onClick={() => setQuickOpen((v) => !v)}
+                          >
+                            {quickOpen ? '收起秒测答案' : '展开秒测答案'}
+                          </Button>
+                        </div>
+                        {quickOpen && (
+                          <div className="mt-3 rounded-md border border-green/25 bg-card p-3.5 text-[13px] leading-6 text-ink">
+                            <TexText src={meta.quickCheck.a} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </TextSelectionPopover>
               )}
             </Card>
           </div>
@@ -785,22 +808,24 @@ export function KpStudioPage() {
           <div className="flex flex-col gap-4">
             {meta?.sides && meta.sides.length > 0 && (
               <Card title="⚠ 易错与拓展侧栏">
-                <div className="flex flex-col gap-3">
-                  {meta.sides.map((s, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-md border border-orange/30 bg-orange-soft/60 p-3.5"
-                    >
-                      <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                        <Tag tone="orange">{s.kind}</Tag>
-                        {s.title && <span className="text-xs font-bold text-ink">{s.title}</span>}
+                <TextSelectionPopover onAskSelection={(text) => openSelectionTutor(text)}>
+                  <div className="flex flex-col gap-3">
+                    {meta.sides.map((s, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-md border border-orange/30 bg-orange-soft/60 p-3.5"
+                      >
+                        <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                          <Tag tone="orange">{s.kind}</Tag>
+                          {s.title && <span className="text-xs font-bold text-ink">{s.title}</span>}
+                        </div>
+                        <div className="text-[12.5px] leading-6 text-ink-2">
+                          <TexText src={s.body} />
+                        </div>
                       </div>
-                      <div className="text-[12.5px] leading-6 text-ink-2">
-                        <TexText src={s.body} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </TextSelectionPopover>
               </Card>
             )}
 
@@ -1089,6 +1114,7 @@ export function KpStudioPage() {
                     subtitle: q.stemLatex,
                   })
                 }
+                onAskSelection={(q, text) => openSelectionTutor(text, q)}
               />
             ))
           )}

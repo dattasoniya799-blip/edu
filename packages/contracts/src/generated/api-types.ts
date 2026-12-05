@@ -5455,7 +5455,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生仅限导出本人报告与错题本,跨生/跨租户 404) [teacher/student] */
+        /** Typst 编译生成出版级纸质讲义/诊断报告/二维码错题本 PDF(学生可导出本人 diagnosis_report、student_wrong_booklet 及自选 kpNodeIds 的 lesson_student_blank 速查讲义并自动排除在途作业题；paperId 与 lesson_teacher_key 仅限教师/管理员；跨生/跨租户 404) [student/teacher/admin] */
         post: {
             parameters: {
                 query?: never;

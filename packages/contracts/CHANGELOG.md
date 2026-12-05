@@ -304,3 +304,8 @@
 - [契约·只读权限放宽] `GET /kp/graphs`、`GET /kp/nodes`、`GET /kp/edges` 角色范围由 `[teacher/admin]` 放宽至 `[student/teacher/admin]`,供学生端与智学工坊交互式知识图谱只读查询使用;请求参数、返回结构与多租户隔离口径不变(跨机构 `graphId` 仍返回 404,无 schema 迁移)。
 - 影响的端:server(`KpController` `@Roles` 增 `'student'`,同步更新 `kp.e2e-spec.ts` 与 `stage2-kb53-fsrs.e2e-spec.ts` 角色放行及跨租户隔离用例);studio / student(可直接复用上述三端点渲染交互式知识图谱)。
 - 验证:`gen:sdk` + `lint:openapi`(paths=107 operations=128) + `check:contracts` + `check:server` 通过。
+
+## [2026-12-04,经用户批准,task/studio-workspace] 快赢体验包:放开学生自选知识点 `lesson_student_blank` 速查讲义导出(含在途作业防作弊过滤)
+- [契约·权限与防作弊口径] `POST /handouts/pdf` 学生角色在原有本人 `diagnosis_report` 与 `student_wrong_booklet` 基础上，放行自选 `kpNodeIds` 的 `lesson_student_blank` 速查讲义导出，并自动排除该生在途作业/测评/直播课涉及的例题（同时仅选已发布例题）；`paperId` 组卷讲义与 `lesson_teacher_key` 教师红字详案仍严格限定 `teacher/admin`（学生访问 403），跨生/跨租户仍严格返回 404。请求与响应结构零字段变化、无 schema 迁移。
+- 影响的端:server(`HandoutService.generatePdf` / `loadLessonData` 按学生角色校验 `paperId`/`kpNodeIds` 并下推在途排除题集，同步更新 `stage4-handout-pdf.e2e-spec.ts` 放行、在途防泄露、403 与跨租户 404 用例)；student / studio（学生可直接按自选知识点导出速查讲义 PDF）。
+- 验证:`gen:sdk` + `lint:openapi`(paths=107 operations=128) + `check:contracts` + `check:server` + `stage4-handout-pdf.e2e-spec.ts` 通过。

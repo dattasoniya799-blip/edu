@@ -67,3 +67,13 @@ export {
   type DualModeLessonPlayerProps,
   type LiveLabKind,
 } from './DualModeLessonPlayer';
+export {
+  inspectDualScriptIssues,
+  DEFAULT_MAX_NARRATION_CHARS,
+  KNOWN_LIVE_LAB_TEMPLATE_IDS,
+  type DualScriptIssueSeverity,
+  type DualScriptIssueCode,
+  type DualScriptIssue,
+  type DualScriptIssueReport,
+  type InspectDualScriptOptions,
+} from './script-issues';

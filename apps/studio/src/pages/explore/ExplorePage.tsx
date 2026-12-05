@@ -5,7 +5,7 @@
  */
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { StudentKpCatalogItemDto, TodayFlashcardsDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, ProgressBar, Skeleton, Tag, TexText } from '@jingyun/ui';
 import { api, errorMessage, fetchAnimCatalog, type GetData } from '../../api';
@@ -13,9 +13,11 @@ import { useAuth } from '../../auth/AuthProvider';
 import { AiTutorDrawer, type AiTutorContext } from '../../components/AiTutorDrawer';
 import { FEATURE_FLASHCARD_FSRS, useFeatures } from '../../features/FeaturesProvider';
 import type { AnimTemplateMeta } from '../../lib/animCatalog';
+import { ExamSprintPanel } from './ExamSprintPanel';
 
 type ReportData = GetData<'/student/report'>;
 type HeroMode = 'search' | 'ask';
+type WorkspaceMode = 'daily' | 'sprint';
 
 const QUICK_TOPICS = ['二次函数', '浮力', '欧姆定律', '酸碱盐', '全等三角形', '化学方程式'];
 
@@ -49,6 +51,22 @@ export function ExplorePage() {
   const { me } = useAuth();
   const features = useFeatures();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const workspaceMode: WorkspaceMode = searchParams.get('mode') === 'sprint' ? 'sprint' : 'daily';
+
+  const switchWorkspaceMode = (next: WorkspaceMode) => {
+    if (next === workspaceMode) return;
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      if (next === 'sprint') {
+        updated.set('mode', 'sprint');
+      } else {
+        updated.delete('mode');
+      }
+      return updated;
+    }, { replace: true });
+  };
 
   const [heroMode, setHeroMode] = useState<HeroMode>('search');
   const [query, setQuery] = useState('');
@@ -295,17 +313,71 @@ export function ExplorePage() {
 
   return (
     <div className="mx-auto flex max-w-[1160px] flex-col gap-6">
-      {/* 顶部居中 Hyperknow 风格 Hero 探索卡 */}
-      <section className="rounded-lg border border-line bg-card p-6 shadow-card lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-[780px] text-center">
-          <div className="mb-2 inline-flex items-center gap-2 rounded-pill bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
+      {/* 顶部双学习模式切换头：日常同步学 ⇄ 考前冲刺 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-2 rounded-pill bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
             <span>✨ 你好，{me?.name ?? '同学'}</span>
             <span className="opacity-60">·</span>
             <span>智学工坊</span>
           </div>
-          <h1 className="text-[24px] font-extrabold tracking-tight text-ink sm:text-[28px]">
-            一个工坊搞定所有个人学习
-          </h1>
+          <span className="text-xs text-ink-2">
+            {workspaceMode === 'sprint'
+              ? '考前冲刺模式：圈定考试章节、自检考点把握度，一键联动摸底、速查讲义与错题清册'
+              : '日常同步学模式：秒搜知识点与交互动画，紧跟今日记忆闪卡与薄弱续学流'}
+          </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="学习模式切换"
+          className="inline-flex rounded-pill border border-line bg-card p-1 shadow-card"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === 'daily'}
+            onClick={() => switchWorkspaceMode('daily')}
+            className={`min-h-touch rounded-pill px-4 text-[13px] font-bold transition-all ${
+              workspaceMode === 'daily'
+                ? 'bg-primary text-card shadow-btn-sm'
+                : 'text-ink-2 hover:text-ink'
+            }`}
+          >
+            📚 日常同步学
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === 'sprint'}
+            onClick={() => switchWorkspaceMode('sprint')}
+            className={`min-h-touch rounded-pill px-4 text-[13px] font-bold transition-all ${
+              workspaceMode === 'sprint'
+                ? 'bg-primary text-card shadow-btn-sm'
+                : 'text-ink-2 hover:text-ink'
+            }`}
+          >
+            🎯 考前冲刺
+          </button>
+        </div>
+      </div>
+
+      {workspaceMode === 'sprint' ? (
+        <ExamSprintPanel
+          userId={me?.id}
+          catalog={catalog}
+          catalogErr={catalogErr}
+          onRetryCatalog={() => setCatalogReload((n) => n + 1)}
+          reportMastery={report?.mastery}
+        />
+      ) : (
+        <>
+          {/* 顶部居中 Hyperknow 风格 Hero 探索卡 */}
+          <section className="rounded-lg border border-line bg-card p-6 shadow-card lg:px-10 lg:py-8">
+            <div className="mx-auto max-w-[780px] text-center">
+              <h1 className="text-[24px] font-extrabold tracking-tight text-ink sm:text-[28px]">
+                一个工坊搞定所有个人学习
+              </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-2">
             秒搜学科知识点与 {animCountLabel} 个数理化交互动画，或随时向小启发起一对一启发提问
           </p>
@@ -848,6 +920,8 @@ export function ExplorePage() {
           </Card>
         </div>
       </div>
+        </>
+      )}
 
       {/* 全局小启伴学抽屉（由探索台直接问小启触发） */}
       <AiTutorDrawer

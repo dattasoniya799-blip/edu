@@ -12,9 +12,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import type { ClassControl, ClassSnapshot } from '@jingyun/contracts';
+import type { ClassControl, ClassSnapshot, KpLessonDto } from '@jingyun/contracts';
 import { ToastProvider } from '@jingyun/ui';
-import { lessons } from '../../../mocks/data';
+import { buildKpLessonScript, kpNodes, lessons } from '../../../mocks/data';
 import { handlers } from '../../../mocks/handlers';
 import type { MonitorHandlers, MonitorSource } from '../../monitor/source';
 
@@ -83,6 +83,7 @@ vi.mock('../../monitor/source', () => ({
 }));
 
 import { KnowledgePage } from '../KnowledgePage';
+import { KpDualLessonPanel } from '../components/KpDualLessonPanel';
 import { BankList } from '../../bank/BankList';
 import { MonitorPage } from '../../monitor/MonitorPage';
 
@@ -161,6 +162,7 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     expect(host.querySelector('[data-testid="dual-mode-lesson-player"]')).toBeTruthy();
     expect(host.textContent).toContain('T1 现象引入');
     expect(host.textContent).toContain('T8 四色收束卡');
+    expect(host.textContent).toContain('✓ 发布前静态体检通过（0 缺陷）');
 
     // 打开「微调当前剧本」修改课程总标题、本页标题、核心主角公式、内容块与旁白并保存草稿
     await act(async () => {
@@ -364,5 +366,106 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     await settle();
     expect(followBtn.disabled).toBe(true);
     expect(boardBtn.disabled).toBe(true);
+  });
+
+  it('发布前静态体检：规范剧本显示绿标，含悬空焦点/过长旁白/内部标识泄漏时可展开逐条修复建议并随微调实时更新', async () => {
+    const targetNode = kpNodes.find((n) => n.id === 402) ?? kpNodes[0];
+
+    // 1) 规范剧本：显示绿色通过胶囊，无展开列表
+    const cleanLesson: KpLessonDto = {
+      id: 901,
+      kpNodeId: targetNode.id,
+      version: 1,
+      status: 'draft',
+      title: `${targetNode.name} · 体检通过版`,
+      defaultSkin: 'academic',
+      script: buildKpLessonScript(targetNode, 'academic'),
+      publishedAt: null,
+      updatedAt: '2026-12-05T00:00:00Z',
+    };
+
+    server.use(
+      http.get('*/api/v1/lecture/kp-nodes/:nodeId', () =>
+        HttpResponse.json({ code: 0, message: 'ok', data: { lesson: cleanLesson } }),
+      ),
+    );
+
+    const cleanHost = mountElement(<KpDualLessonPanel node={targetNode} />);
+    await settle();
+
+    const cleanStrip = cleanHost.querySelector('[data-testid="kp-script-lint-strip"]');
+    expect(cleanStrip).toBeTruthy();
+    expect(cleanStrip!.textContent).toContain('✓ 发布前静态体检通过（0 缺陷）');
+    expect(cleanHost.querySelector('[data-testid="kp-script-lint-toggle"]')).toBeNull();
+
+    // 卸载第一个实例
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = '';
+
+    // 2) 含 1 项错误（dangling-focus）+ 2 项建议（overlong-narration + internal-id-leak）的剧本
+    const flawedScript = buildKpLessonScript(targetNode, 'academic');
+    flawedScript.slides[0].beats[0].focusBlockId = 'ghost-block-99';
+    flawedScript.slides[0].beats[1].narration =
+      `先按 T1 与 focusBlockId 引导阅读：${'讲'.repeat(185)}`;
+
+    const flawedLesson: KpLessonDto = {
+      ...cleanLesson,
+      id: 902,
+      script: flawedScript,
+    };
+
+    server.use(
+      http.get('*/api/v1/lecture/kp-nodes/:nodeId', () =>
+        HttpResponse.json({ code: 0, message: 'ok', data: { lesson: flawedLesson } }),
+      ),
+    );
+
+    const host = mountElement(<KpDualLessonPanel node={targetNode} />);
+    await settle();
+
+    const toggle = host.querySelector<HTMLButtonElement>('[data-testid="kp-script-lint-toggle"]')!;
+    expect(toggle).toBeTruthy();
+    expect(toggle.textContent).toContain('体检发现 1 项错误 / 2 项建议');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-testid="kp-script-lint-list"]')).toBeNull();
+
+    // 点击徽标展开逐条体检清单
+    await act(async () => {
+      toggle.click();
+    });
+    await settle();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const list = host.querySelector('[data-testid="kp-script-lint-list"]')!;
+    expect(list).toBeTruthy();
+    const items = list.querySelectorAll('li');
+    expect(items.length).toBe(3);
+    expect(list.textContent).toContain('第 1 页 · 第 1 拍');
+    expect(list.textContent).toContain('ghost-block-99');
+    expect(list.textContent).toContain('第 1 页 · 第 2 拍');
+    expect(list.textContent).toContain('单拍旁白偏长');
+    expect(list.textContent).toContain('focusBlockId');
+    expect(list.textContent).toContain('T1');
+    expect(list.textContent).toContain('修复建议：');
+
+    // 打开微调面板修正第 2 拍旁白后，建议项实时归零（仅剩 1 项焦点错误）
+    await act(async () => {
+      buttonByText(host, '微调当前剧本').click();
+    });
+    await settle();
+
+    const editor = host.querySelector('[data-testid="kp-lesson-script-editor"]')!;
+    const beat2Input = editor.querySelector<HTMLTextAreaElement>('textarea[aria-label="第 2 拍旁白"]')!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(beat2Input, '抓住斜率与截距对一次函数图象的控制规律。');
+      beat2Input.dispatchEvent(new Event('input', { bubbles: true }));
+      beat2Input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+
+    expect(toggle.textContent).toContain('体检发现 1 项错误 / 0 项建议');
+    expect(host.querySelectorAll('[data-testid="kp-script-lint-list"] li').length).toBe(1);
   });
 });

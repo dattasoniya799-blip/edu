@@ -13,6 +13,7 @@ export interface AiTutorContext {
   beatSeq?: number;
   title: string;
   subtitle?: string;
+  quotedSelection?: string;
   initialPrompt?: string;
 }
 
@@ -29,6 +30,55 @@ interface DrawerMsg {
 }
 
 const DEFAULT_CHIPS = ['用生活例子直观讲一遍', '核心公式和易错点是什么？', '出一道巩固练习考考我'];
+const FORMULA_RE = /\$\$|\$|公式|推导|变形|证明|配方法|代入|方程|等式|计算|判别式|定律|关系式|守恒/;
+const QUESTION_TITLE_RE = /错题|典例|题目|自测|复盘/;
+
+/**
+ * 纯函数：根据当前学习上下文与小启最新回复，返回 3 条适合学生一键点击的「cue_user」快捷引导回复。
+ */
+export function buildFollowUpChips(context: AiTutorContext, lastReplyText: string): string[] {
+  const reply = lastReplyText.trim();
+  const combined = `${context.title} ${context.quotedSelection ?? ''} ${reply}`;
+  const isQuestionContext = context.questionId != null || QUESTION_TITLE_RE.test(context.title);
+  const hasFormulaOrDerivation = FORMULA_RE.test(combined);
+
+  if (isQuestionContext) {
+    if (hasFormulaOrDerivation) {
+      return [
+        '我试着按公式代入算一步',
+        '这一步为什么成立？再拆细一点',
+        '给我出一道同类变式小测',
+      ];
+    }
+    return [
+      '我先说说我的第一步思路',
+      '这一步为什么成立？再拆细一点',
+      '给我出一道同类变式小测',
+    ];
+  }
+
+  if (hasFormulaOrDerivation) {
+    return [
+      '我试着按公式代入算一步',
+      '这一步为什么成立？再拆细一点',
+      '换个生活例子讲讲',
+    ];
+  }
+
+  if (context.quotedSelection?.trim()) {
+    return [
+      '这一步为什么成立？再拆细一点',
+      '换个生活例子讲讲',
+      '给我出一道同类变式小测',
+    ];
+  }
+
+  return [
+    '换个生活例子讲讲',
+    '核心易错点有哪些？再提醒我一下',
+    '给我出一道同类变式小测',
+  ];
+}
 
 export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
   const [input, setInput] = useState('');
@@ -181,6 +231,15 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
               <TexText src={context.subtitle} />
             </div>
           )}
+          {context.quotedSelection?.trim() && (
+            <div
+              data-testid="ai-tutor-quoted-selection"
+              className="mt-2 rounded-md border border-violet/30 bg-card/90 px-3 py-1.5 text-xs leading-5 text-ink"
+            >
+              <span className="font-semibold text-violet">选中片段：</span>
+              <span className="line-clamp-2 break-words">「{context.quotedSelection.trim()}」</span>
+            </div>
+          )}
         </div>
 
         <div ref={bodyRef} className="flex flex-1 flex-col gap-2.5 overflow-auto p-4" data-testid="ai-tutor-body">
@@ -189,22 +248,53 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
               你好！我已加载「{context.title}」的学习上下文。哪里卡住了，直接点下方快捷提问或输入你的疑问吧~
             </div>
           )}
-          {messages.map((m, i) => (
-            <div
-              key={i}
-              data-role={m.role}
-              className={`max-w-[90%] rounded-[12px] px-3.5 py-2.5 text-[13px] leading-6 ${
-                m.role === 'user'
-                  ? 'self-end rounded-br-[4px] bg-primary text-card'
-                  : 'self-start rounded-bl-[4px] bg-violet-soft text-ink'
-              }`}
-            >
-              <TexText src={m.text} />
-              {m.streaming && (
-                <span aria-hidden className="ml-0.5 inline-block w-[7px] animate-pulse border-b-2 border-violet">&nbsp;</span>
-              )}
-            </div>
-          ))}
+          {messages.map((m, i) => {
+            const showFollowUps =
+              m.role === 'assistant'
+              && i === messages.length - 1
+              && !m.streaming
+              && !sending
+              && m.text.trim().length > 0;
+            const followUpChips = showFollowUps ? buildFollowUpChips(context, m.text) : [];
+            return (
+              <div
+                key={i}
+                className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+              >
+                <div
+                  data-role={m.role}
+                  className={`max-w-[90%] rounded-[12px] px-3.5 py-2.5 text-[13px] leading-6 ${
+                    m.role === 'user'
+                      ? 'rounded-br-[4px] bg-primary text-card'
+                      : 'rounded-bl-[4px] bg-violet-soft text-ink'
+                  }`}
+                >
+                  <TexText src={m.text} />
+                  {m.streaming && (
+                    <span aria-hidden className="ml-0.5 inline-block w-[7px] animate-pulse border-b-2 border-violet">&nbsp;</span>
+                  )}
+                </div>
+                {followUpChips.length > 0 && (
+                  <div
+                    data-testid="ai-tutor-followup-chips"
+                    className="mt-2 flex max-w-[95%] flex-wrap gap-1.5"
+                  >
+                    {followUpChips.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={sending}
+                        onClick={() => void ask(chip)}
+                        className="min-h-[36px] rounded-pill border border-violet/35 bg-card px-3 py-1 text-left text-xs font-semibold text-violet transition-all hover:border-violet hover:bg-violet hover:text-card disabled:opacity-50"
+                      >
+                        ↪ {chip}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {errMsg && (
             <div role="alert" className="rounded-md bg-red-soft px-3 py-2 text-xs text-red">
               {errMsg}

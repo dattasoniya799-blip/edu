@@ -5,7 +5,7 @@
  * - 完卷或查看历史报告跳转到 `/review/diagnosis/:sessionId/report`
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   AnswerResponse,
   DiagnosisNextStateDto,
@@ -61,12 +61,22 @@ function fmtTime(iso: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+function isSupportedSubject(val: string | null): val is (typeof SUBJECTS)[number] {
+  return val != null && (SUBJECTS as readonly string[]).includes(val);
+}
+
 export function DiagnosisPanel() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
 
+  const urlSubjectParam = searchParams.get('subject');
+  const urlChapterParam = searchParams.get('chapter')?.trim() || null;
+
   // 发起与历史列表状态
-  const [subject, setSubject] = useState<string>('数学');
+  const [subject, setSubject] = useState<string>(() =>
+    isSupportedSubject(urlSubjectParam) ? urlSubjectParam : '数学',
+  );
   const [chapters, setChapters] = useState<CatalogChapterOption[]>([]);
   const [gradeFilter, setGradeFilter] = useState<string>('');
   const [selectedScope, setSelectedScope] = useState<SelectedChapterScope | null>(null);
@@ -76,6 +86,21 @@ export function DiagnosisPanel() {
   const [historyReload, setHistoryReload] = useState(0);
   const [starting, setStarting] = useState(false);
   const [resumingId, setResumingId] = useState<number | null>(null);
+  const pendingChapterRef = useRef<string | null>(urlChapterParam);
+  const lastQuerySigRef = useRef<string>(`${urlSubjectParam ?? ''}||${urlChapterParam ?? ''}`);
+
+  // 响应 URL 查询参数变化（如从考前冲刺页直达指定学科与章节摸底）
+  useEffect(() => {
+    const sig = `${urlSubjectParam ?? ''}||${urlChapterParam ?? ''}`;
+    if (sig === lastQuerySigRef.current) return;
+    lastQuerySigRef.current = sig;
+    if (isSupportedSubject(urlSubjectParam)) {
+      setSubject(urlSubjectParam);
+      setGradeFilter('');
+      setSelectedScope(null);
+    }
+    pendingChapterRef.current = urlChapterParam;
+  }, [urlSubjectParam, urlChapterParam]);
 
   // 进行中的自适应诊断状态
   const [activeState, setActiveState] = useState<DiagnosisNextStateDto | null>(null);
@@ -98,7 +123,7 @@ export function DiagnosisPanel() {
     return () => { alive = false; };
   }, [activeState, historyReload]);
 
-  // 切换学科时拉取该学科章节目录元数据
+  // 切换学科时拉取该学科章节目录元数据，并在存在 URL 预设章节时自动回填选中
   useEffect(() => {
     if (activeState) return;
     let alive = true;
@@ -108,9 +133,26 @@ export function DiagnosisPanel() {
         if (!alive) return;
         const list = Array.isArray(r?.data?.chapters) ? r.data.chapters : [];
         setChapters(list);
+
+        const targetChapter = pendingChapterRef.current;
+        if (targetChapter) {
+          pendingChapterRef.current = null;
+          const exact = list.find((c) => c.chapter === targetChapter || c.chapter.trim() === targetChapter);
+          if (exact) {
+            setSelectedScope({ grade: exact.grade ?? null, chapter: exact.chapter });
+          } else {
+            setSelectedScope({ grade: null, chapter: targetChapter });
+          }
+        }
       })
       .catch(() => {
-        if (alive) setChapters([]);
+        if (!alive) return;
+        setChapters([]);
+        const targetChapter = pendingChapterRef.current;
+        if (targetChapter) {
+          pendingChapterRef.current = null;
+          setSelectedScope({ grade: null, chapter: targetChapter });
+        }
       });
     return () => { alive = false; };
   }, [subject, activeState]);
@@ -126,6 +168,7 @@ export function DiagnosisPanel() {
   );
 
   const selectSubject = (nextSubject: string) => {
+    pendingChapterRef.current = null;
     setSubject(nextSubject);
     setGradeFilter('');
     setSelectedScope(null);
