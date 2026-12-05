@@ -173,10 +173,37 @@ export const handlers = [
     );
   })),
 
-  http.get(`${BASE}/student/questions/:questionId/explainer`, authed(({ params }) => {
-    const explainer = D.getQuestionExplainer(Number(params.questionId));
-    return ok({ explainer });
+  http.get(`${BASE}/student/questions/:questionId/explainer`, authed(({ params }) =>
+    fromStore(() => ({ explainer: D.getQuestionExplainer(Number(params.questionId)) })))),
+
+  // ================= 站内重练与复考作答（assignments / attempts） =================
+  http.get(`${BASE}/student/assignments`, authed(({ request }) => {
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status') ?? undefined;
+    return ok(D.listStudentAssignments(status));
   })),
+
+  http.post(`${BASE}/student/attempts`, authed(async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { assignmentId?: number };
+    return fromStore(() => D.startStudentAttempt(Number(body.assignmentId)));
+  })),
+
+  http.get(`${BASE}/student/attempts/:id`, authed(({ params }) =>
+    fromStore(() => D.getStudentAttempt(Number(params.id))))),
+
+  http.put(`${BASE}/student/attempts/:id/answers/:qid`, authed(async ({ params, request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      response?: AnswerResponse;
+      timeSpentSec?: number;
+      flagged?: boolean;
+    };
+    return fromStore(() =>
+      D.submitStudentAttemptAnswer(Number(params.id), Number(params.qid), body),
+    );
+  })),
+
+  http.post(`${BASE}/student/attempts/:id/submit`, authed(({ params }) =>
+    fromStore(() => D.submitStudentAttempt(Number(params.id))))),
 
   // ================= Graph-CAT 图谱自适应诊断 =================
   http.get(`${BASE}/student/diagnosis/sessions`, authed(() => ok(D.listDiagnosisSessions()))),

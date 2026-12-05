@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computePopoverPosition,
+  extractCleanSelectionText,
   MAX_SELECTION_LENGTH,
   TextSelectionPopover,
 } from '../TextSelectionPopover';
@@ -247,5 +248,93 @@ describe('TextSelectionPopover', () => {
       document.dispatchEvent(new Event('selectionchange'));
     });
     expect(host.querySelector('[data-testid="text-selection-popover"]')).toBeNull();
+  });
+
+  it('extracts clean single TeX formula without KaTeX MathML/HTML duplication', () => {
+    const p = document.createElement('p');
+    p.innerHTML =
+      '抛物线方程 ' +
+      '<span class="katex">' +
+      '<span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>' +
+      '<mrow><mi>y</mi><mo>=</mo><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup></mrow>' +
+      '<annotation encoding="application/x-tex">y = ax^2</annotation>' +
+      '</semantics></math></span>' +
+      '<span class="katex-html" aria-hidden="true"><span class="base">' +
+      '<span>y</span>\n<span>=</span>\n<span>a</span>\n<span>x</span>\n<span>2</span>' +
+      '</span></span>' +
+      '</span>' +
+      '  的开口方向由   a 决定。';
+    document.body.appendChild(p);
+
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    expect(extractCleanSelectionText(range)).toBe('抛物线方程 $y = ax^2$ 的开口方向由 a 决定。');
+
+    // Selecting only the KaTeX node outputs a single clean $y = ax^2$
+    const katexEl = p.querySelector('.katex')!;
+    const formulaRange = document.createRange();
+    formulaRange.selectNode(katexEl);
+    expect(extractCleanSelectionText(formulaRange)).toBe('$y = ax^2$');
+
+    // Fallback when .katex has no annotation: strips .katex-mathml so formula does not duplicate
+    const noAnnot = document.createElement('p');
+    noAnnot.innerHTML =
+      '公式 <span class="katex">' +
+      '<span class="katex-mathml"><math><mrow><mi>F</mi><mo>=</mo><mi>m</mi><mi>a</mi></mrow></math></span>' +
+      '<span class="katex-html" aria-hidden="true"><span>F</span><span>=</span><span>ma</span></span>' +
+      '</span> 成立';
+    document.body.appendChild(noAnnot);
+    const noAnnotRange = document.createRange();
+    noAnnotRange.selectNodeContents(noAnnot);
+    expect(extractCleanSelectionText(noAnnotRange)).toBe('公式 F=ma 成立');
+
+    // End-to-end through TextSelectionPopover with a real Range
+    const onAsk = vi.fn();
+    act(() => {
+      root.render(
+        <TextSelectionPopover onAskSelection={onAsk}>
+          <p
+            data-testid="katex-study"
+            dangerouslySetInnerHTML={{
+              __html:
+                '函数 <span class="katex">' +
+                '<span class="katex-mathml"><math><semantics><mrow><mi>y</mi><mo>=</mo><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup></mrow>' +
+                '<annotation encoding="application/x-tex">y = ax^2</annotation></semantics></math></span>' +
+                '<span class="katex-html" aria-hidden="true"><span>y</span>\n<span>=</span>\n<span>ax</span>\n<span>2</span></span>' +
+                '</span> 图像',
+            }}
+          />
+        </TextSelectionPopover>,
+      );
+    });
+
+    const studyP = host.querySelector('[data-testid="katex-study"]')!;
+    const realRange = document.createRange();
+    realRange.selectNodeContents(studyP);
+    realRange.getBoundingClientRect = () =>
+      ({ top: 200, bottom: 224, left: 260, right: 420, width: 160, height: 24 }) as DOMRect;
+    const fakeSel = {
+      isCollapsed: false,
+      rangeCount: 1,
+      anchorNode: studyP.firstChild,
+      focusNode: studyP.lastChild,
+      toString: () => 'duplicated\nraw\ntext',
+      getRangeAt: () => realRange,
+      removeAllRanges: vi.fn(),
+    };
+    vi.spyOn(window, 'getSelection').mockReturnValue(fakeSel as unknown as Selection);
+
+    act(() => {
+      studyP.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    const btn = host.querySelector('[data-testid="text-selection-popover"] button') as HTMLButtonElement | null;
+    expect(btn).not.toBeNull();
+    act(() => {
+      btn!.click();
+    });
+    expect(onAsk).toHaveBeenCalledWith('函数 $y = ax^2$ 图像');
+
+    p.remove();
+    noAnnot.remove();
   });
 });

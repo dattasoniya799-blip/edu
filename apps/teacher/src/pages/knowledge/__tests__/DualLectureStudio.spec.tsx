@@ -2,7 +2,7 @@
 /**
  * Stage 3 · 教师端同源双模课工坊、以学生视角预览、题库双模讲题与课堂双模控场单测：
  * 1. 知识点库 KpDualLessonPanel：生成八母版双模课（含皮肤与侧重）→ 播放器预览 → 发布至课堂与学生端；
- * 2. 「👁 以学生视角预览」弹窗：紫色预览提示条 + 双模播放器 + 《53》导读 + 前置掌握链 + 典例自测；
+ * 2. 「👁 以学生视角预览」弹窗：紫色预览提示条 + 双模播放器 + 知识点导读 + 前置掌握链 + 典例自测；
  * 3. 题库 BankList + QuestionExplainerModal：打开「双模讲题」→ 生成 T6 审题三色拆解讲解 → 发布；
  * 4. 实时课堂监控页 MonitorPage：策略切换 + 画面指定下发 `view_mode` 控制帧，非 live/paused 态禁用。
  */
@@ -158,7 +158,7 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     await settle();
 
     expect(host.textContent).toContain('草稿 · v1');
-    expect(host.textContent).toContain('五三结构化模板初稿 · 建议审校微调');
+    expect(host.textContent).toContain('知识图谱结构化模板初稿 · 建议审校微调');
     expect(host.querySelector('[data-testid="dual-mode-lesson-player"]')).toBeTruthy();
     expect(host.textContent).toContain('T1 现象引入');
     expect(host.textContent).toContain('T8 四色收束卡');
@@ -407,7 +407,7 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     const flawedScript = buildKpLessonScript(targetNode, 'academic');
     flawedScript.slides[0].beats[0].focusBlockId = 'ghost-block-99';
     flawedScript.slides[0].beats[1].narration =
-      `先按 T1 与 focusBlockId 引导阅读：${'讲'.repeat(185)}`;
+      `先按 T1 模板与 focusBlockId 引导阅读：${'讲'.repeat(185)}`;
 
     const flawedLesson: KpLessonDto = {
       ...cleanLesson,

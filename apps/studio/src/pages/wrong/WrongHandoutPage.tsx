@@ -7,7 +7,7 @@
  *    一键生成出版级纸质速查讲义 PDF（POST /handouts/pdf kind='lesson_student_blank'）。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   ErrorCause,
   HandoutPaperSize,
@@ -33,6 +33,7 @@ import { AiTutorDrawer, type AiTutorContext } from '../../components/AiTutorDraw
 import { HandoutPdfBanner } from '../../components/HandoutPdfBanner';
 import { QuestionExplainerModal } from '../../components/QuestionExplainerModal';
 import { TextSelectionPopover } from '../../components/TextSelectionPopover';
+import { loadFullStudioCatalog, resetFullStudioCatalogCache } from '../../lib/kpCatalog';
 
 type WorkbenchMode = 'wrong' | 'cheatsheet';
 type WrongItemWithFigures = WrongBookItemDto & { figures?: QuestionFigure[] };
@@ -133,6 +134,8 @@ interface StudioWrongItemCardProps {
   subjectLabel?: string;
   onSelectCause?: (questionId: number, cause: ErrorCause) => void;
   savingCause?: boolean;
+  onRedoItem?: (item: WrongItemWithFigures) => void;
+  redoing?: boolean;
   onOpenExplainer: (questionId: number) => void;
   onAskTutor: (item: WrongItemWithFigures) => void;
   onAskSelection: (item: WrongItemWithFigures, selectedText: string) => void;
@@ -143,6 +146,8 @@ function StudioWrongItemCard({
   subjectLabel,
   onSelectCause,
   savingCause,
+  onRedoItem,
+  redoing,
   onOpenExplainer,
   onAskTutor,
   onAskSelection,
@@ -151,6 +156,7 @@ function StudioWrongItemCard({
   const cleared = item.status === 'cleared';
   const teacherLocked = item.errorCauseBy === 'teacher';
   const hasAnalysis = !!(item.analysisLatex || item.analysisBriefLatex || item.analysisDetailLatex);
+  const canRedo = !cleared && item.type !== 'solution' && Boolean(onRedoItem);
 
   return (
     <div className={`rounded-lg border border-line bg-card p-5 shadow-card ${cleared ? 'opacity-75' : ''}`}>
@@ -225,9 +231,24 @@ function StudioWrongItemCard({
 
       {/* 操作栏 */}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
+        {canRedo && onRedoItem && (
+          <Button
+            variant="primary"
+            className="min-h-touch"
+            loading={redoing}
+            disabled={redoing}
+            onClick={() => onRedoItem(item)}
+          >
+            🔄 重做本题
+          </Button>
+        )}
         <Button
-          variant="primary"
-          className="min-h-touch"
+          variant={canRedo ? undefined : 'primary'}
+          className={
+            canRedo
+              ? 'min-h-touch !border-primary/45 !bg-primary-soft !text-primary hover:!border-primary'
+              : 'min-h-touch'
+          }
           onClick={() => onOpenExplainer(item.questionId)}
         >
           🎬 看双模讲题
@@ -266,6 +287,7 @@ function StudioWrongItemCard({
 }
 
 export function WrongHandoutPage() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeMode: WorkbenchMode = searchParams.get('mode') === 'cheatsheet' ? 'cheatsheet' : 'wrong';
@@ -282,6 +304,8 @@ export function WrongHandoutPage() {
   const [causeFilter, setCauseFilter] = useState<ErrorCause | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [savingCauseQid, setSavingCauseQid] = useState<number | null>(null);
+  const [redoingAll, setRedoingAll] = useState(false);
+  const [redoingItemId, setRedoingItemId] = useState<number | null>(null);
 
   const [wrongPaperSize, setWrongPaperSize] = useState<HandoutPaperSize>('A4');
   const [exportingWrongPdf, setExportingWrongPdf] = useState(false);
@@ -292,10 +316,12 @@ export function WrongHandoutPage() {
 
   // ---------------- 速查讲义 / 复习册工坊状态 ----------------
   const [kpItems, setKpItems] = useState<StudentKpCatalogItemDto[] | null>(null);
+  const [kpCatalogSubjects, setKpCatalogSubjects] = useState<string[]>(['数学', '物理', '化学']);
   const [kpError, setKpError] = useState<string | null>(null);
   const [kpReload, setKpReload] = useState(0);
   const [kpSubject, setKpSubject] = useState<string>('全部');
   const [kpKeyword, setKpKeyword] = useState('');
+  const [kpVisibleLimit, setKpVisibleLimit] = useState(60);
   const [selectedKpIds, setSelectedKpIds] = useState<number[]>([]);
   const [cheatsheetPaperSize, setCheatsheetPaperSize] = useState<HandoutPaperSize>('A4');
   const [exportingCheatsheet, setExportingCheatsheet] = useState(false);
@@ -328,20 +354,33 @@ export function WrongHandoutPage() {
     return () => { alive = false; };
   }, [page, statusTab, wrongReload]);
 
-  // 拉取知识目录供速查讲义工坊选点
+  // 拉取数理化全量无截断叶子知识目录（并融合个人掌握度），供速查讲义工坊选点
   useEffect(() => {
     let alive = true;
     setKpItems(null);
     setKpError(null);
-    api.get('/student/kp/catalog', { query: { limit: 300 } })
-      .then((r) => {
-        if (alive) setKpItems(r.data.items ?? []);
-      })
-      .catch((e) => {
+    if (kpReload > 0) resetFullStudioCatalogCache();
+    (async () => {
+      try {
+        const reportRes = await api.get('/student/report').catch(() => null);
+        const masteryMap = new Map<number, number>();
+        for (const m of reportRes?.data?.mastery ?? []) {
+          masteryMap.set(m.nodeId, m.mastery);
+        }
+        const full = await loadFullStudioCatalog(masteryMap);
+        if (!alive) return;
+        setKpCatalogSubjects(full.subjects.length > 0 ? full.subjects : ['数学', '物理', '化学']);
+        setKpItems(full.items);
+      } catch (e) {
         if (alive) setKpError(errorMessage(e, '知识点目录加载失败，请重试'));
-      });
+      }
+    })();
     return () => { alive = false; };
   }, [kpReload]);
+
+  useEffect(() => {
+    setKpVisibleLimit(60);
+  }, [kpSubject, kpKeyword]);
 
   // ---------------- 错题本派生计算 ----------------
   const currentItems = useMemo(
@@ -391,6 +430,37 @@ export function WrongHandoutPage() {
   );
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const allOpenAreSolution = useMemo(
+    () => currentItems.length > 0 && currentItems.every((w) => w.type === 'solution'),
+    [currentItems],
+  );
+
+  const handleRedoAll = async () => {
+    if (redoingAll || allOpenAreSolution) return;
+    setRedoingAll(true);
+    try {
+      const r = await api.post('/student/wrong-book/redo-all');
+      navigate(`/practice/${r.data.id}`);
+    } catch (e) {
+      toast(errorMessage(e, '发起一键重练失败，请重试'), { variant: 'error' });
+    } finally {
+      setRedoingAll(false);
+    }
+  };
+
+  const handleRedoSingle = async (item: WrongItemWithFigures) => {
+    if (redoingItemId != null) return;
+    setRedoingItemId(item.id);
+    try {
+      const r = await api.post('/student/wrong-book/{id}/redo', { params: { id: item.id } });
+      navigate(`/practice/${r.data.id}`);
+    } catch (e) {
+      toast(errorMessage(e, '发起单题重做失败，请重试'), { variant: 'error' });
+    } finally {
+      setRedoingItemId(null);
+    }
+  };
 
   const switchStatusTab = (next: WrongStatus) => {
     if (next === statusTab) return;
@@ -449,12 +519,12 @@ export function WrongHandoutPage() {
 
   // ---------------- 速查讲义工坊派生计算 ----------------
   const kpSubjects = useMemo(() => {
-    const set = new Set<string>(['数学', '物理', '化学']);
+    const set = new Set<string>(kpCatalogSubjects);
     for (const it of kpItems ?? []) {
       if (it.subject) set.add(it.subject);
     }
     return ['全部', ...set];
-  }, [kpItems]);
+  }, [kpCatalogSubjects, kpItems]);
 
   const filteredKpItems = useMemo(() => {
     const kw = kpKeyword.trim().toLowerCase();
@@ -620,13 +690,25 @@ export function WrongHandoutPage() {
 
             {statusTab === 'open' && items && currentItems.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
+                {visibleWrongItems.length > 0 && (
+                  <Button
+                    variant="primary"
+                    className="min-h-touch shrink-0"
+                    disabled={allOpenAreSolution || redoingAll}
+                    loading={redoingAll}
+                    title={allOpenAreSolution ? '解答题暂不支持自动判分重练，请展开解析或查看双模讲题' : undefined}
+                    onClick={() => void handleRedoAll()}
+                  >
+                    ⚡ 一键重练全部
+                  </Button>
+                )}
                 <PaperSizeSwitch
                   value={wrongPaperSize}
                   onChange={setWrongPaperSize}
                   ariaLabel="错题清册纸张规格"
                 />
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   className="min-h-touch shrink-0"
                   loading={exportingWrongPdf}
                   onClick={() => void handleExportWrongBooklet()}
@@ -790,6 +872,8 @@ export function WrongHandoutPage() {
                       subjectLabel={wrongSubjects.length > 1 ? item.subject : undefined}
                       onSelectCause={statusTab === 'open' ? handleSelectCause : undefined}
                       savingCause={savingCauseQid === item.questionId}
+                      onRedoItem={statusTab === 'open' ? (w) => void handleRedoSingle(w) : undefined}
+                      redoing={redoingItemId === item.id}
                       onOpenExplainer={(qid) => setExplainerQid(qid)}
                       onAskTutor={(w) =>
                         setTutorCtx({
@@ -913,69 +997,102 @@ export function WrongHandoutPage() {
                   hint="尝试切换学科或清空关键词检索"
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                  {filteredKpItems.map((kp) => {
-                    const checked = selectedKpIds.includes(kp.nodeId);
-                    const disabled = !checked && selectedKpIds.length >= MAX_CHEATSHEET_KPS;
-                    return (
-                      <div
-                        key={kp.nodeId}
-                        className={`flex flex-col justify-between gap-2.5 rounded-md border-[1.5px] p-3.5 transition-all ${
-                          checked
-                            ? 'border-primary bg-primary-soft/60 shadow-card'
-                            : 'border-line bg-bg/40 hover:border-ink-3 hover:bg-card'
-                        }`}
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
+                    <span className="tabular-nums">
+                      共匹配 <b className="text-ink">{filteredKpItems.length}</b> 个叶子考点
+                      {filteredKpItems.length > kpVisibleLimit ? `（当前展示前 ${kpVisibleLimit} 个）` : ''}
+                    </span>
+                    {kpKeyword.trim() !== '' && (
+                      <button
+                        type="button"
+                        onClick={() => setKpKeyword('')}
+                        className="font-semibold text-primary hover:underline"
                       >
-                        <button
-                          type="button"
-                          aria-pressed={checked}
-                          disabled={disabled}
-                          onClick={() => toggleKpSelection(kp.nodeId)}
-                          className="flex w-full items-start gap-2.5 text-left disabled:cursor-not-allowed disabled:opacity-55"
+                        清空关键词
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    {filteredKpItems.slice(0, kpVisibleLimit).map((kp) => {
+                      const checked = selectedKpIds.includes(kp.nodeId);
+                      const disabled = !checked && selectedKpIds.length >= MAX_CHEATSHEET_KPS;
+                      return (
+                        <div
+                          key={kp.nodeId}
+                          className={`flex flex-col justify-between gap-2.5 rounded-md border-[1.5px] p-3.5 transition-all ${
+                            checked
+                              ? 'border-primary bg-primary-soft/60 shadow-card'
+                              : 'border-line bg-bg/40 hover:border-ink-3 hover:bg-card'
+                          }`}
                         >
-                          <span
-                            aria-hidden
-                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border text-xs font-bold ${
-                              checked
-                                ? 'border-primary bg-primary text-card'
-                                : 'border-line bg-card text-transparent'
-                            }`}
+                          <button
+                            type="button"
+                            aria-pressed={checked}
+                            disabled={disabled}
+                            onClick={() => toggleKpSelection(kp.nodeId)}
+                            className="flex w-full items-start gap-2.5 text-left disabled:cursor-not-allowed disabled:opacity-55"
                           >
-                            ✓
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Tag tone={kp.subject === '数学' ? 'primary' : kp.subject === '物理' ? 'violet' : 'green'}>
-                                {kp.subject}
-                              </Tag>
-                              {kp.grade && <Tag tone="gray">{kp.grade}</Tag>}
-                              {kp.mastery != null && (
-                                <Tag tone={kp.mastery < 60 ? 'red' : kp.mastery < 80 ? 'orange' : 'green'}>
-                                  掌握 {kp.mastery}%
+                            <span
+                              aria-hidden
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border text-xs font-bold ${
+                                checked
+                                  ? 'border-primary bg-primary text-card'
+                                  : 'border-line bg-card text-transparent'
+                              }`}
+                            >
+                              ✓
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Tag tone={kp.subject === '数学' ? 'primary' : kp.subject === '物理' ? 'violet' : 'green'}>
+                                  {kp.subject}
                                 </Tag>
-                              )}
+                                {kp.grade && <Tag tone="gray">{kp.grade}</Tag>}
+                                {kp.mastery != null && (
+                                  <Tag tone={kp.mastery < 60 ? 'red' : kp.mastery < 80 ? 'orange' : 'green'}>
+                                    掌握 {kp.mastery}%
+                                  </Tag>
+                                )}
+                              </div>
+                              <div className="mt-1.5 text-[14px] font-extrabold text-ink">{kp.name}</div>
+                              <div className="mt-0.5 truncate text-xs text-ink-3">
+                                {kp.code}{kp.chapter ? ` · ${kp.chapter}` : ''}
+                              </div>
                             </div>
-                            <div className="mt-1.5 text-[14px] font-extrabold text-ink">{kp.name}</div>
-                            <div className="mt-0.5 truncate text-xs text-ink-3">
-                              {kp.code}{kp.chapter ? ` · ${kp.chapter}` : ''}
-                            </div>
-                          </div>
-                        </button>
+                          </button>
 
-                        <div className="flex items-center justify-between border-t border-line/70 pt-2 text-xs">
-                          <span className="text-ink-3">
-                            {kp.stars ? '★'.repeat(Math.min(5, kp.stars)) : '核心考点'}
-                          </span>
-                          <Link
-                            to={`/kp/${kp.nodeId}`}
-                            className="font-semibold text-primary hover:underline"
-                          >
-                            预览考点 →
-                          </Link>
+                          <div className="flex items-center justify-between border-t border-line/70 pt-2 text-xs">
+                            <span className="text-ink-3">
+                              {kp.stars ? '★'.repeat(Math.min(5, kp.stars)) : '核心考点'}
+                            </span>
+                            <Link
+                              to={`/kp/${kp.nodeId}`}
+                              className="font-semibold text-primary hover:underline"
+                            >
+                              预览考点 →
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  {filteredKpItems.length > kpVisibleLimit && (
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <Button
+                        className="min-h-touch"
+                        onClick={() => setKpVisibleLimit((n) => n + 60)}
+                      >
+                        加载更多（剩余 {filteredKpItems.length - kpVisibleLimit} 个）
+                      </Button>
+                      <Button
+                        className="min-h-touch"
+                        onClick={() => setKpVisibleLimit(filteredKpItems.length)}
+                      >
+                        显示全部
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </Card>

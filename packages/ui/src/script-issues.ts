@@ -54,7 +54,8 @@ export const KNOWN_LIVE_LAB_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 const INTERNAL_IDENTIFIER_PATTERN =
   /\b(kpNodeId|slideSeq|beatSeq|focusBlockId|boardCard|hook_prereq|formula_anatomy|split_live_lab|derivation_chain|misconception_duel|problem_3color|active_checkpoint|four_quadrant_summary)\b/gi;
 
-const TEMPLATE_CODE_PATTERN = /\bT[1-8]\b/g;
+const TEMPLATE_CODE_PATTERN =
+  /(?:母版|模板|template)\s*[:：=]?\s*T[1-8]\b|\bT[1-8]\s*(?:母版|模板|页|[-–—]T[1-8])/gi;
 
 function findLeakedTokens(text: string): string[] {
   const hits: string[] = [];
@@ -110,6 +111,21 @@ export function inspectDualScriptIssues(
         message: `第 ${slide.seq} 页缺少内容块（blocks 为空），画面与板书缺少核心支撑内容。`,
         suggestion: '请为该页添加至少 1 个内容块，并确保对应节拍具备有效板书。',
       });
+    } else {
+      for (let bIdx = 0; bIdx < blocks.length; bIdx += 1) {
+        const blockBody = typeof blocks[bIdx]?.bodyLatex === 'string' ? blocks[bIdx].bodyLatex : '';
+        if (blockBody.trim().length === 0) continue;
+        const blockLeaks = findLeakedTokens(blockBody);
+        if (blockLeaks.length > 0) {
+          items.push({
+            code: 'internal-id-leak',
+            severity: 'warning',
+            slideSeq: slide.seq,
+            message: `第 ${slide.seq} 页第 ${bIdx + 1} 个内容块正文疑似泄漏内部标识或母版编号：${blockLeaks.join('、')}。`,
+            suggestion: '请将内部字段名或母版代号替换为面向学生的自然教学表达。',
+          });
+        }
+      }
     }
 
     if (slide.template === 'split_live_lab') {
@@ -143,42 +159,57 @@ export function inspectDualScriptIssues(
           message: `第 ${slide.seq} 页第 ${beat.seq} 拍缺少讲授旁白。`,
           suggestion: '请为该拍补充简洁清晰的口播旁白，确保讲解节奏连贯。',
         });
-      } else {
-        if (narration.length > maxNarrationChars) {
-          items.push({
-            code: 'overlong-narration',
-            severity: 'warning',
-            slideSeq: slide.seq,
-            beatSeq: beat.seq,
-            message: `第 ${slide.seq} 页第 ${beat.seq} 拍旁白共 ${narration.length} 字（超过 ${maxNarrationChars} 字），单拍旁白偏长，建议拆拍以守「每拍一个想法」。`,
-            suggestion: `建议精简旁白至 ${maxNarrationChars} 字以内，或拆分为 2 个节拍逐步讲授。`,
-          });
-        }
-
-        const leakedTokens = findLeakedTokens(narration);
-        if (leakedTokens.length > 0) {
-          items.push({
-            code: 'internal-id-leak',
-            severity: 'warning',
-            slideSeq: slide.seq,
-            beatSeq: beat.seq,
-            message: `第 ${slide.seq} 页第 ${beat.seq} 拍旁白疑似泄漏内部标识或母版编号：${leakedTokens.join('、')}。`,
-            suggestion: '请将内部字段名或母版代号替换为面向学生的自然教学表达。',
-          });
-        }
+      } else if (narration.length > maxNarrationChars) {
+        items.push({
+          code: 'overlong-narration',
+          severity: 'warning',
+          slideSeq: slide.seq,
+          beatSeq: beat.seq,
+          message: `第 ${slide.seq} 页第 ${beat.seq} 拍旁白共 ${narration.length} 字（超过 ${maxNarrationChars} 字），单拍旁白偏长，建议拆拍以守「每拍一个想法」。`,
+          suggestion: `建议精简旁白至 ${maxNarrationChars} 字以内，或拆分为 2 个节拍逐步讲授。`,
+        });
       }
 
       const card = beat.boardCard;
-      const hasLabel = typeof card?.label === 'string' && card.label.trim().length > 0;
-      const hasBody = typeof card?.bodyLatex === 'string' && card.bodyLatex.trim().length > 0;
-      if (!card || (!hasLabel && !hasBody)) {
+      const cardLabel = typeof card?.label === 'string' ? card.label.trim() : '';
+      const cardBody = typeof card?.bodyLatex === 'string' ? card.bodyLatex.trim() : '';
+      const leakedTokenSet = new Set<string>();
+      if (narration.length > 0) {
+        for (const t of findLeakedTokens(narration)) leakedTokenSet.add(t);
+      }
+      if (cardLabel.length > 0) {
+        for (const t of findLeakedTokens(cardLabel)) leakedTokenSet.add(t);
+      }
+      if (cardBody.length > 0) {
+        for (const t of findLeakedTokens(cardBody)) leakedTokenSet.add(t);
+      }
+      if (leakedTokenSet.size > 0) {
+        items.push({
+          code: 'internal-id-leak',
+          severity: 'warning',
+          slideSeq: slide.seq,
+          beatSeq: beat.seq,
+          message: `第 ${slide.seq} 页第 ${beat.seq} 拍旁白或板书疑似泄漏内部标识或母版编号：${[...leakedTokenSet].join('、')}。`,
+          suggestion: '请将内部字段名或母版代号替换为面向学生的自然教学表达。',
+        });
+      }
+
+      const hasLabel = cardLabel.length > 0;
+      const hasBody = cardBody.length > 0;
+      if (!card || !hasLabel || !hasBody) {
         items.push({
           code: 'empty-board',
           severity: 'error',
           slideSeq: slide.seq,
           beatSeq: beat.seq,
-          message: `第 ${slide.seq} 页第 ${beat.seq} 拍的板书卡片标题与正文均为空。`,
-          suggestion: '请补充该拍板书卡片的标签或正文内容，避免演算白板出现空白卡片。',
+          message: !card
+            ? `第 ${slide.seq} 页第 ${beat.seq} 拍缺少同源白板卡片（boardCard 为空）。`
+            : !hasLabel && !hasBody
+              ? `第 ${slide.seq} 页第 ${beat.seq} 拍的板书卡片标题与正文均为空。`
+              : !hasLabel
+                ? `第 ${slide.seq} 页第 ${beat.seq} 拍的板书卡片缺少标题（label 为空）。`
+                : `第 ${slide.seq} 页第 ${beat.seq} 拍的板书卡片缺少正文（bodyLatex 为空）。`,
+          suggestion: '请同时补全该拍板书卡片的标题与正文内容，避免演算白板出现空白卡片或发布校验失败。',
         });
       }
 

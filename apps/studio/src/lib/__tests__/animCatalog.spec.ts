@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAnimEmbedUrl,
+  formatAnimParamConstraint,
   matchAnimationsForNode,
   matchNodesForAnimation,
   type AnimTemplateMeta,
@@ -155,5 +156,52 @@ describe('matchNodesForAnimation', () => {
     const matched = matchNodesForAnimation(SAMPLE_TEMPLATES[0]!, nodes, 1);
     expect(matched).toHaveLength(1);
     expect(matched[0]?.id).toBe(1);
+  });
+});
+
+describe('formatAnimParamConstraint', () => {
+  it('pairs enum values with localized names and handles numeric values', () => {
+    expect(
+      formatAnimParamConstraint({
+        key: 'type',
+        label: '类型',
+        type: 'enum',
+        values: ['meet', 'chase'],
+        names: ['相遇', '追及'],
+      }),
+    ).toBe('可选值：meet（相遇） / chase（追及）');
+
+    expect(
+      formatAnimParamConstraint({
+        key: 'div',
+        label: '分度值',
+        type: 'enum',
+        values: [1, 2],
+        names: ['1 ℃', '2 ℃'],
+      }),
+    ).toBe('可选值：1（1 ℃） / 2（2 ℃）');
+  });
+
+  it('appends unit and step for numeric ranges and falls back to legacy options', () => {
+    expect(
+      formatAnimParamConstraint({
+        key: 'L',
+        label: '长 L',
+        type: 'number',
+        min: 12,
+        max: 40,
+        step: 1,
+        unit: 'm',
+      }),
+    ).toBe('范围：12 ~ 40 m（步长 1）');
+
+    expect(
+      formatAnimParamConstraint({
+        key: 'mode',
+        label: '模式',
+        type: 'enum',
+        options: ['a', 'b'],
+      }),
+    ).toBe('可选值：a / b');
   });
 });

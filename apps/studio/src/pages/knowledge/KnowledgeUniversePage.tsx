@@ -16,6 +16,7 @@ import {
 import { Button, Card, EmptyState, Skeleton, Tag, TexText } from '@jingyun/ui';
 import { api, errorMessage, fetchAnimCatalog } from '../../api';
 import { matchAnimationsForNode, type AnimTemplateMeta } from '../../lib/animCatalog';
+import { filterLeafKpNodes } from '../../lib/kpCatalog';
 import { PageHead } from '../Shell';
 import { KnowledgeGraphCanvas } from './KnowledgeGraphCanvas';
 import {
@@ -76,10 +77,11 @@ export function KnowledgeUniversePage() {
   const [edgesWarning, setEdgesWarning] = useState<string | null>(null);
   const [graphDataReload, setGraphDataReload] = useState(0);
 
-  // 学生目录叠加层（掌握度 + 双模微课标识 + 权限受限时兜底节点列表）
+  // 学生目录叠加层（双模微课标识 + 权限受限时兜底节点列表）与全量学习报告掌握度叠加层
   const [catalogItems, setCatalogItems] = useState<StudentKpCatalogItemDto[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [reportMasteryMap, setReportMasteryMap] = useState<Map<number, number>>(new Map());
 
   // 232 交互动画目录（用于显示每个知识点的匹配动画数）
   const [animTemplates, setAnimTemplates] = useState<AnimTemplateMeta[]>([]);
@@ -136,14 +138,14 @@ export function KnowledgeUniversePage() {
     };
   }, []);
 
-  // 3. 拉取当前学科的 /student/kp/catalog（掌握度 & hasPublishedLesson 叠加）
+  // 3. 拉取当前学科的 /student/kp/catalog（可选 hasPublishedLesson 徽标叠加 + 403 降级兜底）
   useEffect(() => {
     let alive = true;
     setCatalogLoading(true);
     setCatalogError(null);
     api
       .get('/student/kp/catalog', {
-        query: { subject, limit: 500 },
+        query: { subject, limit: 600 },
       })
       .then((r) => {
         if (alive) setCatalogItems(r.data.items);
@@ -158,6 +160,27 @@ export function KnowledgeUniversePage() {
       alive = false;
     };
   }, [subject, graphsReload]);
+
+  // 3b. 拉取 /student/report 叠加全学科全部叶子考点的实时掌握度（不受 catalog limit 截断）
+  useEffect(() => {
+    let alive = true;
+    api
+      .get('/student/report')
+      .then((r) => {
+        if (!alive) return;
+        const map = new Map<number, number>();
+        for (const m of r.data.mastery ?? []) {
+          if (Number.isFinite(m.mastery)) map.set(m.nodeId, m.mastery);
+        }
+        setReportMasteryMap(map);
+      })
+      .catch(() => {
+        // 掌握度叠加失败不阻断图谱主视图浏览
+      });
+    return () => {
+      alive = false;
+    };
+  }, [graphsReload]);
 
   const availableSubjects = useMemo(() => {
     const out = [...DEFAULT_SUBJECTS];
@@ -238,17 +261,32 @@ export function KnowledgeUniversePage() {
     [catalogItems],
   );
 
+  // 过滤空壳 L1 章 / L2 节容器节点，仅保留可学习的叶子知识点及对应关系边
+  const leafNodes = useMemo(() => filterLeafKpNodes(nodes), [nodes]);
+  const droppedContainerIds = useMemo(() => {
+    if (leafNodes.length === nodes.length) return new Set<number>();
+    const leafIdSet = new Set(leafNodes.map((n) => n.id));
+    return new Set(nodes.filter((n) => !leafIdSet.has(n.id)).map((n) => n.id));
+  }, [nodes, leafNodes]);
+  const leafEdges = useMemo(
+    () =>
+      droppedContainerIds.size === 0
+        ? edges
+        : edges.filter((e) => !droppedContainerIds.has(e.fromNodeId) && !droppedContainerIds.has(e.toNodeId)),
+    [edges, droppedContainerIds],
+  );
+
   // 统计每个节点的先修数与后续延伸数
   const edgeCounts = useMemo(() => {
     const pre = new Map<number, number>();
     const dep = new Map<number, number>();
-    for (const e of edges) {
+    for (const e of leafEdges) {
       if (e.relation !== 'prerequisite' || e.fromNodeId === e.toNodeId) continue;
       pre.set(e.toNodeId, (pre.get(e.toNodeId) ?? 0) + 1);
       dep.set(e.fromNodeId, (dep.get(e.fromNodeId) ?? 0) + 1);
     }
     return { pre, dep };
-  }, [edges]);
+  }, [leafEdges]);
 
   // 同学科交互动画子集（加速匹配）
   const subjectAnimTemplates = useMemo(
@@ -256,11 +294,12 @@ export function KnowledgeUniversePage() {
     [animTemplates, subject],
   );
 
-  // 统一合并后的基础节点列表（优先使用 /kp/nodes，权限降级时回退 /student/kp/catalog）
+  // 统一合并后的基础节点列表（优先使用过滤后的叶子 /kp/nodes，权限降级时回退 /student/kp/catalog）
   const baseNodes: EnrichedNode[] = useMemo(() => {
-    if (!graphsFallbackOnly && nodes.length > 0) {
-      return nodes.map((n) => {
+    if (!graphsFallbackOnly && leafNodes.length > 0) {
+      return leafNodes.map((n) => {
         const cat = catalogById.get(n.id);
+        const reportMastery = reportMasteryMap.get(n.id);
         return {
           id: n.id,
           code: n.code,
@@ -272,7 +311,7 @@ export function KnowledgeUniversePage() {
           summary: n.summary,
           stars: n.meta?.stars ?? cat?.stars ?? null,
           freq: n.meta?.freq ?? null,
-          mastery: cat?.mastery ?? null,
+          mastery: reportMastery ?? cat?.mastery ?? null,
           hasLesson: cat?.hasPublishedLesson ?? false,
           prereqCount: edgeCounts.pre.get(n.id) ?? 0,
           dependentCount: edgeCounts.dep.get(n.id) ?? 0,
@@ -280,25 +319,28 @@ export function KnowledgeUniversePage() {
       });
     }
     if (graphsFallbackOnly) {
-      return catalogItems.map((it) => ({
-        id: it.nodeId,
-        code: it.code,
-        name: it.name,
-        subject: it.subject,
-        chapter: it.chapter,
-        section: it.section,
-        grade: it.grade,
-        summary: null,
-        stars: it.stars,
-        freq: null,
-        mastery: it.mastery,
-        hasLesson: it.hasPublishedLesson,
-        prereqCount: 0,
-        dependentCount: 0,
-      }));
+      return catalogItems.map((it) => {
+        const reportMastery = reportMasteryMap.get(it.nodeId);
+        return {
+          id: it.nodeId,
+          code: it.code,
+          name: it.name,
+          subject: it.subject,
+          chapter: it.chapter,
+          section: it.section,
+          grade: it.grade,
+          summary: null,
+          stars: it.stars,
+          freq: null,
+          mastery: reportMastery ?? it.mastery,
+          hasLesson: it.hasPublishedLesson,
+          prereqCount: 0,
+          dependentCount: 0,
+        };
+      });
     }
     return [];
-  }, [graphsFallbackOnly, nodes, catalogItems, catalogById, subject, edgeCounts]);
+  }, [graphsFallbackOnly, leafNodes, catalogItems, catalogById, reportMasteryMap, subject, edgeCounts]);
 
   // 年级与章节选项
   const grades = useMemo(
@@ -732,7 +774,7 @@ export function KnowledgeUniversePage() {
           )}
           <KnowledgeGraphCanvas
             nodes={graphNodesWithAnims}
-            edges={edges}
+            edges={leafEdges}
             focusChapter={graphFocus.focusChapter}
             focusNodeIds={graphFocus.focusNodeIds}
             animTemplates={subjectAnimTemplates}

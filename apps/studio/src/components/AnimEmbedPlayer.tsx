@@ -119,7 +119,7 @@ export function AnimEmbedPlayer({
       const msg = ev.data as { type?: string; height?: number; error?: string | null } | null;
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'jy:size' && typeof msg.height === 'number' && msg.height > 200) {
-        setNaturalHeight(Math.max(minHeight, Math.min(MAX_NATURAL_HEIGHT, Math.ceil(msg.height) + 16)));
+        setNaturalHeight(Math.max(minHeight, Math.min(MAX_NATURAL_HEIGHT, Math.ceil(msg.height))));
       } else if (msg.type === 'jy:shown') {
         setEmbedError(msg.error ?? null);
       }

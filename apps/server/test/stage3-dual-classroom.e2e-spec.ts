@@ -553,6 +553,8 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     await app.close();
     const keys = await redis.keys(`${CLS_PREFIX}cls:${sessionId}*`);
     if (keys.length) await redis.del(...keys);
+    const checkedKeys = await redis.keys(`kp:ex:checked:${Number(org1Id)}:*`);
+    if (checkedKeys.length) await redis.del(...checkedKeys);
     await cascadeDeleteOrg(org1Id);
     await cascadeDeleteOrg(org2Id);
     await redis.quit();
@@ -730,6 +732,25 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(hub.examples[0].analysisLatex).toBeNull();
     expect(hub.examples[0].figures.every((f) => f.anchor?.target !== 'analysis')).toBe(true);
 
+    // 非在途典例生成并发布讲题剧本：自测前 403 拦截 → /check 自测 200 → 自测后 200 返回已发布讲解 → 跨租户仍 404
+    const freeExpGenRes = await request(http)
+      .post(`/api/v1/lecture/questions/${freeExampleQuestionId}/generate`)
+      .set(auth(teacher1Token))
+      .send({ defaultSkin: 'academic' })
+      .expect(200);
+    const freeExplainerId = (freeExpGenRes.body.data as QuestionExplainerDto).id;
+
+    await request(http)
+      .put(`/api/v1/lecture/question-explainers/${freeExplainerId}/publish`)
+      .set(auth(teacher1Token))
+      .send({})
+      .expect(200);
+
+    await request(http)
+      .get(`/api/v1/student/questions/${freeExampleQuestionId}/explainer`)
+      .set(auth(student1Token))
+      .expect(403);
+
     // 非在途典例调用 /check 自测 → 200 返回判分、标准答案、解析与解析图
     const checkOkRes = await request(http)
       .post(`/api/v1/student/kp/${phyNodeId}/examples/${freeExampleQuestionId}/check`)
@@ -743,6 +764,21 @@ describe('Stage 3 · C-3 同源双模课堂、讲题剧本与实时 WS 控场', 
     expect(checkOk.correctAnswer).toEqual({ choice: 'C' });
     expect(checkOk.analysisLatex).toContain('浓盐水');
     expect(checkOk.analysisFigures).toHaveLength(1);
+
+    // 自测完成后，非在途典例解锁已发布双模讲解 → 200
+    const freeExpAfterRes = await request(http)
+      .get(`/api/v1/student/questions/${freeExampleQuestionId}/explainer`)
+      .set(auth(student1Token))
+      .expect(200);
+    expect(freeExpAfterRes.body.data.explainer?.id).toBe(freeExplainerId);
+    expect(freeExpAfterRes.body.data.explainer?.status).toBe('published');
+    expect(freeExpAfterRes.body.data.explainer?.script.slides[0].template).toBe('problem_3color');
+
+    // 跨租户学生访问该非在途典例双模讲解 → 仍返 404
+    await request(http)
+      .get(`/api/v1/student/questions/${freeExampleQuestionId}/explainer`)
+      .set(auth(student2Token))
+      .expect(404);
 
     // 在途未完结作业题调用 /check → 403 防作弊拦截
     await request(http)

@@ -11,6 +11,7 @@ import { AnimationGalleryPage } from './pages/animations/AnimationGalleryPage';
 import { ReviewHubPage } from './pages/review/ReviewHubPage';
 import { DiagnosisReportPage } from './pages/review/DiagnosisReportPage';
 import { WrongHandoutPage } from './pages/wrong/WrongHandoutPage';
+import { PracticeAttemptPage } from './pages/practice/PracticeAttemptPage';
 
 export function App() {
   return (
@@ -26,6 +27,7 @@ export function App() {
             <Route path="/review" element={<ReviewHubPage />} />
             <Route path="/review/diagnosis/:sessionId/report" element={<DiagnosisReportPage />} />
             <Route path="/wrong" element={<WrongHandoutPage />} />
+            <Route path="/practice/:assignmentId" element={<PracticeAttemptPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

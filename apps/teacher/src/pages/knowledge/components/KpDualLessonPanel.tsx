@@ -328,7 +328,7 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
               scriptSource === 'llm' ? (
                 <Tag tone="violet">🤖 AI 智能生成</Tag>
               ) : (
-                <Tag tone="orange">📐 五三结构化模板初稿 · 建议审校微调</Tag>
+                <Tag tone="orange">📐 知识图谱结构化模板初稿 · 建议审校微调</Tag>
               )
             )}
             {scriptDirty && <Tag tone="orange">未保存微调</Tag>}

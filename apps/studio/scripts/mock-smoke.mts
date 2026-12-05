@@ -106,6 +106,43 @@ try {
     'GET /student/kp/201/hub 返回双模微课、先修链且典例默认隐藏答案',
   );
 
+  // 5.1 P1-1：典例自测空作答拦截（400）
+  let emptyCheck400 = false;
+  try {
+    await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
+      params: { nodeId: 105, questionId: 902 },
+      body: {},
+    });
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 400) emptyCheck400 = true;
+  }
+  assert(emptyCheck400, 'POST /student/kp/105/examples/902/check 空作答返回 HTTP 400');
+
+  // 5.2 P0-2：未自测且非错题的典例请求双模讲题拦截（403）
+  let uncheckedExplainer403 = false;
+  try {
+    await api.get('/student/questions/{questionId}/explainer', { params: { questionId: 902 } });
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 403) uncheckedExplainer403 = true;
+  }
+  assert(uncheckedExplainer403, 'GET /student/questions/902/explainer 未自测典例返回 HTTP 403');
+
+  // 5.3 有效自测后解锁该典例双模讲题（200）
+  const exCheck902 = await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
+    params: { nodeId: 105, questionId: 902 },
+    body: { response: { choice: 'B' } },
+  });
+  assert(
+    exCheck902.data.judged === true && exCheck902.data.isCorrect === true && exCheck902.data.correctAnswer != null,
+    'POST /student/kp/105/examples/902/check 判分并揭晓解析',
+  );
+
+  const explainer902 = await api.get('/student/questions/{questionId}/explainer', { params: { questionId: 902 } });
+  assert(
+    explainer902.data.explainer != null && explainer902.data.explainer.script.slides.length >= 2,
+    'GET /student/questions/902/explainer 自测通过后解锁返回 HTTP 200',
+  );
+
   const exCheck = await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
     params: { nodeId: 201, questionId: 901 },
     body: { response: { choice: 'B' } },
@@ -116,7 +153,7 @@ try {
   );
 
   const explainer = await api.get('/student/questions/{questionId}/explainer', { params: { questionId: 13 } });
-  assert(explainer.data.explainer != null && explainer.data.explainer.script.slides.length >= 2, 'GET /student/questions/13/explainer 返回双模讲题剧本');
+  assert(explainer.data.explainer != null && explainer.data.explainer.script.slides.length >= 2, 'GET /student/questions/13/explainer 错题本题目返回双模讲题剧本');
 
   // 6. Graph-CAT 自适应诊断全流程（未知学科 400 + 发起 + state 续测 + 跳过 + 收敛 + 报告）
   let badDiagSubj = false;
@@ -195,8 +232,45 @@ try {
   assert(lockedCause409, 'PUT /student/wrong-book/cause 已锁定归因返回 409');
 
   const redoSingle = await api.post('/student/wrong-book/{id}/redo', { params: { id: 1 } });
+  assert(redoSingle.data.kind === 'wrong_redo' && redoSingle.data.questionCount === 1, '错题单题重练接口正常');
+
+  // 8.1 P1-7：错题重练站内作答全链路（assignments → start attempt → detail → answer → submit graded）
+  const assignmentsAll = await api.get('/student/assignments', { query: { status: 'all' } });
+  assert(
+    assignmentsAll.data.some((a) => a.id === redoSingle.data.id),
+    'GET /student/assignments?status=all 包含新生成的错题重练单',
+  );
+
+  const startedAttempt = await api.post('/student/attempts', { body: { assignmentId: redoSingle.data.id } });
+  assert(
+    startedAttempt.data.status === 'in_progress'
+    && startedAttempt.data.questions.length === 1
+    && startedAttempt.data.questions[0].correctAnswer === null,
+    'POST /student/attempts 启动重练作答且作答中隐藏标准答案',
+  );
+
+  const fetchedAttempt = await api.get('/student/attempts/{id}', { params: { id: startedAttempt.data.id } });
+  assert(fetchedAttempt.data.id === startedAttempt.data.id, 'GET /student/attempts/:id 断点续答快照一致');
+
+  const redoQid = startedAttempt.data.questions[0].questionId;
+  const ansRes = await api.put('/student/attempts/{id}/answers/{qid}', {
+    params: { id: startedAttempt.data.id, qid: redoQid },
+    body: { response: { choice: 'B' }, flagged: false, timeSpentSec: 12 },
+  });
+  assert(ansRes.data.judged === true && ansRes.data.isCorrect === true, 'PUT /student/attempts/:id/answers/:qid 即时判分正确');
+
+  const submittedAttempt = await api.post('/student/attempts/{id}/submit', {
+    params: { id: startedAttempt.data.id },
+  });
+  assert(
+    submittedAttempt.data.status === 'graded'
+    && submittedAttempt.data.score === 5
+    && submittedAttempt.data.questions[0].correctAnswer != null,
+    'POST /student/attempts/:id/submit 交卷自动出分并揭晓答案与解析',
+  );
+
   const redoAll = await api.post('/student/wrong-book/redo-all');
-  assert(redoSingle.data.kind === 'wrong_redo' && redoAll.data.kind === 'wrong_redo', '错题单题重练与一键重练全部接口正常');
+  assert(redoAll.data.kind === 'wrong_redo' && redoAll.data.questionCount > 0, '错题一键重练全部接口正常');
 
   const report = await api.get('/student/report');
   assert(report.data.mastery.length > 0 && report.data.weekStats.answeredCount > 0, 'GET /student/report 返回掌握度与本周学习统计');

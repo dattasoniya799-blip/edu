@@ -112,4 +112,55 @@ describe('AnimEmbedPlayer overflow protection', () => {
     });
     expect(host.querySelector('[data-testid="anim-scroll-hint"]')).toBeNull();
   });
+
+  it('applies exact Math.ceil(msg.height) without +16 feedback ratchet on repeated jy:size messages', () => {
+    act(() => {
+      root.render(<AnimEmbedPlayer template={SAMPLE_TPL} minHeight={460} />);
+    });
+
+    const iframe = host.querySelector('iframe')!;
+    expect(iframe.style.height).toBe('460px');
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: iframe.contentWindow,
+          data: { type: 'jy:size', height: 520.2 },
+        }),
+      );
+    });
+    expect(iframe.style.height).toBe('521px');
+
+    // Repeated report of same settled height must stay 521px (no upward ratchet)
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: iframe.contentWindow,
+          data: { type: 'jy:size', height: 521 },
+        }),
+      );
+    });
+    expect(iframe.style.height).toBe('521px');
+
+    // Clamps to [minHeight, 1200]
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: iframe.contentWindow,
+          data: { type: 'jy:size', height: 2400 },
+        }),
+      );
+    });
+    expect(iframe.style.height).toBe('1200px');
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: iframe.contentWindow,
+          data: { type: 'jy:size', height: 300 },
+        }),
+      );
+    });
+    expect(iframe.style.height).toBe('460px');
+  });
 });

@@ -11,8 +11,35 @@ export interface AnimParamSpec {
   min?: number;
   max?: number;
   step?: number;
+  unit?: string;
+  values?: Array<string | number>;
+  names?: string[];
   options?: string[];
   default?: unknown;
+}
+
+/** 格式化动画参数取值范围 / 枚举说明文案（支持 values + names 配对与 unit 单位显示） */
+export function formatAnimParamConstraint(p: AnimParamSpec): string | null {
+  const parts: string[] = [];
+  if (p.min != null || p.max != null) {
+    const unitSuffix = p.unit ? ` ${p.unit}` : '';
+    const stepSuffix = p.step != null ? `（步长 ${p.step}）` : '';
+    parts.push(`范围：${p.min ?? '-∞'} ~ ${p.max ?? '+∞'}${unitSuffix}${stepSuffix}`);
+  } else if (p.unit) {
+    parts.push(`单位：${p.unit}`);
+  }
+
+  const enumValues = p.values?.length ? p.values : p.options;
+  if (enumValues && enumValues.length > 0) {
+    const formatted = enumValues.map((val, idx) => {
+      const s = String(val);
+      const name = p.names?.[idx]?.trim();
+      return name && name !== s ? `${s}（${name}）` : s;
+    });
+    parts.push(`可选值：${formatted.join(' / ')}`);
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export interface AnimExampleSpec {

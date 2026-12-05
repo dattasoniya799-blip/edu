@@ -65,6 +65,18 @@ function isSupportedSubject(val: string | null): val is (typeof SUBJECTS)[number
   return val != null && (SUBJECTS as readonly string[]).includes(val);
 }
 
+function resolveChapterScope(
+  targetChapter: string,
+  list: CatalogChapterOption[],
+): SelectedChapterScope {
+  const exact = list.find(
+    (c) => c.chapter === targetChapter || c.chapter.trim() === targetChapter,
+  );
+  return exact
+    ? { grade: exact.grade ?? null, chapter: exact.chapter }
+    : { grade: null, chapter: targetChapter };
+}
+
 export function DiagnosisPanel() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -88,19 +100,35 @@ export function DiagnosisPanel() {
   const [resumingId, setResumingId] = useState<number | null>(null);
   const pendingChapterRef = useRef<string | null>(urlChapterParam);
   const lastQuerySigRef = useRef<string>(`${urlSubjectParam ?? ''}||${urlChapterParam ?? ''}`);
+  const chaptersLoadedSubjectRef = useRef<string | null>(null);
 
   // 响应 URL 查询参数变化（如从考前冲刺页直达指定学科与章节摸底）
   useEffect(() => {
     const sig = `${urlSubjectParam ?? ''}||${urlChapterParam ?? ''}`;
     if (sig === lastQuerySigRef.current) return;
     lastQuerySigRef.current = sig;
-    if (isSupportedSubject(urlSubjectParam)) {
-      setSubject(urlSubjectParam);
+
+    const targetSubject = isSupportedSubject(urlSubjectParam) ? urlSubjectParam : subject;
+    if (targetSubject !== subject) {
+      setSubject(targetSubject);
       setGradeFilter('');
       setSelectedScope(null);
+      pendingChapterRef.current = urlChapterParam;
+      return;
     }
-    pendingChapterRef.current = urlChapterParam;
-  }, [urlSubjectParam, urlChapterParam]);
+
+    // 同学科下仅 chapter 查询参数变化：若当前学科章节列表已就绪，立即基于已加载章节解析选中态
+    setGradeFilter('');
+    if (chaptersLoadedSubjectRef.current === subject) {
+      pendingChapterRef.current = null;
+      setSelectedScope(
+        urlChapterParam ? resolveChapterScope(urlChapterParam, chapters) : null,
+      );
+    } else {
+      setSelectedScope(null);
+      pendingChapterRef.current = urlChapterParam;
+    }
+  }, [urlSubjectParam, urlChapterParam, subject, chapters]);
 
   // 进行中的自适应诊断状态
   const [activeState, setActiveState] = useState<DiagnosisNextStateDto | null>(null);
@@ -127,26 +155,24 @@ export function DiagnosisPanel() {
   useEffect(() => {
     if (activeState) return;
     let alive = true;
+    chaptersLoadedSubjectRef.current = null;
     setChapters([]);
     api.get('/student/kp/catalog', { query: { subject, limit: 1 } })
       .then((r) => {
         if (!alive) return;
         const list = Array.isArray(r?.data?.chapters) ? r.data.chapters : [];
+        chaptersLoadedSubjectRef.current = subject;
         setChapters(list);
 
         const targetChapter = pendingChapterRef.current;
         if (targetChapter) {
           pendingChapterRef.current = null;
-          const exact = list.find((c) => c.chapter === targetChapter || c.chapter.trim() === targetChapter);
-          if (exact) {
-            setSelectedScope({ grade: exact.grade ?? null, chapter: exact.chapter });
-          } else {
-            setSelectedScope({ grade: null, chapter: targetChapter });
-          }
+          setSelectedScope(resolveChapterScope(targetChapter, list));
         }
       })
       .catch(() => {
         if (!alive) return;
+        chaptersLoadedSubjectRef.current = subject;
         setChapters([]);
         const targetChapter = pendingChapterRef.current;
         if (targetChapter) {

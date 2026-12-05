@@ -6,15 +6,16 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { StudentKpCatalogItemDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag, useToast } from '@jingyun/ui';
-import { api, errorMessage, fetchAnimCatalog, resetAnimCatalogCache } from '../../api';
+import { errorMessage, fetchAnimCatalog, resetAnimCatalogCache } from '../../api';
 import { AnimEmbedPlayer } from '../../components/AnimEmbedPlayer';
 import {
+  formatAnimParamConstraint,
   matchNodesForAnimation,
   type AnimCatalog,
   type AnimTemplateMeta,
 } from '../../lib/animCatalog';
+import { loadFullStudioCatalog } from '../../lib/kpCatalog';
 
 const SUBJECT_TABS = ['全部', '数学', '物理', '化学'] as const;
 const MODULE_COLLAPSE_LIMIT = 10;
@@ -104,15 +105,14 @@ export function AnimationGalleryPage() {
     }
   }, [queryTemplateId, catalog, selectedId]);
 
-  // 可选拉取学科知识目录，用于「关联知识点学习台」反查跳转（失败优雅降级）
+  // 拉取全学科（数学/物理/化学）知识目录，用于「关联知识点学习台」反查跳转（失败优雅降级）
   useEffect(() => {
     let alive = true;
-    api.get('/student/kp/catalog', { query: { limit: 300 } })
+    loadFullStudioCatalog()
       .then((r) => {
         if (!alive) return;
-        const items: StudentKpCatalogItemDto[] = r.data?.items ?? [];
         setKpNodes(
-          items.map((it) => ({
+          r.items.map((it) => ({
             id: it.nodeId,
             code: it.code,
             name: it.name,
@@ -552,30 +552,30 @@ export function AnimationGalleryPage() {
                       <div>
                         <div className="mb-2 text-xs font-bold text-ink-2">参数说明</div>
                         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                          {selectedTemplate.params.map((p) => (
-                            <div
-                              key={p.key}
-                              className="rounded-md border border-line bg-bg/50 p-3 text-xs"
-                            >
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono font-bold text-primary">{p.key}</span>
-                                <span className="font-semibold text-ink">{p.label}</span>
-                                <Tag tone="gray">{p.type}</Tag>
-                                {p.optional && <Tag tone="gray">可选</Tag>}
-                              </div>
-                              {(p.min != null || p.max != null || p.options?.length) && (
-                                <div className="mt-1 font-mono text-[11px] text-ink-3">
-                                  {p.min != null || p.max != null
-                                    ? `范围：${p.min ?? '-∞'} ~ ${p.max ?? '+∞'}${p.step != null ? `（步长 ${p.step}）` : ''}`
-                                    : null}
-                                  {p.options && p.options.length > 0 ? `可选值：${p.options.join(' / ')}` : null}
+                          {selectedTemplate.params.map((p) => {
+                            const constraint = formatAnimParamConstraint(p);
+                            return (
+                              <div
+                                key={p.key}
+                                className="rounded-md border border-line bg-bg/50 p-3 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-mono font-bold text-primary">{p.key}</span>
+                                  <span className="font-semibold text-ink">{p.label}</span>
+                                  <Tag tone="gray">{p.type}</Tag>
+                                  {p.optional && <Tag tone="gray">可选</Tag>}
                                 </div>
-                              )}
-                              {p.desc && (
-                                <p className="mt-1 leading-5 text-ink-2">{p.desc}</p>
-                              )}
-                            </div>
-                          ))}
+                                {constraint && (
+                                  <div className="mt-1 font-mono text-[11px] text-ink-3">
+                                    {constraint}
+                                  </div>
+                                )}
+                                {p.desc && (
+                                  <p className="mt-1 leading-5 text-ink-2">{p.desc}</p>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}

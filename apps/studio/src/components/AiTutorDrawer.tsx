@@ -88,7 +88,13 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  const sendingRef = useRef(false);
   const lastInitialPromptRef = useRef<string | undefined>(undefined);
+
+  const contextKey = context
+    ? `${context.kpNodeId ?? ''}|${context.questionId ?? ''}|${context.title ?? ''}`
+    : '';
+  const prevContextKeyRef = useRef<string>(contextKey);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -96,13 +102,39 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
       mountedRef.current = false;
       abortRef.current?.abort();
       abortRef.current = null;
+      sendingRef.current = false;
+      lastInitialPromptRef.current = undefined;
     };
   }, []);
+
+  // 切换知识点/题目上下文时清空旧会话，防止跨题串话
+  useEffect(() => {
+    if (!contextKey) return;
+    if (prevContextKeyRef.current && prevContextKeyRef.current !== contextKey) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      sendingRef.current = false;
+      setSending(false);
+      setMessages([]);
+      setErrMsg(null);
+      setInput('');
+      lastInitialPromptRef.current = undefined;
+    }
+    prevContextKeyRef.current = contextKey;
+  }, [contextKey]);
 
   useEffect(() => {
     if (!open) {
       abortRef.current?.abort();
       abortRef.current = null;
+      sendingRef.current = false;
+      setSending(false);
+      lastInitialPromptRef.current = undefined;
+      setMessages((prev) =>
+        prev
+          .filter((m) => !(m.role === 'assistant' && m.streaming && !m.text))
+          .map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+      );
       return;
     }
     setErrMsg(null);
@@ -114,9 +146,10 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
 
   const ask = async (rawText: string) => {
     const text = rawText.trim();
-    if (!text || sending || !context) return;
+    if (!text || sendingRef.current || !context) return;
     setInput('');
     setErrMsg(null);
+    sendingRef.current = true;
     setSending(true);
     setMessages((prev) => [...prev, { role: 'user', text }, { role: 'assistant', text: '', streaming: true }]);
 
@@ -169,8 +202,11 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
         setMessages((prev) => prev.filter((m, i) => !(i === prev.length - 1 && m.role === 'assistant' && !m.text)));
       }
     } finally {
-      if (abortRef.current === ctrl) abortRef.current = null;
-      if (mountedRef.current) setSending(false);
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+        sendingRef.current = false;
+        if (mountedRef.current) setSending(false);
+      }
     }
   };
 
@@ -184,7 +220,7 @@ export function AiTutorDrawer({ open, context, onClose }: AiTutorDrawerProps) {
       lastInitialPromptRef.current = undefined;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, context?.initialPrompt]);
+  }, [open, contextKey, context?.initialPrompt]);
 
   if (!open || !context) return null;
 

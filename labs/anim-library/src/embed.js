@@ -70,7 +70,7 @@ window.addEventListener("message", e => {
   else if (m.type === "jy:skin") player.setSkin(m.skin === "board" ? "board" : "paper");
 });
 let lastH = 0;
-new ResizeObserver(() => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastH){ lastH = h; post({ type: "jy:size", height: h }); } }).observe(document.body);
+new ResizeObserver(() => { const h = Math.ceil(root.getBoundingClientRect().height); if (h > 0 && h !== lastH){ lastH = h; post({ type: "jy:size", height: h }); } }).observe(root);
 window.__embed = { show, player };
 post({ type: "jy:ready" });
 const t0 = q.get("t");

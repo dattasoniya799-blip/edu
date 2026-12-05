@@ -80,6 +80,48 @@ function isEditableNode(node: Node | null): boolean {
   return false;
 }
 
+/**
+ * 纯函数：从 DOM Selection Range 提取干净划词文本，将 KaTeX 双层 DOM（.katex-mathml + .katex-html）
+ * 还原为单份 $<TeX>$ 或剥离重复 .katex-mathml，并折叠多余空白与换行。
+ */
+export function extractCleanSelectionText(range: Range): string {
+  if (typeof document === 'undefined' || typeof range.cloneContents !== 'function') {
+    return String(range).replace(/\s+/g, ' ').trim();
+  }
+  const wrapper = document.createElement('div');
+  wrapper.appendChild(range.cloneContents());
+
+  const katexNodes = Array.from(wrapper.querySelectorAll('.katex'));
+  for (const el of katexNodes) {
+    if (!wrapper.contains(el)) continue;
+    const annotation = el.querySelector('annotation[encoding="application/x-tex"]');
+    const tex = annotation?.textContent?.trim();
+    if (tex) {
+      el.replaceWith(document.createTextNode(`$${tex}$`));
+    } else {
+      el.querySelectorAll('.katex-mathml').forEach((m) => m.remove());
+    }
+  }
+
+  // 兜底处理选区边界落在 .katex 内部时裸露出的 .katex-mathml
+  const strayMathml = Array.from(wrapper.querySelectorAll('.katex-mathml'));
+  for (const m of strayMathml) {
+    const annotation = m.querySelector('annotation[encoding="application/x-tex"]');
+    const tex = annotation?.textContent?.trim();
+    const nextSibling = m.nextElementSibling;
+    if (tex && nextSibling?.classList.contains('katex-html')) {
+      nextSibling.remove();
+      m.replaceWith(document.createTextNode(`$${tex}$`));
+    } else if (tex && !wrapper.querySelector('.katex-html')) {
+      m.replaceWith(document.createTextNode(`$${tex}$`));
+    } else {
+      m.remove();
+    }
+  }
+
+  return (wrapper.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 function getSelectionRect(range: Range): PopoverRectLike | null {
   const rect = range.getBoundingClientRect();
   if (rect && (rect.width > 0 || rect.height > 0)) {
@@ -137,16 +179,19 @@ export function TextSelectionPopover({
       return;
     }
 
-    const trimmed = sel.toString().trim();
-    if (trimmed.length < MIN_SELECTION_LENGTH || trimmed.length > MAX_SELECTION_LENGTH) {
-      setPopover(null);
-      return;
-    }
-
     let range: Range;
     try {
       range = sel.getRangeAt(0);
     } catch {
+      setPopover(null);
+      return;
+    }
+
+    const trimmed =
+      typeof range.cloneContents === 'function'
+        ? extractCleanSelectionText(range)
+        : sel.toString().replace(/\s+/g, ' ').trim();
+    if (trimmed.length < MIN_SELECTION_LENGTH || trimmed.length > MAX_SELECTION_LENGTH) {
       setPopover(null);
       return;
     }

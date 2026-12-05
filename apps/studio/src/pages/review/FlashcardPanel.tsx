@@ -5,7 +5,7 @@
  * - 每张卡支持直达 `/kp/:nodeId` 知识点学习台与「✨ 问小启」追问
  */
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type {
   AssignmentDto,
   FlashcardRating,
@@ -42,6 +42,7 @@ const RATING_OPTIONS: { rating: FlashcardRating; label: string; hint: string; cl
 ];
 
 export function FlashcardPanel() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [subject, setSubject] = useState<string>('全部');
   const [deck, setDeck] = useState<TodayFlashcardsDto | null>(null);
@@ -223,16 +224,17 @@ export function FlashcardPanel() {
               <Tag tone="primary">总分 {createdReview.totalScore}</Tag>
             </div>
             <p className="mt-1 text-xs text-ink-2">
-              系统已将今日到期的错题复考卡汇总入复考清单，可前往错题与讲义工坊进一步复盘或导出纸质清册。
+              系统已将今日到期的错题复考卡汇总入复考练习单，点击即可在工坊内直接作答并同步更新错题状态与掌握度。
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              to="/wrong"
-              className="min-h-touch inline-flex items-center rounded-[10px] border-[1.5px] border-primary bg-primary px-4 text-xs font-semibold text-card shadow-btn-sm hover:bg-primary-deep"
+            <Button
+              variant="primary"
+              className="min-h-touch !text-xs"
+              onClick={() => navigate(`/practice/${createdReview.id}`)}
             >
-              前往错题复盘 →
-            </Link>
+              立即开始复考 →
+            </Button>
             <Button className="min-h-touch !text-xs" onClick={() => setCreatedReview(null)}>
               收起
             </Button>

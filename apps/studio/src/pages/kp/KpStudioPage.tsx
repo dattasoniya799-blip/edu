@@ -40,6 +40,14 @@ import { matchAnimationsForNode, type AnimTemplateMeta } from '../../lib/animCat
 type StudioTab = 'notes' | 'lesson' | 'animations' | 'examples';
 type ExampleCheckResult = PostData<'/student/kp/{nodeId}/examples/{questionId}/check'>;
 
+const VALID_STUDIO_TABS: readonly StudioTab[] = ['notes', 'lesson', 'animations', 'examples'];
+
+function resolveStudioTab(tab: string | null): StudioTab {
+  return tab && (VALID_STUDIO_TABS as readonly string[]).includes(tab)
+    ? (tab as StudioTab)
+    : 'notes';
+}
+
 const TYPE_LABEL: Record<string, string> = {
   single: '单选题',
   multi: '多选题',
@@ -68,9 +76,9 @@ function inferNodeSubject(hub: StudentKpHubDto): string | undefined {
   if (sameSubjPrereq) return sameSubjPrereq.subject;
   if (hub.nextNodes[0]?.subject) return hub.nextNodes[0].subject;
   const code = hub.node.code.toLowerCase();
-  if (code.includes('phys') || code.includes('wl')) return '物理';
-  if (code.includes('chem') || code.includes('hx')) return '化学';
-  if (code.includes('math') || code.includes('sx')) return '数学';
+  if (code.startsWith('phy') || code.includes('phys') || code.includes('wl')) return '物理';
+  if (code.startsWith('che') || code.includes('chem') || code.includes('hx')) return '化学';
+  if (code.startsWith('mat') || code.includes('math') || code.includes('sx')) return '数学';
   return undefined;
 }
 
@@ -113,7 +121,7 @@ function ExampleSelfCheckCard({
     if (q.type === 'blank') {
       return blankTexts.some((t) => t.trim() !== '') ? { texts: blankTexts } : undefined;
     }
-    return solutionText.trim() !== '' ? { text: solutionText.trim() } : undefined;
+    return { text: solutionText.trim() || '已完成草稿推演，对照解析自评' };
   };
 
   const markDirty = () => {
@@ -127,13 +135,17 @@ function ExampleSelfCheckCard({
       setExpanded((v) => !v);
       return;
     }
+    const response = buildResponse();
+    if (!response) {
+      setCheckError('请先作答后再提交自测');
+      return;
+    }
     setChecking(true);
     setCheckError(null);
     try {
-      const response = buildResponse();
       const res = await api.post('/student/kp/{nodeId}/examples/{questionId}/check', {
         params: { nodeId, questionId: q.questionId },
-        body: response ? { response } : {},
+        body: { response },
       });
       setCheckResult(res.data);
       setDirtyAfterCheck(false);
@@ -164,6 +176,8 @@ function ExampleSelfCheckCard({
     return q.figures;
   }, [checkResult, q.figures]);
 
+  const needsAnswer = !(checkResult != null && !dirtyAfterCheck) && buildResponse() === undefined;
+
   const buttonLabel = (() => {
     if (checkResult != null && !dirtyAfterCheck) {
       return expanded ? '收起答案与解析' : '查看答案与解析';
@@ -185,12 +199,6 @@ function ExampleSelfCheckCard({
           <span className="text-xs text-ink-3">经典母题即时自测</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            className="min-h-touch !border-primary/40 !bg-primary-soft/50 !px-3 !text-xs !text-primary hover:!border-primary"
-            onClick={() => onOpenExplainer(q.questionId)}
-          >
-            🎬 看双模讲题
-          </Button>
           <Button
             className="min-h-touch !border-violet/40 !bg-violet-soft/60 !px-3 !text-xs !text-violet hover:!border-violet"
             onClick={() => onAskAi(q)}
@@ -307,16 +315,20 @@ function ExampleSelfCheckCard({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2.5">
         <Button
           variant={checkResult != null && !dirtyAfterCheck && expanded ? 'secondary' : 'primary'}
           className="min-h-touch"
+          disabled={needsAnswer}
           loading={checking}
           aria-expanded={expanded}
           onClick={() => void handleSubmitOrToggle()}
         >
           {buttonLabel}
         </Button>
+        {needsAnswer && (
+          <span className="text-xs text-ink-3">请先作答后再提交自测</span>
+        )}
       </div>
 
       {checkError && (
@@ -329,45 +341,57 @@ function ExampleSelfCheckCard({
       )}
 
       {expanded && checkResult && !dirtyAfterCheck && (
-        <TextSelectionPopover onAskSelection={(text) => onAskSelection(q, text)}>
-          <div className="mt-4 flex flex-col gap-2.5 border-t border-line pt-4">
-            {checkResult.judged && checkResult.isCorrect === true && (
-              <div className="rounded-md border border-green/40 bg-green-soft px-3.5 py-2 text-[13px] font-bold text-green">
-                ✓ 自测回答正确！
-              </div>
-            )}
-            {checkResult.judged && checkResult.isCorrect === false && (
-              <div className="rounded-md border border-red/40 bg-red-soft px-3.5 py-2 text-[13px] font-bold text-red">
-                ✗ 自测回答有误，请对照下方标准答案与解析订正，或点击「🎬 看双模讲题」拆解步骤
-              </div>
-            )}
-            {!checkResult.judged && (
-              <div className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-[13px] font-semibold text-primary">
-                请对照下方标准答案与步骤解析进行自评
-              </div>
-            )}
-
-            {revealedAnswer != null && (
-              <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
-                标准答案：<TexText src={formatCorrectAnswer(revealedAnswer)} />
-              </div>
-            )}
-
-            <QuestionFigures figures={analysisFigures} target="reference" resolveSrc={resolveFigureSrc} />
-
-            {((checkResult.analysisLatex ?? q.analysisLatex)
-              || (checkResult.analysisBriefLatex ?? q.analysisBriefLatex)
-              || (checkResult.analysisDetailLatex ?? q.analysisDetailLatex)) && (
-              <AnalysisView
-                brief={checkResult.analysisBriefLatex ?? q.analysisBriefLatex}
-                normal={checkResult.analysisLatex ?? q.analysisLatex}
-                detail={checkResult.analysisDetailLatex ?? q.analysisDetailLatex}
-              />
-            )}
-
-            <QuestionFigures figures={analysisFigures} target="analysis" resolveSrc={resolveFigureSrc} />
+        <div className="mt-4 flex flex-col gap-2.5 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              {checkResult.judged && checkResult.isCorrect === true && (
+                <div className="rounded-md border border-green/40 bg-green-soft px-3.5 py-2 text-[13px] font-bold text-green">
+                  ✓ 自测回答正确！
+                </div>
+              )}
+              {checkResult.judged && checkResult.isCorrect === false && (
+                <div className="rounded-md border border-red/40 bg-red-soft px-3.5 py-2 text-[13px] font-bold text-red">
+                  ✗ 自测回答有误，请对照下方标准答案与解析订正，或点击「🎬 看双模讲题」拆解步骤
+                </div>
+              )}
+              {!checkResult.judged && (
+                <div className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-[13px] font-semibold text-primary">
+                  请对照下方标准答案与步骤解析进行自评
+                </div>
+              )}
+            </div>
+            <Button
+              className="min-h-touch shrink-0 !border-primary/40 !bg-primary-soft/50 !px-3 !text-xs !text-primary hover:!border-primary"
+              onClick={() => onOpenExplainer(q.questionId)}
+            >
+              🎬 看双模讲题
+            </Button>
           </div>
-        </TextSelectionPopover>
+
+          <TextSelectionPopover onAskSelection={(text) => onAskSelection(q, text)}>
+            <div className="flex flex-col gap-2.5">
+              {revealedAnswer != null && (
+                <div className="rounded-md bg-green-soft px-3.5 py-2 text-[13px] font-semibold text-green">
+                  标准答案：<TexText src={formatCorrectAnswer(revealedAnswer)} />
+                </div>
+              )}
+
+              <QuestionFigures figures={analysisFigures} target="reference" resolveSrc={resolveFigureSrc} />
+
+              {((checkResult.analysisLatex ?? q.analysisLatex)
+                || (checkResult.analysisBriefLatex ?? q.analysisBriefLatex)
+                || (checkResult.analysisDetailLatex ?? q.analysisDetailLatex)) && (
+                <AnalysisView
+                  brief={checkResult.analysisBriefLatex ?? q.analysisBriefLatex}
+                  normal={checkResult.analysisLatex ?? q.analysisLatex}
+                  detail={checkResult.analysisDetailLatex ?? q.analysisDetailLatex}
+                />
+              )}
+
+              <QuestionFigures figures={analysisFigures} target="analysis" resolveSrc={resolveFigureSrc} />
+            </div>
+          </TextSelectionPopover>
+        </div>
       )}
     </article>
   );
@@ -386,11 +410,7 @@ export function KpStudioPage() {
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const [activeTab, setActiveTab] = useState<StudioTab>(
-    requestedTab && ['notes', 'lesson', 'animations', 'examples'].includes(requestedTab)
-      ? requestedTab
-      : 'notes',
-  );
+  const [activeTab, setActiveTab] = useState<StudioTab>(() => resolveStudioTab(requestedTab));
   const [quickOpen, setQuickOpen] = useState(false);
 
   // 交互动画库加载与选中状态
@@ -407,6 +427,14 @@ export function KpStudioPage() {
   // 小启抽屉 & 双模讲题弹窗
   const [tutorCtx, setTutorCtx] = useState<AiTutorContext | null>(null);
   const [explainerQuestionId, setExplainerQuestionId] = useState<number | null>(null);
+
+  // 切换知识点或 URL ?tab= 变化时，重置当前激活 Tab、PDF 导出状态与动画选择
+  useEffect(() => {
+    setActiveTab(resolveStudioTab(requestedTab));
+    setPdfResult(null);
+    setPdfError(null);
+    setSelectedAnimId(null);
+  }, [nodeId, requestedTab]);
 
   useEffect(() => {
     if (!Number.isFinite(nodeId) || nodeId <= 0) {

@@ -5,7 +5,7 @@
  * - 考前冲刺三件套：发起本范围图谱摸底 / A4·B5 考前速查讲义 PDF / 查看本学科错题清册
  * - 考前考点掌握度勾选清单（本地按账号+学科持久记忆，联动直达知识点学习台精学）
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type {
   HandoutPaperSize,
@@ -72,12 +72,24 @@ export function ExamSprintPanel({
     [catalog, subject, reportMastery],
   );
 
-  // 切换学科或目录就绪时，从 localStorage 恢复对应账号与学科的冲刺状态；首次进入默认预选薄弱章
+  const initializedScopeRef = useRef<string | null>(null);
+
+  // 1. 仅在账号或学科切换时重置展开态与 PDF 横幅，避免 /student/report 延迟到达后冲掉用户操作
   useEffect(() => {
     setChaptersExpanded(false);
     setPdfResult(null);
     setPdfError(null);
-    if (!catalog) return;
+    initializedScopeRef.current = null;
+  }, [userId, subject]);
+
+  // 2. 目录就绪或切换学科时，按账号+学科从 localStorage 恢复或首次预选薄弱章（不覆盖已初始化后的 UI 状态）
+  useEffect(() => {
+    if (!catalog) {
+      initializedScopeRef.current = null;
+      return;
+    }
+    const scopeKey = `${userId ?? 'anon'}::${subject}`;
+    if (initializedScopeRef.current === scopeKey) return;
 
     const validChapterNames = new Set(chapters.map((c) => c.chapter));
     const saved = loadSprintState(userId, subject);
@@ -91,6 +103,9 @@ export function ExamSprintPanel({
           : pickWeakChapters(chapters, 4);
       setSelectedChapters(defaults);
       setCheckedNodeIds([]);
+    }
+    if (chapters.length > 0) {
+      initializedScopeRef.current = scopeKey;
     }
   }, [userId, subject, catalog, chapters]);
 

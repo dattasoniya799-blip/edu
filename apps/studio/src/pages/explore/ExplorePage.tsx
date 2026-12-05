@@ -13,6 +13,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { AiTutorDrawer, type AiTutorContext } from '../../components/AiTutorDrawer';
 import { FEATURE_FLASHCARD_FSRS, useFeatures } from '../../features/FeaturesProvider';
 import type { AnimTemplateMeta } from '../../lib/animCatalog';
+import { loadFullStudioCatalog, resetFullStudioCatalogCache } from '../../lib/kpCatalog';
 import { ExamSprintPanel } from './ExamSprintPanel';
 
 type ReportData = GetData<'/student/report'>;
@@ -73,8 +74,8 @@ export function ExplorePage() {
   const [aiInput, setAiInput] = useState('');
   const [tutorCtx, setTutorCtx] = useState<AiTutorContext | null>(null);
 
-  // 数据源 1：知识点目录（供搜索与续学推荐）
-  const [catalog, setCatalog] = useState<StudentKpCatalogItemDto[] | null>(null);
+  // 数据源 1：全学科知识点目录（无截断覆盖数理化全部叶子考点，供搜索、续学与考前冲刺）
+  const [baseCatalog, setBaseCatalog] = useState<StudentKpCatalogItemDto[] | null>(null);
   const [catalogErr, setCatalogErr] = useState<string | null>(null);
   const [catalogReload, setCatalogReload] = useState(0);
 
@@ -95,12 +96,11 @@ export function ExplorePage() {
 
   useEffect(() => {
     let alive = true;
-    setCatalog(null);
+    setBaseCatalog(null);
     setCatalogErr(null);
-    api
-      .get('/student/kp/catalog', { query: { limit: 300 } })
+    loadFullStudioCatalog()
       .then((r) => {
-        if (alive) setCatalog(r.data.items);
+        if (alive) setBaseCatalog(r.items);
       })
       .catch((e) => {
         if (alive) setCatalogErr(errorMessage(e, '知识点目录加载失败'));
@@ -109,6 +109,11 @@ export function ExplorePage() {
       alive = false;
     };
   }, [catalogReload]);
+
+  const retryCatalog = () => {
+    resetFullStudioCatalogCache();
+    setCatalogReload((n) => n + 1);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -161,6 +166,21 @@ export function ExplorePage() {
       alive = false;
     };
   }, [reportReload]);
+
+  // 将 /student/report 的实时掌握度叠加到全学科目录
+  const catalog = useMemo<StudentKpCatalogItemDto[] | null>(() => {
+    if (!baseCatalog) return null;
+    if (!report?.mastery?.length) return baseCatalog;
+    const masteryByNodeId = new Map<number, number>();
+    for (const m of report.mastery) {
+      if (Number.isFinite(m.mastery)) masteryByNodeId.set(m.nodeId, m.mastery);
+    }
+    if (masteryByNodeId.size === 0) return baseCatalog;
+    return baseCatalog.map((it) => {
+      const m = masteryByNodeId.get(it.nodeId);
+      return m != null ? { ...it, mastery: m } : it;
+    });
+  }, [baseCatalog, report]);
 
   // 即时过滤知识点 & 232 动画
   const trimmedQuery = query.trim();
@@ -367,7 +387,7 @@ export function ExplorePage() {
           userId={me?.id}
           catalog={catalog}
           catalogErr={catalogErr}
-          onRetryCatalog={() => setCatalogReload((n) => n + 1)}
+          onRetryCatalog={retryCatalog}
           reportMastery={report?.mastery}
         />
       ) : (
@@ -485,7 +505,7 @@ export function ExplorePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (catalogErr) setCatalogReload((n) => n + 1);
+                    if (catalogErr) retryCatalog();
                     if (animErr) setAnimReload((n) => n + 1);
                   }}
                   className="font-bold underline"
@@ -763,7 +783,7 @@ export function ExplorePage() {
                     className="min-h-touch"
                     onClick={() => {
                       setReportReload((n) => n + 1);
-                      setCatalogReload((n) => n + 1);
+                      retryCatalog();
                     }}
                   >
                     重新加载

@@ -109,4 +109,102 @@ describe('AiTutorDrawer quotedSelection & follow-up chips', () => {
     expect(streamSpy).toHaveBeenCalledTimes(2);
     expect(streamSpy.mock.calls[1]?.[0].message).toBe('我试着按公式代入算一步');
   });
+
+  it('clears stale messages and input when switching to a different context', async () => {
+    vi.spyOn(apiModule, 'streamAiQa').mockImplementation(async (_body, handlers) => {
+      handlers.onDelta('二次函数顶点式可直接读出顶点坐标 $(h, k)$。');
+      handlers.onDone?.('req-ctx-1');
+    });
+
+    const ctx1: AiTutorContext = {
+      kpNodeId: 105,
+      title: '二次函数顶点式',
+      initialPrompt: '请讲讲顶点式怎么读顶点',
+    };
+
+    await act(async () => {
+      root.render(<AiTutorDrawer open context={ctx1} onClose={() => undefined} />);
+      await Promise.resolve();
+    });
+
+    expect(host.querySelectorAll('[data-role="user"]')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-role="assistant"]')).toHaveLength(1);
+
+    const inputEl = host.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(inputEl, '未发送的草稿');
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(inputEl.value).toBe('未发送的草稿');
+
+    // Switch to a different KP context
+    const ctx2: AiTutorContext = {
+      kpNodeId: 202,
+      questionId: 77,
+      title: '阿基米德原理 · 典例 1',
+    };
+    await act(async () => {
+      root.render(<AiTutorDrawer open context={ctx2} onClose={() => undefined} />);
+      await Promise.resolve();
+    });
+
+    expect(host.querySelectorAll('[data-role="user"]')).toHaveLength(0);
+    expect(host.querySelectorAll('[data-role="assistant"]')).toHaveLength(0);
+    expect(host.querySelector('[data-testid="ai-tutor-body"]')?.textContent).toContain('阿基米德原理 · 典例 1');
+    expect((host.querySelector('input') as HTMLInputElement).value).toBe('');
+  });
+
+  it('aborts in-flight stream on close and immediately delivers new initialPrompt on reopen', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const streamSpy = vi
+      .spyOn(apiModule, 'streamAiQa')
+      .mockImplementation(async (body, handlers) => {
+        signals.push(handlers.signal);
+        if (body.message === '第一个尚未完成的提问') {
+          // Simulate a still-streaming request that never finishes on its own before drawer closes
+          await new Promise<void>(() => undefined);
+          return;
+        }
+        handlers.onDelta('这是重新打开后的新回答');
+        handlers.onDone?.('req-reopen');
+      });
+
+    const ctxFirst: AiTutorContext = {
+      kpNodeId: 105,
+      title: '探索台 · 直接问小启',
+      initialPrompt: '第一个尚未完成的提问',
+    };
+
+    await act(async () => {
+      root.render(<AiTutorDrawer open context={ctxFirst} onClose={() => undefined} />);
+      await Promise.resolve();
+    });
+
+    expect(streamSpy).toHaveBeenCalledTimes(1);
+    expect(signals[0]?.aborted).toBe(false);
+
+    // Close drawer while first stream is still active
+    await act(async () => {
+      root.render(<AiTutorDrawer open={false} context={null} onClose={() => undefined} />);
+      await Promise.resolve();
+    });
+    expect(signals[0]?.aborted).toBe(true);
+
+    // Immediately reopen with a brand-new initialPrompt (even under same title)
+    const ctxSecond: AiTutorContext = {
+      kpNodeId: 105,
+      title: '探索台 · 直接问小启',
+      initialPrompt: '第二个新提问',
+    };
+    await act(async () => {
+      root.render(<AiTutorDrawer open context={ctxSecond} onClose={() => undefined} />);
+      await Promise.resolve();
+    });
+
+    expect(streamSpy).toHaveBeenCalledTimes(2);
+    expect(streamSpy.mock.calls[1]?.[0].message).toBe('第二个新提问');
+    const bodyText = host.querySelector('[data-testid="ai-tutor-body"]')?.textContent ?? '';
+    expect(bodyText).toContain('这是重新打开后的新回答');
+  });
 });

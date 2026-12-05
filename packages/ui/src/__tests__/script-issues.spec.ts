@@ -172,7 +172,7 @@ describe('inspectDualScriptIssues', () => {
     expect(custom.items.some((i) => i.code === 'overlong-narration')).toBe(true);
   });
 
-  it('检测 empty-board（error）：页面无内容块或节拍板书卡片标签与正文均为空', () => {
+  it('检测 empty-board（error）：页面无内容块或节拍板书卡片缺少标题或正文', () => {
     // 1) 页面无 blocks
     const noBlocksScript = createCleanScript();
     noBlocksScript.slides[0].blocks = [];
@@ -207,10 +207,31 @@ describe('inspectDualScriptIssues', () => {
       beatSeq: 2,
     });
 
-    // 3) 仅保留 label 或仅保留 bodyLatex 不误报
-    const labelOnlyScript = createCleanScript();
-    labelOnlyScript.slides[0].beats[1].boardCard.bodyLatex = '';
-    expect(inspectDualScriptIssues(labelOnlyScript).items).toHaveLength(0);
+    // 3) 缺少 boardCard.bodyLatex（仅保留 label）→ error，与后端 validateUnifiedScript 保持一致
+    const missingBodyScript = createCleanScript();
+    missingBodyScript.slides[0].beats[1].boardCard.bodyLatex = '   ';
+    const r3 = inspectDualScriptIssues(missingBodyScript);
+    expect(r3.ok).toBe(false);
+    expect(r3.errorCount).toBe(1);
+    expect(r3.items[0]).toMatchObject({
+      code: 'empty-board',
+      severity: 'error',
+      slideSeq: 1,
+      beatSeq: 2,
+    });
+
+    // 4) 缺少 boardCard.label（仅保留 bodyLatex）→ error
+    const missingLabelScript = createCleanScript();
+    missingLabelScript.slides[0].beats[1].boardCard.label = '';
+    const r4 = inspectDualScriptIssues(missingLabelScript);
+    expect(r4.ok).toBe(false);
+    expect(r4.errorCount).toBe(1);
+    expect(r4.items[0]).toMatchObject({
+      code: 'empty-board',
+      severity: 'error',
+      slideSeq: 1,
+      beatSeq: 2,
+    });
   });
 
   it('检测 dangling-focus（error）：focusBlockId 指向本页不存在的内容块', () => {
@@ -265,9 +286,9 @@ describe('inspectDualScriptIssues', () => {
     expect(r3.warningCount).toBe(0);
   });
 
-  it('检测 internal-id-leak（warning）：泄漏内部字段名、母版代码或 T1-T8 编号', () => {
+  it('检测 internal-id-leak（warning）：泄漏内部字段名、母版代码或上下文模板编号，不误报理化变量', () => {
     const script = createCleanScript();
-    script.slides[0].beats[0].narration = '接下来进入 T1 环节，核对 kpNodeId 与 focusBlockId。';
+    script.slides[0].beats[0].narration = '接下来进入 T1 模板环节，核对 kpNodeId 与 focusBlockId。';
     script.slides[1].beats[0].narration = '这一页使用 SPLIT_LIVE_LAB 母版做演示。';
 
     const report = inspectDualScriptIssues(script);
@@ -291,10 +312,61 @@ describe('inspectDualScriptIssues', () => {
     });
     expect(report.items[1].message).toContain('SPLIT_LIVE_LAB');
 
-    // 边界用例：T9、T10、小写 t1、LaTeX 下标 $T_1$ 不误报
-    const boundary = createCleanScript();
-    boundary.slides[0].beats[0].narration = '记录时刻 t1 与 T9、T10 号节点，绳子拉力 $T_1$ 与 $T_2$ 平衡。';
-    expect(inspectDualScriptIssues(boundary).items).toHaveLength(0);
+    // 理化变量：温度T1升高到T2、拉力T1增大，以及 T9/T10/小写 t1/LaTeX 下标均不误报（0 告警）
+    const physicsScript = createCleanScript();
+    physicsScript.slides[0].beats[0].narration =
+      '温度T1升高到T2、拉力T1增大；记录时刻 t1 与 T9、T10 号节点，绳子拉力 $T_1$ 与 $T_2$ 平衡。';
+    physicsScript.slides[0].blocks[0].bodyLatex = '气体温度T1升高到T2时压强同步增大，绳子拉力T1随之变化。';
+    physicsScript.slides[0].beats[0].boardCard.bodyLatex = '温度T1升高到T2，拉力T1增大';
+    const physicsReport = inspectDualScriptIssues(physicsScript);
+    expect(physicsReport.warningCount).toBe(0);
+    expect(physicsReport.items).toHaveLength(0);
+
+    // 上下文模板词「按 T3 模板讲」准确告警
+    const tplContextScript = createCleanScript();
+    tplContextScript.slides[0].beats[0].narration = '这一步按 T3 模板讲清楚受力分析。';
+    const tplReport = inspectDualScriptIssues(tplContextScript);
+    expect(tplReport.ok).toBe(true);
+    expect(tplReport.warningCount).toBe(1);
+    expect(tplReport.items[0]).toMatchObject({
+      code: 'internal-id-leak',
+      severity: 'warning',
+      slideSeq: 1,
+      beatSeq: 1,
+    });
+    expect(tplReport.items[0].message).toContain('T3 模板');
+
+    // 扫描 blocks[].bodyLatex、boardCard.label 与 boardCard.bodyLatex 内部标识泄漏
+    const extendedScanScript = createCleanScript();
+    extendedScanScript.slides[0].blocks[0].bodyLatex = '这里误写入了 focusBlockId 与 模板: T4。';
+    extendedScanScript.slides[0].beats[1].boardCard.label = 'T2 母版要点';
+    extendedScanScript.slides[1].beats[0].boardCard.bodyLatex = '直接输出 boardCard 结构';
+    const extendedReport = inspectDualScriptIssues(extendedScanScript);
+    expect(extendedReport.ok).toBe(true);
+    expect(extendedReport.errorCount).toBe(0);
+    expect(extendedReport.warningCount).toBe(3);
+    expect(extendedReport.items[0]).toMatchObject({
+      code: 'internal-id-leak',
+      severity: 'warning',
+      slideSeq: 1,
+    });
+    expect(extendedReport.items[0].beatSeq).toBeUndefined();
+    expect(extendedReport.items[0].message).toContain('focusBlockId');
+    expect(extendedReport.items[0].message).toContain('模板: T4');
+    expect(extendedReport.items[1]).toMatchObject({
+      code: 'internal-id-leak',
+      severity: 'warning',
+      slideSeq: 1,
+      beatSeq: 2,
+    });
+    expect(extendedReport.items[1].message).toContain('T2 母版');
+    expect(extendedReport.items[2]).toMatchObject({
+      code: 'internal-id-leak',
+      severity: 'warning',
+      slideSeq: 2,
+      beatSeq: 1,
+    });
+    expect(extendedReport.items[2].message).toContain('boardCard');
   });
 
   it('同时汇总多项错误与建议并准确统计 errorCount / warningCount / ok', () => {

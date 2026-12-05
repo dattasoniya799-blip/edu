@@ -6,9 +6,12 @@
  */
 import {
   colors,
+  type AnswerDto,
   type AnswerResponse,
   type AssignmentDto,
+  type AttemptDto,
   type AttemptQuestionView,
+  type AttemptStatus,
   type CheckKpExampleResultDto,
   type DiagnosisNextStateDto,
   type DiagnosisNodeStateDto,
@@ -1073,6 +1076,26 @@ const CURATED_EXAMPLES: RawExample[] = [
   },
 ];
 
+const EXTRA_PRACTICE_QUESTIONS: RawExample[] = [
+  {
+    seq: 1,
+    questionId: 17,
+    nodeId: 105,
+    subject: '数学',
+    kpCode: 'MATH-22-1',
+    kpName: '二次函数的平移与顶点式',
+    score: 5,
+    type: 'blank',
+    stemLatex: '抛物线 $y = -2(x + 1)^2 + 4$ 的对称轴是直线 ________，最大值为 ________。',
+    allFigures: [],
+    options: [],
+    expectedAnswer: { texts: ['x=-1', '4'] },
+    analysisBriefLatex: '括内反号取 $h=-1$，开口向下最大值为 $k=4$。',
+    analysisLatex: '由顶点式得 $h = -1, k = 4$，故对称轴为 $x = -1$，最大值为 $4$。',
+    analysisDetailLatex: '**详细解析**\n1. 将 $(x+1)$ 写作 $[x-(-1)]$，得 $h=-1$。\n2. $a=-2<0$ 开口向下，顶点纵坐标 $4$ 即最大值。',
+  },
+];
+
 function examplesForNode(nodeId: number): RawExample[] {
   const direct = CURATED_EXAMPLES.filter((e) => e.nodeId === nodeId);
   if (direct.length > 0) return direct;
@@ -1428,6 +1451,7 @@ function bandForProb(prob: number): DiagnosisNodeStateDto['band'] {
 function normalizeBlank(s: string): string {
   return s
     .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/(?<!\\)\$+/g, '')
     .replace(/　/g, '')
     .replace(/\s+/g, '');
 }
@@ -1566,13 +1590,36 @@ export class StudioMockError extends Error {
   }
 }
 
+interface StoredAssignment {
+  dto: AssignmentDto;
+  questionIds: number[];
+}
+
+interface StoredAttempt {
+  id: number;
+  assignmentId: number;
+  status: AttemptStatus;
+  attemptNo: number;
+  startedAt: string;
+  submittedAt: string | null;
+  score: number | null;
+  objectiveScore: number | null;
+  subjectiveScore: number | null;
+  questionIds: number[];
+  answers: AnswerDto[];
+}
+
 interface StudioMockState {
   wrongBook: StudioWrongBookItem[];
   reviewCards: StoredReviewCard[];
   diagnosisSessions: StoredDiagnosisSession[];
+  checkedExampleIds: number[];
+  assignments: StoredAssignment[];
+  attempts: StoredAttempt[];
   nextAssignmentId: number;
   nextPaperId: number;
   nextDiagnosisId: number;
+  nextAttemptId: number;
 }
 
 const STORAGE_KEY = 'jingyun-studio-mock-state-v1';
@@ -1609,9 +1656,13 @@ function createInitialState(): StudioMockState {
         lastFeedback: null,
       },
     ],
+    checkedExampleIds: [],
+    assignments: [],
+    attempts: [],
     nextAssignmentId: 800,
     nextPaperId: 800,
     nextDiagnosisId: 902,
+    nextAttemptId: 9000,
   };
 }
 
@@ -1626,9 +1677,13 @@ function loadState(): StudioMockState {
       wrongBook: parsed.wrongBook ?? seed.wrongBook,
       reviewCards: parsed.reviewCards ?? seed.reviewCards,
       diagnosisSessions: parsed.diagnosisSessions ?? seed.diagnosisSessions,
+      checkedExampleIds: parsed.checkedExampleIds ?? seed.checkedExampleIds,
+      assignments: parsed.assignments ?? seed.assignments,
+      attempts: parsed.attempts ?? seed.attempts,
       nextAssignmentId: parsed.nextAssignmentId ?? seed.nextAssignmentId,
       nextPaperId: parsed.nextPaperId ?? seed.nextPaperId,
       nextDiagnosisId: parsed.nextDiagnosisId ?? seed.nextDiagnosisId,
+      nextAttemptId: parsed.nextAttemptId ?? seed.nextAttemptId,
     };
   } catch {
     return createInitialState();
@@ -1789,6 +1844,30 @@ export function getStudentKpHub(nodeId: number, preview = false): StudentKpHubDt
   };
 }
 
+function hasValidExampleResponse(resp: unknown): resp is AnswerResponse {
+  if (!resp || typeof resp !== 'object' || Array.isArray(resp)) return false;
+  const r = resp as Record<string, unknown>;
+  if (Object.keys(r).length === 0) return false;
+  if ('choice' in r) return typeof r.choice === 'string' && r.choice.trim().length > 0;
+  if ('choices' in r) {
+    return (
+      Array.isArray(r.choices)
+      && r.choices.length > 0
+      && r.choices.every((c) => typeof c === 'string' && c.trim().length > 0)
+    );
+  }
+  if ('texts' in r) {
+    return (
+      Array.isArray(r.texts)
+      && r.texts.length > 0
+      && r.texts.some((t) => typeof t === 'string' && t.trim().length > 0)
+    );
+  }
+  if ('text' in r) return typeof r.text === 'string' && r.text.trim().length > 0;
+  if ('photoOssKey' in r) return typeof r.photoOssKey === 'string' && r.photoOssKey.trim().length > 0;
+  return false;
+}
+
 export function checkStudentKpExample(
   nodeId: number,
   questionId: number,
@@ -1798,12 +1877,22 @@ export function checkStudentKpExample(
   const ex = examplesForNode(nodeId).find((item) => item.questionId === questionId);
   if (!ex) throw new StudioMockError(4040, '典例题目不存在', 404);
 
+  if (!hasValidExampleResponse(response)) {
+    throw new StudioMockError(4000, '请先提交作答再核对答案', 400);
+  }
+
   let judged = false;
   let isCorrect: boolean | null = null;
-  if (response && ex.type !== 'solution') {
+  if (ex.type !== 'solution') {
     judged = true;
     isCorrect = judgeAnswer(ex.type, ex.expectedAnswer, response);
   }
+
+  if (!state.checkedExampleIds.includes(ex.questionId)) {
+    state.checkedExampleIds.push(ex.questionId);
+    persist();
+  }
+
   return {
     questionId: ex.questionId,
     judged,
@@ -1819,6 +1908,17 @@ export function checkStudentKpExample(
 }
 
 export function getQuestionExplainer(questionId: number): QuestionExplainerDto | null {
+  const inWrongBook = state.wrongBook.some((w) => w.questionId === questionId);
+  const inSubmittedAttempt = state.attempts.some(
+    (a) =>
+      (a.status === 'submitted' || a.status === 'graded')
+      && (a.questionIds.includes(questionId) || a.answers.some((ans) => ans.questionId === questionId)),
+  );
+  const checkedViaExample = state.checkedExampleIds.includes(questionId);
+  if (!inWrongBook && !inSubmittedAttempt && !checkedViaExample) {
+    throw new StudioMockError(4030, '请先完成自测或提交作业后再查看题目讲解', 403);
+  }
+
   // qid 17 演示暂未生成双模讲解的优雅降级态
   if (questionId === 17) return null;
 
@@ -2141,8 +2241,315 @@ export function createFlashcardReviewAssignment(subject?: string): AssignmentDto
     questionCount: qids.length,
     totalScore: qids.length * 5,
   };
+  state.assignments.push({ dto: asg, questionIds: qids });
   persist();
   return asg;
+}
+
+// ---------- 站内重练与复考作答（assignments / attempts） ----------
+function resolvePracticeQuestion(questionId: number): RawExample {
+  const curated = CURATED_EXAMPLES.find((e) => e.questionId === questionId);
+  if (curated) return curated;
+  const extra = EXTRA_PRACTICE_QUESTIONS.find((e) => e.questionId === questionId);
+  if (extra) return extra;
+
+  for (const bank of Object.values(DIAGNOSIS_BANKS)) {
+    const dq = bank.questions.find((q) => q.questionId === questionId);
+    if (dq) {
+      return {
+        seq: dq.seq,
+        questionId: dq.questionId,
+        nodeId: dq.kpNodeId,
+        subject: bank.subject,
+        kpCode: dq.kpCode,
+        kpName: dq.kpName,
+        score: dq.score,
+        type: dq.type,
+        stemLatex: dq.stemLatex,
+        allFigures: dq.figures,
+        options: dq.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+        expectedAnswer: dq.expectedAnswer,
+        analysisBriefLatex: `围绕「${dq.kpName}」核心公式与性质核对求解。`,
+        analysisLatex: `围绕「${dq.kpName}」逐步化简求解并检验边界条件。`,
+        analysisDetailLatex: `**详细解析**\n1. 定位核心考点：${dq.kpName}。\n2. 按步骤代入已知条件计算并回代核验。`,
+      };
+    }
+  }
+
+  if (questionId > 1000 && nodeById.has(questionId - 1000)) {
+    const dyn = examplesForNode(questionId - 1000).find((e) => e.questionId === questionId);
+    if (dyn) return dyn;
+  }
+
+  const wrong = state.wrongBook.find((w) => w.questionId === questionId);
+  if (wrong) {
+    return {
+      seq: 1,
+      questionId: wrong.questionId,
+      nodeId: 101,
+      subject: wrong.subject,
+      kpCode: 'STUDIO-Q',
+      kpName: wrong.errorTags[0] ?? wrong.subject,
+      score: 5,
+      type: wrong.type,
+      stemLatex: wrong.stemLatex,
+      allFigures: wrong.figures ?? [],
+      options: wrong.type === 'single' || wrong.type === 'multi'
+        ? [
+            { label: 'A', contentLatex: '选项 A' },
+            { label: 'B', contentLatex: '选项 B' },
+            { label: 'C', contentLatex: '选项 C' },
+            { label: 'D', contentLatex: '选项 D' },
+          ]
+        : [],
+      expectedAnswer: wrong.type === 'blank'
+        ? { texts: ['答案'] }
+        : wrong.type === 'solution'
+          ? { referenceLatex: wrong.analysisLatex ?? '参考解答' }
+          : wrong.type === 'multi'
+            ? { choices: ['A', 'B'] }
+            : { choice: 'B' },
+      analysisBriefLatex: wrong.analysisBriefLatex ?? '紧扣核心条件化简求解。',
+      analysisLatex: wrong.analysisLatex ?? '按步骤代入核心公式求解并回代验证。',
+      analysisDetailLatex: wrong.analysisDetailLatex ?? (wrong.analysisLatex ?? '按步骤代入核心公式求解并回代验证。'),
+    };
+  }
+
+  return CURATED_EXAMPLES[0];
+}
+
+function formatExpectedAnswerText(
+  type: AttemptQuestionView['type'],
+  expected: QuestionAnswer,
+): string {
+  if (type === 'single' && 'choice' in expected) return expected.choice;
+  if (type === 'multi' && 'choices' in expected) return [...expected.choices].sort().join(',');
+  if (type === 'blank' && 'texts' in expected) return expected.texts.join('; ');
+  if ('referenceLatex' in expected) return expected.referenceLatex;
+  return '';
+}
+
+function toAttemptDto(at: StoredAttempt): AttemptDto {
+  const byQid = new Map(at.answers.map((a) => [a.questionId, a]));
+  const attemptRevealed = at.status === 'submitted' || at.status === 'graded';
+
+  const answers: AnswerDto[] = at.questionIds.map((qid) => {
+    const saved = byQid.get(qid);
+    if (!saved) {
+      return { questionId: qid, response: null, isCorrect: null, score: null, flagged: false };
+    }
+    return { ...saved };
+  });
+
+  const questions: AttemptQuestionView[] = at.questionIds.map((qid, idx) => {
+    const raw = resolvePracticeQuestion(qid);
+    const saved = byQid.get(qid);
+    const revealed = attemptRevealed || saved?.isCorrect != null;
+    const figures = attemptRevealed
+      ? raw.allFigures.map((f) => ({ ...f }))
+      : raw.allFigures
+          .filter((f) => f.anchor?.target !== 'analysis' && f.anchor?.target !== 'reference')
+          .map((f) => ({ ...f }));
+    return {
+      seq: idx + 1,
+      questionId: raw.questionId,
+      score: raw.score,
+      type: raw.type,
+      stemLatex: raw.stemLatex,
+      figures,
+      options: raw.options.map((o) => ({ label: o.label, contentLatex: o.contentLatex })),
+      correctAnswer: revealed ? raw.expectedAnswer : null,
+      analysisLatex: revealed ? raw.analysisLatex : null,
+      analysisBriefLatex: revealed ? raw.analysisBriefLatex : undefined,
+      analysisDetailLatex: revealed ? raw.analysisDetailLatex : undefined,
+    };
+  });
+
+  return {
+    id: at.id,
+    assignmentId: at.assignmentId,
+    status: at.status,
+    attemptNo: at.attemptNo,
+    startedAt: at.startedAt,
+    submittedAt: at.submittedAt,
+    score: at.score,
+    objectiveScore: at.objectiveScore,
+    subjectiveScore: at.subjectiveScore,
+    answers,
+    questions,
+  };
+}
+
+export function listStudentAssignments(status?: string): AssignmentDto[] {
+  const filter = status === 'done' || status === 'all' ? status : 'pending';
+  const result: AssignmentDto[] = [];
+  for (const stored of state.assignments) {
+    const related = state.attempts
+      .filter((a) => a.assignmentId === stored.dto.id)
+      .sort((a, b) => b.attemptNo - a.attemptNo);
+    const latest = related[0] ?? null;
+    const isDone = latest != null && (latest.status === 'submitted' || latest.status === 'graded');
+    if (filter === 'pending' && isDone) continue;
+    if (filter === 'done' && !isDone) continue;
+    result.push({
+      ...stored.dto,
+      myAttempt: latest
+        ? { attemptId: latest.id, status: latest.status, score: latest.score }
+        : null,
+    });
+  }
+  return result.sort((a, b) => b.id - a.id);
+}
+
+export function startStudentAttempt(assignmentId: number): AttemptDto {
+  const stored = state.assignments.find((a) => a.dto.id === assignmentId);
+  if (!stored) throw new StudioMockError(4040, '作业不存在', 404);
+
+  const inProgress = state.attempts
+    .filter((a) => a.assignmentId === assignmentId && a.status === 'in_progress')
+    .sort((a, b) => b.attemptNo - a.attemptNo)[0];
+  if (inProgress) return toAttemptDto(inProgress);
+
+  if (stored.dto.kind === 'homework' || stored.dto.kind === 'in_class') {
+    const done = state.attempts.find(
+      (a) => a.assignmentId === assignmentId && (a.status === 'submitted' || a.status === 'graded'),
+    );
+    if (done) throw new StudioMockError(4502, '该作业已完成,不可重复作答', 409);
+  }
+
+  const lastNo = state.attempts
+    .filter((a) => a.assignmentId === assignmentId)
+    .reduce((max, a) => Math.max(max, a.attemptNo), 0);
+
+  const created: StoredAttempt = {
+    id: state.nextAttemptId++,
+    assignmentId,
+    status: 'in_progress',
+    attemptNo: lastNo + 1,
+    startedAt: new Date().toISOString(),
+    submittedAt: null,
+    score: null,
+    objectiveScore: null,
+    subjectiveScore: null,
+    questionIds: [...stored.questionIds],
+    answers: [],
+  };
+  state.attempts.push(created);
+  persist();
+  return toAttemptDto(created);
+}
+
+export function getStudentAttempt(attemptId: number): AttemptDto {
+  const at = state.attempts.find((a) => a.id === attemptId);
+  if (!at) throw new StudioMockError(4040, '作答不存在', 404);
+  return toAttemptDto(at);
+}
+
+export function submitStudentAttemptAnswer(
+  attemptId: number,
+  questionId: number,
+  body: { response?: AnswerResponse; timeSpentSec?: number; flagged?: boolean },
+): { judged: boolean; isCorrect: boolean | null; correctAnswer: string | null; analysisLatex: string | null } {
+  const at = state.attempts.find((a) => a.id === attemptId);
+  if (!at) throw new StudioMockError(4040, '作答不存在', 404);
+  if (at.status !== 'in_progress') throw new StudioMockError(4502, '已交卷,不能继续作答', 409);
+  if (!at.questionIds.includes(questionId)) throw new StudioMockError(4040, '题目不在本卷中', 404);
+
+  const priorIdx = at.answers.findIndex((a) => a.questionId === questionId);
+  if (priorIdx !== -1 && at.answers[priorIdx].isCorrect != null) {
+    throw new StudioMockError(4502, '该题已完成判定,不能再次作答', 409);
+  }
+
+  if (!hasValidExampleResponse(body?.response)) {
+    throw new StudioMockError(4000, '请提供有效的作答内容', 400);
+  }
+  const response = body.response;
+  const q = resolvePracticeQuestion(questionId);
+  const flagged = body.flagged ?? (priorIdx !== -1 ? at.answers[priorIdx].flagged : false);
+
+  if (q.type === 'solution') {
+    const nextAns: AnswerDto = {
+      questionId,
+      response,
+      isCorrect: null,
+      score: null,
+      flagged,
+    };
+    if (priorIdx !== -1) at.answers[priorIdx] = nextAns;
+    else at.answers.push(nextAns);
+    persist();
+    return { judged: false, isCorrect: null, correctAnswer: null, analysisLatex: null };
+  }
+
+  const isCorrect = judgeAnswer(q.type, q.expectedAnswer, response);
+  const score = isCorrect ? q.score : 0;
+  const nextAns: AnswerDto = {
+    questionId,
+    response,
+    isCorrect,
+    score,
+    flagged,
+  };
+  if (priorIdx !== -1) at.answers[priorIdx] = nextAns;
+  else at.answers.push(nextAns);
+  persist();
+  return {
+    judged: true,
+    isCorrect,
+    correctAnswer: isCorrect ? null : formatExpectedAnswerText(q.type, q.expectedAnswer),
+    analysisLatex: isCorrect ? null : q.analysisLatex,
+  };
+}
+
+export function submitStudentAttempt(attemptId: number): AttemptDto {
+  const at = state.attempts.find((a) => a.id === attemptId);
+  if (!at) throw new StudioMockError(4040, '作答不存在', 404);
+  if (at.status !== 'in_progress') throw new StudioMockError(4502, '请勿重复交卷', 409);
+
+  const objectiveScore = at.answers.reduce(
+    (sum, a) => sum + (a.isCorrect != null ? (a.score ?? 0) : 0),
+    0,
+  );
+  const hasSolution = at.questionIds.some((qid) => resolvePracticeQuestion(qid).type === 'solution');
+
+  at.submittedAt = new Date().toISOString();
+  at.objectiveScore = objectiveScore;
+  if (hasSolution) {
+    at.status = 'submitted';
+    at.score = null;
+    at.subjectiveScore = null;
+  } else {
+    at.status = 'graded';
+    at.score = objectiveScore;
+    at.subjectiveScore = 0;
+  }
+
+  // 错题重练/复考交卷后同步错题本订正计数（连续做对 2 次自动移出）
+  const storedAsg = state.assignments.find((a) => a.dto.id === at.assignmentId);
+  if (
+    storedAsg
+    && (storedAsg.dto.kind === 'wrong_redo'
+      || storedAsg.dto.kind === 'review'
+      || storedAsg.dto.kind === 'correction')
+  ) {
+    for (const ans of at.answers) {
+      const entry = state.wrongBook.find((w) => w.questionId === ans.questionId);
+      if (!entry) continue;
+      if (ans.isCorrect === true && entry.status === 'open') {
+        entry.correctRedoCount += 1;
+        if (entry.correctRedoCount >= 2) {
+          entry.status = 'cleared';
+        }
+      } else if (ans.isCorrect === false) {
+        entry.wrongCount += 1;
+        entry.status = 'open';
+        entry.correctRedoCount = 0;
+      }
+    }
+  }
+
+  persist();
+  return toAttemptDto(at);
 }
 
 // ---------- 错题本与学习报告 ----------
@@ -2185,6 +2592,7 @@ export function redoWrongItem(wrongId: number): AssignmentDto {
     questionCount: 1,
     totalScore: 5,
   };
+  state.assignments.push({ dto: asg, questionIds: [item.questionId] });
   persist();
   return asg;
 }
@@ -2205,6 +2613,7 @@ export function redoAllWrongItems(): AssignmentDto {
     questionCount: open.length,
     totalScore: open.length * 5,
   };
+  state.assignments.push({ dto: asg, questionIds: open.map((w) => w.questionId) });
   persist();
   return asg;
 }

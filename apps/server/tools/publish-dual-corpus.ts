@@ -17,6 +17,7 @@ import type {
   QuestionType,
   RubricStep,
 } from '@jingyun/contracts';
+import { stripAnalysisFigures } from '../src/lecture/in-flight-homework.util';
 import {
   LectureScriptBuilder,
   validateUnifiedScript,
@@ -396,7 +397,7 @@ async function main() {
           subject: q.subject,
           chapter: q.chapter,
           stemLatex: q.stem_latex,
-          figures: Array.isArray(q.figures) ? q.figures : [],
+          figures: stripAnalysisFigures(q.figures),
           options: optionsByQ.get(q.id) ?? [],
           answer: q.answer,
           rubric: Array.isArray(q.rubric) ? q.rubric : [],
