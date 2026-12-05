@@ -4,13 +4,13 @@
  *    → 校验 degraded: false / downloadUrl / ossKey / pageCount >= 1 / qrAnchorCode，并真实 GET /storage/* 下载流校验 %PDF- 与 MIME
  * 2. S-6 教师红字详案 ossKey (handout_teacher/...) 防学生续签：
  *    → 教师换签 /uploads/view-url 返回 200；同机构学生换签返回 403
- * 3. 学生导出本人的 diagnosis_report 与 student_wrong_booklet
- *    → 均成功返回 degraded: false 的可下载真实 %PDF- 文件（错题本含订正页+答案页 pageCount >= 2）
+ * 3. 学生导出本人的 diagnosis_report、student_wrong_booklet 与自选 kpNodeIds 的 lesson_student_blank 速查讲义
+ *    → 均成功返回 degraded: false 的可下载真实 %PDF- 文件（错题本含订正页+答案页 pageCount >= 2；自选知识点速查讲义自动排除该生在途作业题防泄露）
  * 4. S-4 师生授课关系与角色越权门禁：
- *    - 未登录 → 401；学生导出讲义 → 403；参数缺失 → 400
+ *    - 未登录 → 401；学生导出试卷讲义（paperId）、无 kpNodeIds 讲义或教师详案（lesson_teacher_key）→ 403；教师参数缺失 → 400
  *    - 非本班同机构教师导出学生 diagnosis_report / student_wrong_booklet → 404
  *    - 本机构 admin 导出任意学生报告/错题本 → 200
- *    - 跨生 / 跨租户访问 → 全部 404
+ *    - 跨生 / 跨租户访问（含跨租户学生查 org1 kpNodeIds）→ 全部 404
  * 5. D-8 单题级局部降级：极端非法 LaTeX 题目仅单题局部切换为安全文本块，返回 degraded: true 与 degradedQuestionIds
  */
 import { INestApplication } from '@nestjs/common';
@@ -47,6 +47,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
   let t1Id: bigint;
   let s1Id: bigint;
   let s2Id: bigint;
+  let mathGraphId: bigint;
   let kpNode1Id: number;
   let kpNode2Id: number;
   let q1Id: number;
@@ -215,6 +216,7 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
         subject: '数学',
       },
     });
+    mathGraphId = mathGraph.id;
 
     const node1 = await raw.kpNode.create({
       data: {
@@ -736,24 +738,167 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
     await downloadAndAssertPdf(data.downloadUrl);
   });
 
-  // ================= 4. 角色、S-4 非本班教师、跨生与跨租户门禁 =================
+  // ================= 4. 学生自选知识点速查讲义（含在途作业防作弊）与角色/跨生/跨租户门禁 =================
 
-  it('角色越权门禁：未登录 → 401；学生导出教师/学生讲义 → 403；参数缺失 → 400', async () => {
+  it('学生自选本机构 kpNodeIds 导出 lesson_student_blank → 200 可下载 %PDF-，且自动排除在途未完结作业题', async () => {
+    const res = await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s1Token))
+      .send({
+        kind: 'lesson_student_blank',
+        kpNodeIds: [kpNode1Id, kpNode2Id],
+        paperSize: 'A4',
+      })
+      .expect(200);
+    const data = res.body.data as HandoutPdfResultDto;
+    expect(data.kind).toBe('lesson_student_blank');
+    expect(data.paperSize).toBe('A4');
+    expect(data.degraded).toBe(false);
+    expect(data.degradedQuestionIds).toEqual([]);
+    expect(data.pageCount).toBeGreaterThanOrEqual(1);
+    expect(data.ossKey).toMatch(
+      new RegExp(`^resource/${Number(org1Id)}/handouts/[a-f0-9]+\\.pdf$`),
+    );
+    expect(data.qrAnchorCode).toMatch(/^JY-H1-KP-/);
+    await downloadAndAssertPdf(data.downloadUrl);
+
+    // 构造专属知识点 + 带题干图片的例题，并将其挂入 s1 的在途未完结 homework 作业中
+    const inFlightNode = await raw.kpNode.create({
+      data: {
+        orgId: org1Id,
+        graphId: mathGraphId,
+        code: 'S4-MATH-INFLIGHT',
+        name: '二次函数顶点式速查专题',
+        level: 3,
+        category: '知识点',
+        grade: '九上',
+        chapter: '二次函数',
+        summary: '顶点式：$y = a(x-h)^2 + k$，顶点坐标为 $(h, k)$。',
+        content: '对称轴：$x = h$\n开口方向：由 $a$ 的正负决定。',
+      },
+    });
+    const inFlightQ = await raw.question.create({
+      data: {
+        orgId: org1Id,
+        ownerId: t1Id,
+        type: 'single',
+        stage: '初中',
+        subject: '数学',
+        stemLatex: '在途作业防泄露测试题：抛物线 $y = (x-2)^2 + 3$ 的顶点坐标为（  ）',
+        figures: [
+          {
+            ossKey: `question_figure/${Number(org1Id)}/kb53/math_p182_g1.jpg`,
+            position: 0,
+            anchor: { target: 'stem' },
+          },
+        ],
+        answer: { choice: 'A' },
+        options: {
+          create: [
+            { orgId: org1Id, label: 'A', contentLatex: '$(2, 3)$', isCorrect: true },
+            { orgId: org1Id, label: 'B', contentLatex: '$(-2, 3)$', isCorrect: false },
+          ],
+        },
+        status: 'published',
+      },
+    });
+    await raw.questionTag.create({
+      data: { orgId: org1Id, questionId: inFlightQ.id, nodeId: inFlightNode.id },
+    });
+    const inFlightPaper = await raw.paper.create({
+      data: {
+        orgId: org1Id,
+        creatorId: t1Id,
+        name: 'Stage4 · 在途作业防泄露校验卷',
+        type: 'homework',
+        totalScore: 5,
+        status: 'published',
+      },
+    });
+    await raw.paperQuestion.create({
+      data: { orgId: org1Id, paperId: inFlightPaper.id, questionId: inFlightQ.id, seq: 1, score: 5 },
+    });
+    await raw.assignment.create({
+      data: {
+        orgId: org1Id,
+        paperId: inFlightPaper.id,
+        teacherId: t1Id,
+        kind: 'homework',
+        target: { studentIds: [Number(s1Id)] },
+      },
+    });
+
+    // s1 处于该作业在途未完结态：导出该 KP 速查讲义成功，但 inFlightQ 及其配图已被排除，PDF 不含 /Subtype /Image
+    const s1InFlightRes = await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s1Token))
+      .send({
+        kind: 'lesson_student_blank',
+        kpNodeIds: [Number(inFlightNode.id)],
+        paperSize: 'A4',
+      })
+      .expect(200);
+    const s1InFlightData = s1InFlightRes.body.data as HandoutPdfResultDto;
+    expect(s1InFlightData.kind).toBe('lesson_student_blank');
+    expect(s1InFlightData.degraded).toBe(false);
+    expect(s1InFlightData.pageCount).toBeGreaterThanOrEqual(1);
+    const s1InFlightBuf = await downloadAndAssertPdf(s1InFlightData.downloadUrl);
+    expect(s1InFlightBuf.toString('latin1')).not.toContain('/Subtype /Image');
+
+    // 同机构未布置该作业的 s2 导出同一 KP 速查讲义：inFlightQ 正常保留，PDF 内联含 /Subtype /Image
+    const s2InFlightRes = await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s2Token))
+      .send({
+        kind: 'lesson_student_blank',
+        kpNodeIds: [Number(inFlightNode.id)],
+        paperSize: 'A4',
+      })
+      .expect(200);
+    const s2InFlightData = s2InFlightRes.body.data as HandoutPdfResultDto;
+    expect(s2InFlightData.kind).toBe('lesson_student_blank');
+    expect(s2InFlightData.degraded).toBe(false);
+    const s2InFlightBuf = await downloadAndAssertPdf(s2InFlightData.downloadUrl);
+    expect(s2InFlightBuf.toString('latin1')).toContain('/Subtype /Image');
+  });
+
+  it('角色越权门禁：未登录 → 401；学生导出试卷讲义/无知识点讲义/教师详案 → 403；教师参数缺失 → 400', async () => {
     await request(http)
       .post('/api/v1/handouts/pdf')
       .send({ kind: 'student_wrong_booklet' })
       .expect(401);
 
+    // 学生不可用 paperId 导出 lesson_student_blank（单传或与 kpNodeIds 混传均 403）
     await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(s1Token))
-      .send({ kind: 'lesson_student_blank', kpNodeIds: [kpNode1Id] })
+      .send({ kind: 'lesson_student_blank', paperId: paper1Id })
       .expect(403);
 
     await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(s1Token))
+      .send({ kind: 'lesson_student_blank', kpNodeIds: [kpNode1Id], paperId: paper1Id })
+      .expect(403);
+
+    // 学生不传 kpNodeIds 导出 lesson_student_blank → 403
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s1Token))
+      .send({ kind: 'lesson_student_blank' })
+      .expect(403);
+
+    // 学生严禁导出 lesson_teacher_key（无论传 paperId 还是 kpNodeIds 均 403）
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s1Token))
       .send({ kind: 'lesson_teacher_key', paperId: paper1Id })
+      .expect(403);
+
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(s1Token))
+      .send({ kind: 'lesson_teacher_key', kpNodeIds: [kpNode1Id] })
       .expect(403);
 
     // 缺少必填条件 → 400
@@ -835,7 +980,13 @@ describe('Stage 4 · C-5 Typst 出版级讲义与二维码错题本 PDF 引擎',
       .send({ kind: 'student_wrong_booklet', studentId: Number(s1Id) })
       .expect(404);
 
-    // 机构 2 学生跨租户访问机构 1 诊断会话与学生错题本 → 404
+    // 机构 2 学生跨租户访问机构 1 知识点速查讲义、诊断会话与学生错题本 → 404
+    await request(http)
+      .post('/api/v1/handouts/pdf')
+      .set(auth(sOrg2Token))
+      .send({ kind: 'lesson_student_blank', kpNodeIds: [kpNode1Id] })
+      .expect(404);
+
     await request(http)
       .post('/api/v1/handouts/pdf')
       .set(auth(sOrg2Token))

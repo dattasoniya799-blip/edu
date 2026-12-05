@@ -46,7 +46,7 @@ function ResourceView({ res }: { res: NonNullable<CoursewarePageView['resource']
     default:
       return (
         <EmptyState
-          icon="▣" text={res.name} hint="PPT 无法在平板内嵌播放,可下载或在新窗口打开" className="py-6"
+          icon="▣" text={res.name} hint="当前格式不支持网页内嵌播放,可下载或在新窗口打开" className="py-6"
           action={<a className="min-h-touch inline-flex items-center rounded-pill bg-primary px-4 text-[13px] font-semibold text-card" href={res.url} target="_blank" rel="noopener noreferrer">打开课件</a>}
         />
       );

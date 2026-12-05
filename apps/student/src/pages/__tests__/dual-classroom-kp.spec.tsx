@@ -87,6 +87,7 @@ describe('知识库目录 KpCatalogPage (/kp)', () => {
     expect(host.textContent).toContain('阿基米德原理');
     expect(host.textContent).toContain('二次函数顶点式');
     expect(host.textContent).toContain('🎬 双模精讲课');
+    expect(host.textContent).not.toContain('进入知识摸底');
 
     // 切换数学学科 → 展示年级（初二 / 初三）与章节胶囊
     const mathBtn = [...host.querySelectorAll('button')].find((b) => b.textContent === '数学');

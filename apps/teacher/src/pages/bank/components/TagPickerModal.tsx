@@ -113,7 +113,7 @@ export function TagPickerModal({ open, graphs, subject, value, onClose, onConfir
           >
             {multiSubject ? `${g.subject} · ${GRAPH_LABEL[g.graphType]}` : GRAPH_LABEL[g.graphType]}
             {g.code.includes('kb53')
-              ? ' · 《53知识清单》统一主干'
+              ? ' · 标准课程主干'
               : g.graphType === 'curriculum_knowledge' && curriculumCount > 1 && ` · ${graphTrackLabel(g)}`}
             {pickedCount(g.id) > 0 && <span className="ml-1 tabular-nums">· {pickedCount(g.id)}</span>}
           </button>

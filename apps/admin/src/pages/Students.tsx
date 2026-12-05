@@ -108,7 +108,7 @@ export function Students() {
     <div>
       <PageHead
         title="学生管理"
-        sub={`共 ${total} 名学生 · 一名学生可同时报多门课程 · 学生用学号 + 密码登录平板`}
+        sub={`共 ${total} 名学生 · 一名学生可同时报多门课程 · 学生可用学号 + 密码在电脑网页或平板登录`}
         actions={<Button variant="primary" onClick={openAdd}>+ 添加学生</Button>}
       />
       <Card bodyClassName="!p-0">

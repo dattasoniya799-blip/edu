@@ -1,7 +1,7 @@
 /** 知识点内容库的纯逻辑(学科 / 图谱选择、关键词过滤、关系边归类),便于单测 */
 import type { CourseDto, KpEdgeDto, KpGraphDto, KpNodeDto } from '@jingyun/contracts';
 
-/** 是否为《53知识清单》统一主干图谱 */
+/** 是否为标准课程主干图谱 */
 export function isKb53Graph(g: Pick<KpGraphDto, 'code'>): boolean {
   return g.code.includes('kb53');
 }
@@ -34,14 +34,14 @@ export function graphTrack(code: string): KpTrack | 'legacy' {
 }
 
 export function graphTrackLabel(g: { code: string }): string {
-  if (isKb53Graph(g)) return '《53知识清单》统一主干';
+  if (isKb53Graph(g)) return '标准课程主干';
   const t = graphTrack(g.code);
   return t === 'exam' ? '中考' : t === 'textbook' ? '教材' : '教材(旧)';
 }
 
-/** 图谱版本下拉选项文案:《53》统一主干醒目标识,旧版保留代码后缀便于区分切换 */
+/** 图谱版本下拉选项文案:标准课程主干醒目标识,旧版保留代码后缀便于区分切换 */
 export function graphOptionLabel(g: Pick<KpGraphDto, 'code'>): string {
-  if (isKb53Graph(g)) return '《53知识清单》统一主干';
+  if (isKb53Graph(g)) return '标准课程主干';
   const t = graphTrack(g.code);
   const prefix = t === 'exam' ? '中考冲刺' : t === 'textbook' ? '教材同步' : '教材(旧版)';
   return `${prefix} · ${g.code}`;

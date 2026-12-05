@@ -11,6 +11,7 @@
     "db:import-kp": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs",
     "db:import-kp:v2": "tsx tools/import-kp.ts --org 1 --dir ../../data/knowledge-graphs/v2 --dir ../../data/knowledge-graphs/zk53 --mode upsert --report IMPORT_REPORT-v2.md",
     "db:import-kb53": "tsx tools/import-kb53.ts --org 1 --dir ../../data/kb53",
+    "db:publish-dual": "tsx tools/publish-dual-corpus.ts --org 1",
     "db:seed:business": "tsx prisma/seed.ts --phase business",
     "loadtest": "tsx tools/loadtest/run-loadtest.ts",
     "init:prod": "tsx tools/init-prod.ts",

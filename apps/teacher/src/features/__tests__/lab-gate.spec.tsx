@@ -31,7 +31,7 @@ vi.mock('../FeaturesProvider', async (importOriginal) => {
 import { FeatureGuard, useFeatureDeny } from '../FeatureGuard';
 import { FEATURE_AI_COURSEWARE, isFeatureNotEnabled, labEntries } from '../lib/features';
 import { LabPage } from '../../pages/lab/LabPage';
-import { navItems } from '../../pages/Shell';
+import { LAB_NAV_ITEM, NAV_ITEMS, navItems } from '../../pages/Shell';
 
 const AI_COURSEWARE: MyFeatureDto = {
   key: FEATURE_AI_COURSEWARE,
@@ -65,9 +65,23 @@ const Guarded = () => (
 );
 
 describe('导航分区', () => {
+  it('NAV_ITEMS 拆分为「日 常 教 学」与「备 课 资 产」两大语义分组', () => {
+    expect(NAV_ITEMS.map(({ to, label, group }) => ({ to, label, group }))).toEqual([
+      { to: '/', label: '工作台', group: '日 常 教 学' },
+      { to: '/courses', label: '我的课程', group: undefined },
+      { to: '/assignments', label: '作业', group: undefined },
+      { to: '/analytics', label: '学情分析', group: undefined },
+      { to: '/knowledge', label: '知识点内容库', group: '备 课 资 产' },
+      { to: '/bank', label: '题库维护', group: undefined },
+      { to: '/papers', label: '试卷库', group: undefined },
+      { to: '/resources', label: '资源库', group: undefined },
+    ]);
+    expect(LAB_NAV_ITEM).toMatchObject({ to: '/lab', label: '实验室', group: '内 测' });
+  });
+
   it('有教师向条目 → 追加「实验室」;没有 → 导航结构不变', () => {
     const withLab = navItems(labEntries([AI_COURSEWARE]).length > 0);
-    expect(withLab.at(-1)).toMatchObject({ to: '/lab', label: '实验室' });
+    expect(withLab.at(-1)).toMatchObject({ to: '/lab', label: '实验室', group: '内 测' });
     expect(navItems(labEntries([]).length > 0).some((n) => n.to === '/lab')).toBe(false);
   });
 });

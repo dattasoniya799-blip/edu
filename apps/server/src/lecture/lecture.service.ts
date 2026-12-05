@@ -69,6 +69,12 @@ function normalizeChapterQuery(s: string): string {
   return s.replace(/[、，,·\s\-—:：()（）]/g, '').toLowerCase();
 }
 
+const KP_SELF_CHECKED_TTL_SEC = 30 * 86400;
+
+function kpSelfCheckedKey(orgId: number, uid: number, questionId: number): string {
+  return `kp:ex:checked:${orgId}:${uid}:${questionId}`;
+}
+
 @Injectable()
 export class LectureService {
   constructor(
@@ -912,6 +918,12 @@ export class LectureService {
       judged = true;
     }
 
+    if (user.role === 'student') {
+      await this.redis
+        .set(kpSelfCheckedKey(user.orgId, user.uid, questionId), '1', 'EX', KP_SELF_CHECKED_TTL_SEC)
+        .catch(() => undefined);
+    }
+
     const analysisFigures = extractAnalysisFigures(q.figures);
 
     return {
@@ -940,7 +952,7 @@ export class LectureService {
 
     if (user.role === 'student') {
       const sid = BigInt(user.uid);
-      const [inFlightIds, wrongEntry, submittedAttempt] = await Promise.all([
+      const [inFlightIds, wrongEntry, submittedAttempt, selfChecked] = await Promise.all([
         getInFlightHomeworkQuestionIds(this.prisma, user.uid),
         this.prisma.client.wrongBookEntry.findFirst({
           where: { studentId: sid, questionId: q.id },
@@ -957,9 +969,12 @@ export class LectureService {
           },
           select: { id: true },
         }),
+        this.redis
+          .get(kpSelfCheckedKey(user.orgId, user.uid, questionId))
+          .catch(() => null),
       ]);
-      if (inFlightIds.has(questionId) || (!wrongEntry && !submittedAttempt)) {
-        throw new ForbiddenException('请先提交作业后再查看题目讲解');
+      if (inFlightIds.has(questionId) || (!wrongEntry && !submittedAttempt && !selfChecked)) {
+        throw new ForbiddenException('请先完成自测或提交作业后再查看题目讲解');
       }
 
       const published = await this.prisma.client.questionExplainer.findFirst({

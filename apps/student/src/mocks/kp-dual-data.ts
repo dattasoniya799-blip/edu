@@ -1085,7 +1085,7 @@ const RAW_EXAMPLES_MAP: Record<number, MockRawKpExample[]> = {
       questionId: 901,
       score: 5,
       type: 'single',
-      stemLatex: '【《53》典例】将重 $6\\text{ N}$ 的物体浸没在装满水的溢水杯中，溢出水重 $4\\text{ N}$，则物体受到的浮力为（  ）',
+      stemLatex: '【典型母题】将重 $6\\text{ N}$ 的物体浸没在装满水的溢水杯中，溢出水重 $4\\text{ N}$，则物体受到的浮力为（  ）',
       allFigures: [
         { ossKey: 'demo/figures/kp201-ex1-analysis.png', position: 1, anchor: { target: 'analysis' } },
       ],
@@ -1104,7 +1104,7 @@ const RAW_EXAMPLES_MAP: Record<number, MockRawKpExample[]> = {
       questionId: 903,
       score: 5,
       type: 'blank',
-      stemLatex: '【《53》变式填空】体积为 $2 \\times 10^{-4}\\text{ m}^3$ 的实心铁块完全浸没在水中（$g=10\\text{ N/kg}$），受到的浮力为 ________ $\\text{N}$。',
+      stemLatex: '【变式填空】体积为 $2 \\times 10^{-4}\\text{ m}^3$ 的实心铁块完全浸没在水中（$g=10\\text{ N/kg}$），受到的浮力为 ________ $\\text{N}$。',
       allFigures: [],
       options: [],
       expectedAnswer: { texts: ['2'] },
@@ -1118,7 +1118,7 @@ const RAW_EXAMPLES_MAP: Record<number, MockRawKpExample[]> = {
       questionId: 902,
       score: 5,
       type: 'single',
-      stemLatex: '【《53》典例】抛物线 $y = 2(x - 3)^2 + 1$ 的顶点坐标是（  ）',
+      stemLatex: '【典型母题】抛物线 $y = 2(x - 3)^2 + 1$ 的顶点坐标是（  ）',
       allFigures: [],
       options: [
         { label: 'A', contentLatex: '$(-3, 1)$' },
@@ -1167,7 +1167,7 @@ const RAW_EXAMPLES_MAP: Record<number, MockRawKpExample[]> = {
       questionId: 904,
       score: 6,
       type: 'solution',
-      stemLatex: '【《53》实验简答】用高锰酸钾制取氧气并用排水法收集氧气结束时，正确的收尾操作顺序是什么？请说明原因。',
+      stemLatex: '【实验简答】用高锰酸钾制取氧气并用排水法收集氧气结束时，正确的收尾操作顺序是什么？请说明原因。',
       allFigures: [],
       options: [],
       expectedAnswer: {

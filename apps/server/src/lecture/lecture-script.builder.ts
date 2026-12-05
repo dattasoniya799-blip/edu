@@ -329,6 +329,13 @@ export class LectureScriptBuilder {
     kind: 'kp_lesson' | 'question_explainer',
     context: Record<string, unknown>,
   ): Promise<Record<string, unknown> | null> {
+    const presentationDisciplines = [
+      '面向学生的讲解文案（narration、speechText、blocks 与 boardCard 正文）必须遵守四条呈现纪律：',
+      '1. 先给一句简短实质性定位/回应，再展开下一步引导；',
+      '2. 每给出一条关键公式或步骤，紧跟一句大白话物理/几何含义解释；',
+      '3. 提及图示/箭头/受力或变化方向时说明明确含义，不把定性示意图当作定量证明；',
+      '4. 面向学生的讲解文案中严禁出现任何内部节点 ID、模板代号、字段名或工具名（仅用于 JSON 结构字段本身）。',
+    ];
     const systemPrompt =
       kind === 'kp_lesson'
         ? [
@@ -339,12 +346,14 @@ export class LectureScriptBuilder {
             '若 checkpointQuestion 为 null，请勿生成 active_checkpoint 母版；严禁捏造虚假选项。',
             '每个 slide 含 seq, template, title, boardColumnTitle, blocks, beats；每个 beat 含 seq, narration, focusBlockId, guideStyle(circle|laser|accent_bar), boardCard({id,kind,label,bodyLatex,circleSnippet})。',
             '所有数学/理化公式必须使用标准 KaTeX $...$ 语法。',
+            ...presentationDisciplines,
           ].join('\n')
         : [
             '你是中国初中名师讲题专家，负责生成《同源双模讲题剧本》JSON（UnifiedLessonScriptDto）。',
             '必须严格输出合法 JSON（不含 markdown 代码块），第 1 页 template 必须为 problem_3color（审题三色拆解，若含 figures 须提示结合题图读条件），第 2 页为 derivation_chain，第 3 页为 four_quadrant_summary。',
             'guideStyle 仅限 circle | laser | accent_bar，每个 beat 都须配同源 boardCard（含 circleSnippet）。',
             '所有公式必须使用标准 KaTeX $...$ 语法。',
+            ...presentationDisciplines,
           ].join('\n');
 
     let text: string;
@@ -599,9 +608,9 @@ export class LectureScriptBuilder {
     };
   }
 
-  // ---------------- 确定性《53》知识点双模课生成器 ----------------
+  // ---------------- 确定性知识点双模课生成器 ----------------
 
-  private buildDeterministicKpLesson(input: KpLessonBuildInput): UnifiedLessonScriptDto {
+  public buildDeterministicKpLesson(input: KpLessonBuildInput): UnifiedLessonScriptDto {
     const { node, prereqs, checkpointQuestion, defaultSkin, focusNote } = input;
     const meta = node.meta ?? {};
     const textPool = [node.summary, node.content, meta.imageSummary, meta.aiIntuition]
@@ -1191,7 +1200,7 @@ export class LectureScriptBuilder {
 
   // ---------------- 确定性讲题双模剧本生成器 ----------------
 
-  private buildDeterministicQuestionExplainer(input: QuestionExplainerBuildInput): UnifiedLessonScriptDto {
+  public buildDeterministicQuestionExplainer(input: QuestionExplainerBuildInput): UnifiedLessonScriptDto {
     const { question, defaultSkin } = input;
     const { dataMarks, keyMarks, hiddenMarks, allMarks } = this.extractThreeColorMarks(
       question.stemLatex,

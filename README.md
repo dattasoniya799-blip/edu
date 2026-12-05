@@ -10,7 +10,7 @@
 | 目录 | 内容 | 端口 |
 |---|---|---|
 | `apps/server` | NestJS 后端(Prisma + PostgreSQL + Redis + BullMQ + socket.io) | 3000 |
-| `apps/admin` / `apps/teacher` / `apps/student` | 三个 Vite React 前端 | 5173 / 5174 / 5175 |
+| `apps/admin` / `apps/teacher` / `apps/student` / `apps/studio` | 四个 Vite React 前端(管理/教师/学生/智学工坊个人自学端) | 5173 / 5174 / 5175 / 5177 |
 | `labs/playground` | 前端实验区(动画课堂、知识点动画),**永不部署、不进主线门禁** | 5176 |
 | `packages/contracts` | API/WS/设计令牌契约(唯一事实,改动需审批;变更记录在其 `CHANGELOG.md`) | — |
 | `packages/ui` | 跨端共享组件 + Tailwind 预设 | — |

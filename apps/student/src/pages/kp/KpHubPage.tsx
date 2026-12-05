@@ -131,7 +131,7 @@ function ExampleSelfCheckCard({ nodeId, q }: { nodeId: number; q: AttemptQuestio
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Tag tone="primary">典例 {q.seq}</Tag>
         <Tag tone="gray">{TYPE_LABEL[q.type] ?? q.type}</Tag>
-        <span className="text-xs text-ink-3">原书经典例题自测</span>
+        <span className="text-xs text-ink-3">典型母题即时自测</span>
       </div>
 
       <div className="text-[14px] leading-7 text-ink">
@@ -423,8 +423,8 @@ export function KpHubPage() {
         </div>
       </div>
 
-      {/* 双模精讲播放器 */}
-      {lesson ? (
+      {/* 双模精讲播放器（已发布微课直接呈现，未配置时不展示半成品占位框） */}
+      {lesson && (
         <section aria-label="双模精讲课堂">
           <DualModeLessonPlayer
             script={lesson.script}
@@ -441,20 +441,12 @@ export function KpHubPage() {
             }
           />
         </section>
-      ) : (
-        <Card>
-          <EmptyState
-            icon="🎬"
-            text="本知识点暂未发布双模精讲课"
-            hint="你可以先阅读下方《53》知识清单精华导读并完成秒测与典例练习"
-          />
-        </Card>
       )}
 
-      {/* 《53》精华导读与侧栏 */}
+      {/* 核心考点精讲与侧栏 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <Card title="《53》精华导读">
+          <Card title="核心考点精讲">
             <div className="flex flex-col gap-3.5">
               {meta?.aiIntuition && (
                 <div className="rounded-md border border-violet/30 bg-violet-soft/60 p-3.5">
@@ -476,7 +468,7 @@ export function KpHubPage() {
 
               {node.content && (
                 <div className="rounded-md border border-line bg-bg/50 p-3.5">
-                  <div className="mb-1 text-xs font-bold text-ink-2">📖 知识清单核心条目</div>
+                  <div className="mb-1 text-xs font-bold text-ink-2">📖 概念与规律精要</div>
                   <div className="whitespace-pre-line text-[13.5px] leading-7 text-ink">
                     <TexText src={node.content} />
                   </div>
@@ -572,10 +564,10 @@ export function KpHubPage() {
         </div>
       </div>
 
-      {/* 《53》原书典例自测卡片 */}
+      {/* 经典母题互动自测卡片 */}
       {examples.length > 0 && (
         <section>
-          <h3 className="mb-3 text-[16px] font-extrabold text-ink">《53》原书典例自测</h3>
+          <h3 className="mb-3 text-[16px] font-extrabold text-ink">经典母题互动自测</h3>
           <div className="flex flex-col gap-3.5">
             {examples.map((ex) => (
               <ExampleSelfCheckCard key={ex.questionId} nodeId={node.id} q={ex} />

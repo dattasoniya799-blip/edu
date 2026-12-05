@@ -1,17 +1,16 @@
 /**
- * 《53》知识点自学目录（/kp）
- * 调用升级后的 GET /student/kp/catalog（支持 subject / grade / chapter / keyword / limit: 300），
- * 渲染学科、年级、章节三级筛选栏与总数提示，支持按章节完整浏览全部《53》知识点，不再静默截断前 200 条。
+ * 章节微课与考点精讲目录（/kp）
+ * 支持按学科、年级、章节三级引导筛选，章节较多时默认按章折叠呈现结构化课程大纲，避免海量卡片平铺堆砌。
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { StudentKpCatalogItemDto } from '@jingyun/contracts';
 import { Button, Card, EmptyState, Skeleton, Tag } from '@jingyun/ui';
 import { api, errorMessage, type GetData } from '../../api';
-import { FEATURE_GRAPH_DIAGNOSIS, useFeatures } from '../../features/FeaturesProvider';
 
 const DEFAULT_SUBJECTS = ['数学', '物理', '化学'];
 const CATALOG_LIMIT = 300;
+const CHAPTER_PILL_COLLAPSE_THRESHOLD = 8;
 
 type CatalogData = GetData<'/student/kp/catalog'>;
 type ChapterSummary = NonNullable<CatalogData['chapters']>[number];
@@ -45,10 +44,11 @@ function deriveChaptersFromItems(list: StudentKpCatalogItemDto[]): ChapterSummar
 
 export function KpCatalogPage() {
   const navigate = useNavigate();
-  const features = useFeatures();
   const [subject, setSubject] = useState<string>('');
   const [grade, setGrade] = useState<string>('');
   const [chapter, setChapter] = useState<string>('');
+  const [showAllChapterPills, setShowAllChapterPills] = useState(false);
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
   const [kwInput, setKwInput] = useState('');
   const [appliedKw, setAppliedKw] = useState('');
   const [subjects, setSubjects] = useState<string[]>(DEFAULT_SUBJECTS);
@@ -83,6 +83,7 @@ export function KpCatalogPage() {
         }
         setTotal(typeof r.data.total === 'number' ? r.data.total : r.data.items.length);
         setItems(r.data.items);
+        setExpandedChapters({});
       })
       .catch((e) => {
         if (!alive) return;
@@ -108,6 +109,18 @@ export function KpCatalogPage() {
     return [...agg.values()];
   }, [chaptersMeta, grade]);
 
+  const displayedChapterPills = useMemo(() => {
+    if (showAllChapterPills || visibleChapters.length <= CHAPTER_PILL_COLLAPSE_THRESHOLD) {
+      return visibleChapters;
+    }
+    const base = visibleChapters.slice(0, CHAPTER_PILL_COLLAPSE_THRESHOLD);
+    if (chapter && !base.some((c) => c.chapter === chapter)) {
+      const picked = visibleChapters.find((c) => c.chapter === chapter);
+      if (picked) base.push(picked);
+    }
+    return base;
+  }, [visibleChapters, showAllChapterPills, chapter]);
+
   const grouped = useMemo(() => {
     const map = new Map<string, StudentKpCatalogItemDto[]>();
     for (const it of items ?? []) {
@@ -119,16 +132,29 @@ export function KpCatalogPage() {
     return [...map.entries()];
   }, [items]);
 
+  const autoExpandAll = grouped.length <= 4 || Boolean(chapter) || Boolean(appliedKw);
+  const isChapterOpen = (ch: string, idx: number): boolean => {
+    if (ch in expandedChapters) return expandedChapters[ch];
+    if (autoExpandAll) return true;
+    return idx === 0;
+  };
+  const toggleChapterOpen = (ch: string, idx: number) => {
+    const cur = isChapterOpen(ch, idx);
+    setExpandedChapters((prev) => ({ ...prev, [ch]: !cur }));
+  };
+
   const selectSubject = (nextSubject: string) => {
     setSubject(nextSubject);
     setGrade('');
     setChapter('');
+    setShowAllChapterPills(false);
     setChaptersMeta([]);
   };
 
   const selectGrade = (nextGrade: string) => {
     setGrade(nextGrade);
     setChapter('');
+    setShowAllChapterPills(false);
   };
 
   const submitSearch = () => setAppliedKw(kwInput.trim());
@@ -145,23 +171,23 @@ export function KpCatalogPage() {
   const isTruncated = items != null && displayTotal > items.length;
 
   return (
-    <div className="mx-auto max-w-[1040px]">
+    <div className="mx-auto max-w-[1160px]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[21px] font-extrabold text-ink">《53》知识库自学中心</h2>
+            <h2 className="text-[21px] font-extrabold text-ink">章节微课与考点精讲</h2>
             {items != null && (
               <Tag tone="primary">共 {displayTotal} 个知识点</Tag>
             )}
           </div>
           <p className="mt-1 text-[13px] text-ink-2">
-            按年级与章节梳理数理化高频核心条目 · 点开可看「动态 PPT + AI 演算白板」双模精讲与典例自测
+            课前预习与课后靶向查漏补缺 · 按章节目录进入「动态课件 + AI 演算白板」双模精讲微课与母题自测
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             value={kwInput}
-            placeholder="搜索知识点名称 / 章节…"
+            placeholder="搜索考点名称 / 章节…"
             aria-label="搜索知识点"
             onChange={(e) => setKwInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') submitSearch(); }}
@@ -177,25 +203,6 @@ export function KpCatalogPage() {
           )}
         </div>
       </div>
-
-      {/* 🧭 Graph-CAT 极速知识摸底入口 */}
-      {features.has(FEATURE_GRAPH_DIAGNOSIS) && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border-[1.5px] border-violet/30 bg-violet-soft/60 p-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-[14.5px] font-extrabold text-ink">🧭 12 分钟极速知识摸底（Graph-CAT）</div>
-            <p className="mt-0.5 text-xs text-ink-2">
-              不确定从哪一章开始学？支持按全学科或指定章节做自适应诊断，直接定位薄弱基础并跳转精讲
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            className="min-h-touch shrink-0 !border-violet !bg-violet"
-            onClick={() => navigate('/diagnosis')}
-          >
-            进入知识摸底
-          </Button>
-        </div>
-      )}
 
       {/* 学科 + 年级 + 章节筛选栏 */}
       <div className="mb-5 flex flex-col gap-3 rounded-lg border border-line bg-card p-4 shadow-card">
@@ -284,7 +291,7 @@ export function KpCatalogPage() {
             >
               全部章节
             </button>
-            {visibleChapters.map((c) => {
+            {displayedChapterPills.map((c) => {
               const active = chapter === c.chapter;
               const prefix = !grade && grades.length > 1 && c.grade ? `${c.grade}·` : '';
               return (
@@ -303,6 +310,15 @@ export function KpCatalogPage() {
                 </button>
               );
             })}
+            {visibleChapters.length > CHAPTER_PILL_COLLAPSE_THRESHOLD && (
+              <button
+                type="button"
+                onClick={() => setShowAllChapterPills((v) => !v)}
+                className="min-h-touch rounded-pill border border-dashed border-primary/50 bg-primary-soft/50 px-3.5 text-xs font-semibold text-primary hover:border-primary"
+              >
+                {showAllChapterPills ? '收起章节列表' : `展开全部 ${visibleChapters.length} 章 ▾`}
+              </button>
+            )}
           </div>
         )}
 
@@ -311,7 +327,7 @@ export function KpCatalogPage() {
             role="status"
             className="rounded-md border border-primary/30 bg-primary-soft/60 px-3.5 py-2 text-xs font-medium text-primary"
           >
-            当前匹配共 {displayTotal} 个知识点，已先展示前 {items.length} 条；可点击上方具体年级或章节完整浏览该章全部条目。
+            当前匹配共 {displayTotal} 个知识点，已先展示前 {items.length} 条；可点击上方具体学科、年级或章节精准浏览对应微课。
           </div>
         )}
       </div>
@@ -338,7 +354,7 @@ export function KpCatalogPage() {
         <Card>
           <EmptyState
             icon="📚"
-            text="暂无匹配的《53》知识点"
+            text="暂无匹配的章节微课"
             hint="可以切换其他学科、年级/章节或清空搜索关键词试试"
             action={
               (subject || grade || chapter || appliedKw) ? (
@@ -350,54 +366,77 @@ export function KpCatalogPage() {
           />
         </Card>
       ) : (
-        <div className="flex flex-col gap-6">
-          {grouped.map(([ch, list]) => (
-            <section key={ch}>
-              <div className="mb-3 flex items-center gap-2">
-                <h3 className="text-[15px] font-bold text-ink">{ch}</h3>
-                <span className="text-xs font-semibold text-ink-3">{list.length} 个核心条目</span>
-              </div>
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {list.map((it) => {
-                  const starsLabel = formatStars(it.stars);
-                  return (
-                    <button
-                      key={it.nodeId}
-                      type="button"
-                      onClick={() => navigate(`/kp/${it.nodeId}`)}
-                      className="min-h-touch flex flex-col justify-between gap-3 rounded-lg border border-line bg-card p-4 text-left shadow-card transition-all hover:border-primary"
-                    >
-                      <div className="flex w-full items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Tag tone="primary">{it.subject}</Tag>
-                            {it.grade && <Tag tone="gray">{it.grade}</Tag>}
-                            {it.section && <span className="text-xs font-semibold text-ink-3">{it.section}</span>}
-                          </div>
-                          <div className="mt-2 text-[15px] font-extrabold text-ink">{it.name}</div>
-                        </div>
-                        <Tag tone={masteryTone(it.mastery)} className="shrink-0">
-                          {it.mastery != null ? `掌握 ${it.mastery}%` : '未测'}
-                        </Tag>
-                      </div>
+        <div className="flex flex-col gap-4">
+          {grouped.map(([ch, list], idx) => {
+            const open = isChapterOpen(ch, idx);
+            const lessonCount = list.filter((x) => x.hasPublishedLesson).length;
+            const testedCount = list.filter((x) => x.mastery != null).length;
+            return (
+              <section key={ch} className="overflow-hidden rounded-lg border border-line bg-card shadow-card">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggleChapterOpen(ch, idx)}
+                  className="min-h-touch flex w-full flex-wrap items-center justify-between gap-3 bg-bg/45 px-4 py-3.5 text-left transition-colors hover:bg-bg"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary-soft text-xs font-extrabold text-primary">
+                      {open ? '▾' : '▸'}
+                    </span>
+                    <h3 className="text-[15px] font-extrabold text-ink">{ch}</h3>
+                    <Tag tone="gray">{list.length} 节考点</Tag>
+                    {lessonCount > 0 && <Tag tone="violet">🎬 {lessonCount} 节双模微课</Tag>}
+                    {testedCount > 0 && <Tag tone="green">已测 {testedCount}/{list.length}</Tag>}
+                  </div>
+                  <span className="text-xs font-semibold text-primary">
+                    {open ? '收起本章' : '展开本章微课 ›'}
+                  </span>
+                </button>
 
-                      <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {starsLabel && (
-                            <span className="text-xs font-bold text-orange" title={`考频星级 ${it.stars} 星`}>
-                              {starsLabel}
-                            </span>
-                          )}
-                          {it.hasPublishedLesson && <Tag tone="violet">🎬 双模精讲课</Tag>}
-                        </div>
-                        <span className="text-xs font-semibold text-primary">进入学习 ›</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                {open && (
+                  <div className="grid grid-cols-1 gap-3.5 border-t border-line p-4 md:grid-cols-2">
+                    {list.map((it) => {
+                      const starsLabel = formatStars(it.stars);
+                      return (
+                        <button
+                          key={it.nodeId}
+                          type="button"
+                          onClick={() => navigate(`/kp/${it.nodeId}`)}
+                          className="min-h-touch flex flex-col justify-between gap-3 rounded-lg border border-line bg-card p-4 text-left transition-all hover:border-primary hover:shadow-card"
+                        >
+                          <div className="flex w-full items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Tag tone="primary">{it.subject}</Tag>
+                                {it.grade && <Tag tone="gray">{it.grade}</Tag>}
+                                {it.section && <span className="text-xs font-semibold text-ink-3">{it.section}</span>}
+                              </div>
+                              <div className="mt-2 text-[15px] font-extrabold text-ink">{it.name}</div>
+                            </div>
+                            <Tag tone={masteryTone(it.mastery)} className="shrink-0">
+                              {it.mastery != null ? `掌握 ${it.mastery}%` : '待练习'}
+                            </Tag>
+                          </div>
+
+                          <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {starsLabel && (
+                                <span className="text-xs font-bold text-orange" title={`重要程度 ${it.stars} 星`}>
+                                  {starsLabel}
+                                </span>
+                              )}
+                              {it.hasPublishedLesson && <Tag tone="violet">🎬 双模精讲课</Tag>}
+                            </div>
+                            <span className="text-xs font-semibold text-primary">进入微课 ›</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
     </div>

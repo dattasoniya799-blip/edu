@@ -55,10 +55,10 @@ export function CoursePage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-[1080px]">
+      <div className="mx-auto max-w-[1160px]">
         <div className="mb-5">
-          <h2 className="text-[21px] font-extrabold">我的课程</h2>
-          <p className="mt-1 text-[13px] text-ink-2">已上的讲次可以订正错题,已发布的讲次可以进入课堂</p>
+          <h2 className="text-[21px] font-extrabold">我的课堂</h2>
+          <p className="mt-1 text-[13px] text-ink-2">按讲次进入 AI 双模互动课堂，已结课讲次可查看作业成绩单与订正错题</p>
         </div>
         <Card>
           <EmptyState icon="⚠" text="课程加载失败" hint="可能是网络波动,请重试"
@@ -69,21 +69,21 @@ export function CoursePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1080px]">
+    <div className="mx-auto max-w-[1160px]">
       <div className="mb-5">
-        <h2 className="text-[21px] font-extrabold">我的课程</h2>
-        <p className="mt-1 text-[13px] text-ink-2">已上的讲次可以订正错题,已发布的讲次可以进入课堂</p>
+        <h2 className="text-[21px] font-extrabold">我的课堂</h2>
+        <p className="mt-1 text-[13px] text-ink-2">按讲次进入 AI 双模互动课堂，已结课讲次可查看作业成绩单与订正错题</p>
       </div>
 
       {!courses ? (
-        <div className="grid grid-cols-[260px_1fr] gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
           <Skeleton className="h-20" lines={2} />
           <Skeleton className="h-24" lines={3} />
         </div>
       ) : courses.length === 0 ? (
         <Card><EmptyState text="还没有报名课程" hint="联系机构老师为你报名后,课程会出现在这里" /></Card>
       ) : (
-        <div className="grid grid-cols-[260px_1fr] items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[280px_1fr]">
           <div className="flex flex-col gap-3">
             {courses.map((c) => {
               const active = c.id === activeId;

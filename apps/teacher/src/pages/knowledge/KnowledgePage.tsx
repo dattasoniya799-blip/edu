@@ -405,7 +405,7 @@ export function KnowledgePage() {
               title={(
                 <span className="inline-flex flex-wrap items-center gap-2">
                   📘 <TexText src={selectedNode.name} />
-                  {activeGraph && isKb53Graph(activeGraph) && <Tag tone="primary">《53知识清单》统一主干</Tag>}
+                  {activeGraph && isKb53Graph(activeGraph) && <Tag tone="primary">标准课程主干</Tag>}
                   {selectedNode.meta?.stars != null && selectedNode.meta.stars > 0 && (
                     <Tag tone="orange">
                       {'★'.repeat(selectedNode.meta.stars)}
@@ -428,12 +428,9 @@ export function KnowledgePage() {
                 </div>
               )}
             >
-              {(selectedNode.meta?.tags?.length || selectedNode.meta?.bookPages?.length || selectedNode.meta?.pedagogicalNote) && (
+              {(selectedNode.meta?.tags?.length || selectedNode.meta?.pedagogicalNote) && (
                 <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
                   {selectedNode.meta.tags?.map((t) => <Tag key={t} tone="gray">{t}</Tag>)}
-                  {selectedNode.meta.bookPages?.length ? (
-                    <span className="text-ink-3">原书页码:P{selectedNode.meta.bookPages.join(', P')}</span>
-                  ) : null}
                   {selectedNode.meta.pedagogicalNote && (
                     <span className="text-ink-2">· <TexText src={selectedNode.meta.pedagogicalNote} /></span>
                   )}
@@ -446,7 +443,7 @@ export function KnowledgePage() {
               </div>
             </Card>
 
-            {/* 《53》分层精讲元信息 cards */}
+            {/* 分层精讲元信息 cards */}
             {selectedNode.meta?.aiIntuition && (
               <Card title="💡 直观导读">
                 <div className="rounded-md bg-primary-soft px-3.5 py-2.5 text-[13.5px] leading-[1.85] text-ink">

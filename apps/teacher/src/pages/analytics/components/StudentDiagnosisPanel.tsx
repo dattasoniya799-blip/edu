@@ -353,7 +353,7 @@ export function StudentDiagnosisPanel({
                 <b className="text-[14px] text-ink">
                   🔍 根源前置断点链 ({report.rootGaps.length})
                 </b>
-                <span className="text-[12px] text-ink-3">沿《53》前置先修边反向定位最深失分源头</span>
+                <span className="text-[12px] text-ink-3">沿学科先修依赖边反向定位最深失分源头</span>
               </div>
               {report.rootGaps.length === 0 ? (
                 <div className="rounded-md border border-green bg-green-soft px-3.5 py-2.5 text-[13px] text-green">

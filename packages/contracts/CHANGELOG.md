@@ -299,3 +299,13 @@
 - [契约·防作弊与自学] `GET /student/kp/{nodeId}/hub` 学生角色排除在途作业题并置空 `correctAnswer/analysis*`;新增 `POST /student/kp/{nodeId}/examples/{questionId}/check` 支持典例提交自测后返回判分与解析;`GET /student/kp/catalog` 支持 `grade/chapter/limit` 与 `chapters/total` 汇总。
 - [契约·批改与闪卡] `PUT /grading/answers/{id}/review` 允许 `errorCause: null` 显式清除教师错因,`GradingItemDto` 新增只读 `studentErrorCause`;`ReviewCardDto` 增可选 `questionType/options/figures` 供错题闪卡正面完整审题;提升 `AiQaRequestDto` 入契约包。
 - [契约·双模与诊断讲义] `UnifiedLessonScriptDto` 增 `source?: 'llm' | 'template'`,新增 `PUT /lecture/kp-lessons/{id}` 保存草稿微调;`MasteryBand` 增 `'untested'` 未测态,`POST /student/diagnosis/sessions/{id}/answer` 支持 `skipped: true`("我不会"),`lastFeedback` 作答中不再下发答案;`HandoutPdfResultDto` 增 `degraded` 与 `degradedQuestionIds`。
+
+## [2026-12-04,经用户批准,task/studio-workspace] 智学工坊交互式知识图谱:放开 `/kp/*` 只读权限至学生角色
+- [契约·只读权限放宽] `GET /kp/graphs`、`GET /kp/nodes`、`GET /kp/edges` 角色范围由 `[teacher/admin]` 放宽至 `[student/teacher/admin]`,供学生端与智学工坊交互式知识图谱只读查询使用;请求参数、返回结构与多租户隔离口径不变(跨机构 `graphId` 仍返回 404,无 schema 迁移)。
+- 影响的端:server(`KpController` `@Roles` 增 `'student'`,同步更新 `kp.e2e-spec.ts` 与 `stage2-kb53-fsrs.e2e-spec.ts` 角色放行及跨租户隔离用例);studio / student(可直接复用上述三端点渲染交互式知识图谱)。
+- 验证:`gen:sdk` + `lint:openapi`(paths=107 operations=128) + `check:contracts` + `check:server` 通过。
+
+## [2026-12-04,经用户批准,task/studio-workspace] 快赢体验包:放开学生自选知识点 `lesson_student_blank` 速查讲义导出(含在途作业防作弊过滤)
+- [契约·权限与防作弊口径] `POST /handouts/pdf` 学生角色在原有本人 `diagnosis_report` 与 `student_wrong_booklet` 基础上，放行自选 `kpNodeIds` 的 `lesson_student_blank` 速查讲义导出，并自动排除该生在途作业/测评/直播课涉及的例题（同时仅选已发布例题）；`paperId` 组卷讲义与 `lesson_teacher_key` 教师红字详案仍严格限定 `teacher/admin`（学生访问 403），跨生/跨租户仍严格返回 404。请求与响应结构零字段变化、无 schema 迁移。
+- 影响的端:server(`HandoutService.generatePdf` / `loadLessonData` 按学生角色校验 `paperId`/`kpNodeIds` 并下推在途排除题集，同步更新 `stage4-handout-pdf.e2e-spec.ts` 放行、在途防泄露、403 与跨租户 404 用例)；student / studio（学生可直接按自选知识点导出速查讲义 PDF）。
+- 验证:`gen:sdk` + `lint:openapi`(paths=107 operations=128) + `check:contracts` + `check:server` + `stage4-handout-pdf.e2e-spec.ts` 通过。

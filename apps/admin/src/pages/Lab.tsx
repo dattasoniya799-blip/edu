@@ -1,6 +1,13 @@
 import { Card, EmptyState, Tag } from '@jingyun/ui';
 import { PageHead } from './Shell';
-import { LAB_EXHIBITS, LAB_SERVICES, exhibitHref, isLocalServiceUrl } from './lab-exhibits';
+import {
+  LAB_EXHIBITS,
+  LAB_SERVICES,
+  STUDIO_FEATURED,
+  exhibitHref,
+  isLocalServiceUrl,
+  studioUrl,
+} from './lab-exhibits';
 
 const SUBJECT_TONE = { 数学: 'primary', 物理: 'orange', 化学: 'green', 数理化: 'violet' } as const;
 
@@ -8,12 +15,47 @@ const OPEN_BTN =
   'inline-flex items-center justify-center rounded-[10px] border-[1.5px] border-primary bg-primary px-4 py-[9px] text-[13.5px] font-semibold text-card shadow-btn-sm hover:bg-primary-deep';
 
 export function Lab({ isDev = import.meta.env.DEV }: { isDev?: boolean } = {}) {
+  const studioHref = studioUrl(isDev);
+
   return (
     <div>
       <PageHead
         title="实验室"
-        sub="实验性能力的展台:讲解件试跑、动态知识图谱、AI 讲题白板。点打开在新页运行,不进正式课表。"
+        sub="实验性能力与个人自学体验展台：智学工坊、本地实验服务与讲解件试跑。点打开在新页运行，不进正式班课表。"
       />
+
+      <section aria-label="智学工坊推荐入口" className="mb-8">
+        <Card
+          className="border-primary/30 bg-gradient-to-br from-primary-soft/60 via-card to-card"
+          bodyClassName="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6"
+        >
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[16px] font-extrabold leading-snug text-ink">{STUDIO_FEATURED.title}</h2>
+              <Tag tone="green">线上直达</Tag>
+              <Tag tone={SUBJECT_TONE[STUDIO_FEATURED.subject]}>{STUDIO_FEATURED.subject}</Tag>
+            </div>
+            <p className="text-[13.5px] leading-relaxed text-ink-2">{STUDIO_FEATURED.summary}</p>
+            <div className="rounded-md border border-line bg-bg/70 px-3 py-2 text-[12px] leading-relaxed text-ink-3">
+              {STUDIO_FEATURED.tip}
+            </div>
+            <div className="text-[12px] text-ink-3">
+              入口地址：<span className="mono">{studioHref}</span>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col items-stretch md:items-end">
+            <a
+              data-studio-link
+              href={studioHref}
+              target="_blank"
+              rel="noreferrer noopener"
+              className={`${OPEN_BTN} whitespace-nowrap px-5 py-2.5`}
+            >
+              进入智学工坊 ↗
+            </a>
+          </div>
+        </Card>
+      </section>
 
       <h2 className="mb-3 text-[14px] font-bold text-ink-2">实验服务</h2>
       <p className="mb-3 text-[13px] text-ink-3">

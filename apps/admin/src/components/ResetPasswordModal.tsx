@@ -28,7 +28,7 @@ export interface ResetPasswordModalProps {
 
 /** 角色相关文案 */
 const ROLE_COPY: Record<ResetPasswordRole, { who: string; loginHint: string }> = {
-  student: { who: '学生', loginHint: '学生用学号 + 此密码登录平板' },
+  student: { who: '学生', loginHint: '学生用学号 + 此密码在电脑网页或平板登录' },
   teacher: { who: '教师', loginHint: '教师用手机号 + 此密码登录电脑端' },
 };
 

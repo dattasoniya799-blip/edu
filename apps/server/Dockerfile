@@ -6,7 +6,7 @@
 #
 # workspaces 布局:依赖统一装在仓库根 node_modules(全仓单一 package-lock.json)。
 # npm ci 校验 lockfile 与整个 workspace 森林的一致性,所以装依赖前必须 COPY 根 lockfile
-# 加上**全部 7 个** workspace 的 package.json(改任一端的依赖都会使装依赖层缓存失效,
+# 加上**全部 8 个** workspace 的 package.json(改任一端的依赖都会使装依赖层缓存失效,
 # 这是统一 lockfile 的已接受取舍);实际只安装 server 子树:npm ci --workspace=apps/server。
 #
 # 多阶段:build(全量依赖 + prisma generate + nest build)
@@ -38,6 +38,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/admin/package.json apps/admin/
 COPY apps/teacher/package.json apps/teacher/
 COPY apps/student/package.json apps/student/
+COPY apps/studio/package.json apps/studio/
 COPY labs/playground/package.json labs/playground/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
@@ -65,6 +66,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/admin/package.json apps/admin/
 COPY apps/teacher/package.json apps/teacher/
 COPY apps/student/package.json apps/student/
+COPY apps/studio/package.json apps/studio/
 COPY labs/playground/package.json labs/playground/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/

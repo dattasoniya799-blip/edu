@@ -356,6 +356,10 @@ describe('Shell 自助修改密码 & LoginPage 跨端链接', () => {
     });
     await settle();
 
+    // 验证侧栏两大语义分组渲染正确
+    expect(host.textContent).toContain('日 常 教 学');
+    expect(host.textContent).toContain('备 课 资 产');
+
     const openBtn = [...host.querySelectorAll('button')].find((b) => b.textContent === '修改密码')!;
     await act(async () => {
       openBtn.click();

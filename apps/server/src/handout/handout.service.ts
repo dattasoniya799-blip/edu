@@ -162,11 +162,30 @@ export class HandoutService {
     let buildKpProbe: ((kp: KpRenderItem) => string) | null = null;
 
     if (dto.kind === 'lesson_student_blank' || dto.kind === 'lesson_teacher_key') {
-      if (user.role !== 'teacher' && user.role !== 'admin') {
+      const isTeacherKey = dto.kind === 'lesson_teacher_key';
+      if (isTeacherKey) {
+        if (user.role !== 'teacher' && user.role !== 'admin') {
+          throw new ForbiddenException('仅教师可导出教师详案');
+        }
+      } else if (user.role === 'student') {
+        if (dto.paperId != null) {
+          throw new ForbiddenException('学生不可导出试卷讲义，请按自选知识点导出速查讲义');
+        }
+        if (!dto.kpNodeIds || dto.kpNodeIds.length === 0) {
+          throw new ForbiddenException('学生仅可按自选知识点导出速查讲义');
+        }
+      } else if (user.role !== 'teacher' && user.role !== 'admin') {
         throw new ForbiddenException('仅教师可导出讲义');
       }
-      const isTeacherKey = dto.kind === 'lesson_teacher_key';
-      const { kpItems, paperTitle, paperQuestions } = await this.loadLessonData(dto);
+      const excludedQuestionIds =
+        user.role === 'student'
+          ? await getInFlightHomeworkQuestionIds(this.prisma, user.uid)
+          : undefined;
+      const { kpItems, paperTitle, paperQuestions } = await this.loadLessonData(
+        dto,
+        excludedQuestionIds,
+        user.role === 'student',
+      );
       const figMap = await this.preloadQuestionFigures(
         [...kpItems.flatMap((k) => k.examples), ...paperQuestions],
         user.orgId,
@@ -682,7 +701,11 @@ export class HandoutService {
 
   // ==================== 数据查询与租户校验 ====================
 
-  private async loadLessonData(dto: GenerateHandoutDto): Promise<{
+  private async loadLessonData(
+    dto: GenerateHandoutDto,
+    excludedQuestionIds?: Set<number>,
+    onlyPublishedExamples = false,
+  ): Promise<{
     kpItems: KpRenderItem[];
     paperTitle: string | null;
     paperQuestions: QuestionRenderItem[];
@@ -705,10 +728,19 @@ export class HandoutService {
       }
       const nodeMap = new Map(nodes.map((n) => [num(n.id), n]));
 
+      const excludedBigIds =
+        excludedQuestionIds && excludedQuestionIds.size > 0
+          ? [...excludedQuestionIds].map(BigInt)
+          : null;
+
       const tags = await this.prisma.client.questionTag.findMany({
         where: {
           nodeId: { in: uniqIds.map(BigInt) },
-          question: { deletedAt: null },
+          ...(excludedBigIds ? { questionId: { notIn: excludedBigIds } } : {}),
+          question: {
+            deletedAt: null,
+            ...(onlyPublishedExamples ? { status: 'published' } : {}),
+          },
         },
         include: {
           question: {
@@ -722,6 +754,7 @@ export class HandoutService {
 
       const examplesByNode = new Map<number, QuestionRenderItem[]>();
       for (const t of tags) {
+        if (excludedQuestionIds?.has(num(t.questionId))) continue;
         const nid = num(t.nodeId);
         const list = examplesByNode.get(nid) ?? [];
         if (list.length >= 4) continue;

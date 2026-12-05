@@ -52,7 +52,7 @@ const PAPER_SIZE_OPTIONS: {
   hint: string;
 }[] = [
   { size: 'A4', label: 'A4 标准讲义', hint: '210 × 297 mm · 适合装订成册与大字批注' },
-  { size: 'B5', label: 'B5 书本尺寸', hint: '176 × 250 mm · 贴合《53》教辅开本手感' },
+  { size: 'B5', label: 'B5 书本尺寸', hint: '176 × 250 mm · 经典便携教研讲义开本' },
 ];
 
 export function HandoutExportModal({ open, target, onClose }: HandoutExportModalProps) {

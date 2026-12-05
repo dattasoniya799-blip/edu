@@ -192,8 +192,8 @@ describe('《53》统一主干(kb53)在题库选择器中默认优先选中且�
     expect(curriculumGraphForSubject(mixed, '物理')?.id).toBe(6);
   });
 
-  it('graphLabel 为 kb53 显示「《53知识清单》统一主干」,旧图谱保留可识别后缀', () => {
-    expect(graphLabel(mixed[1])).toContain('《53知识清单》统一主干');
+  it('graphLabel 为 kb53 显示「标准课程主干」,旧图谱保留可识别后缀', () => {
+    expect(graphLabel(mixed[1])).toContain('标准课程主干');
     expect(graphLabel(mixed[0])).toContain('旧版');
   });
 });

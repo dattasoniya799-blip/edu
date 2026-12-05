@@ -436,9 +436,9 @@ export function DiagnosisPage() {
     <div className="mx-auto flex max-w-[980px] flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-[21px] font-extrabold text-ink">🧭 Graph-CAT 图谱二分自适应摸底</h2>
+          <h2 className="text-[21px] font-extrabold text-ink">🧭 AI 知识图谱自适应诊断</h2>
           <p className="mt-1 text-[13px] text-ink-2">
-            依托《53》知识点先修依赖图谱动态追根溯源，8~12 分钟精准定位根源薄弱基础并开具提分学习处方
+            依托学科先修依赖图谱动态追根溯源，8~12 分钟精准定位根源薄弱基础并生成专属提分学习处方
           </p>
         </div>
       </div>

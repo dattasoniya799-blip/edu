@@ -70,11 +70,11 @@ const buttonByText = (host: ParentNode, text: string): HTMLButtonElement => {
 };
 
 describe('KnowledgePage · 《53》统一图谱 meta 与先修关系展示', () => {
-  it('默认优先选中 kb53 图谱(标识「《53知识清单》统一主干」),且可切换到旧版图谱', async () => {
+  it('默认优先选中 kb53 图谱(标识「标准课程主干」),且可切换到旧版图谱', async () => {
     const host = await mountPage();
     const graphSel = host.querySelector<HTMLSelectElement>('select[aria-label="知识图谱版本"]')!;
     expect(graphSel).toBeTruthy();
-    expect(graphSel.selectedOptions[0]?.textContent).toContain('《53知识清单》统一主干');
+    expect(graphSel.selectedOptions[0]?.textContent).toContain('标准课程主干');
     expect(host.textContent).toContain('一次函数及其图象与性质');
 
     // 切换到旧版图谱(id=1 pep-math-junior)
