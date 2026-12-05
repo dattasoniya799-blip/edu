@@ -1407,20 +1407,20 @@ paths:
   # ================= 知识图谱(只读) =================
   /kp/graphs:
     get:
-      summary: 图谱列表(教材/能力/策略) [teacher/admin]
+      summary: 图谱列表(教材/能力/策略) [student/teacher/admin]
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpGraph'}}}}}}}
         default: {$ref: '#/components/responses/Err'}
   /kp/nodes:
     get:
-      summary: 节点查询(按图谱/年级/章节/关键词) [teacher/admin]
+      summary: 节点查询(按图谱/年级/章节/关键词) [student/teacher/admin]
       parameters: [{name: graphId, in: query, required: true, schema: {type: integer}}, {name: grade, in: query, schema: {type: string}}, {name: chapter, in: query, schema: {type: string}}, {$ref: '#/components/parameters/keyword'}]
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpNode'}}}}}}}
         default: {$ref: '#/components/responses/Err'}
   /kp/edges:
     get:
-      summary: 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin]
+      summary: 图谱关系边查询(先修/用到/跨学科先修) [student/teacher/admin]
       parameters: [{name: graphId, in: query, required: true, schema: {type: integer}}, {name: includeCrossSubject, in: query, schema: {type: boolean, default: true}}]
       responses:
         '200': {description: ok, content: {application/json: {schema: {type: object, required: [code, message, data], properties: {code: {type: integer}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/KpEdge'}}}}}}}

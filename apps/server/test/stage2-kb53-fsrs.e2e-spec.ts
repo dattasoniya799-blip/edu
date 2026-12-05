@@ -1,6 +1,6 @@
 /**
  * Stage 2 C-1 & C-2 验收套件（《53知识清单》图谱扩展 + ts-fsrs 记忆调度与错因四分类 + 审计修复闭环）:
- * - C-1: GET /kp/graphs、/kp/nodes（含 meta 透出）、/kp/edges（同图谱 + includeCrossSubject 跨科边 + 跨租户 404 + 学生 403）
+ * - C-1: GET /kp/graphs、/kp/nodes（含 meta 透出）、/kp/edges（同图谱 + includeCrossSubject 跨科边 + 学生本机构 200 + 跨租户 404）
  * - C-2 & 审计修复:
  *   1. POST /assignments 禁止手动布置 kind=review（400）
  *   2. GET /student/flashcards/today 冷启动从《53》quickCheck 与知识点/方法摘要播种，按学科/年级优先且幂等
@@ -646,7 +646,8 @@ describe('Stage 2 · C-1《53知识清单》图谱扩展 & C-2 FSRS 记忆调度
     expect(mathEdgesOnly[0].toNodeId).toBe(Number(mathNode2Id));
   });
 
-  it('C-1: 跨租户访问 /kp/nodes & /kp/edges → 404；学生角色访问 /kp/* → 403', async () => {
+  it('C-1: 学生可只读本机构 /kp/* → 200；跨租户（教师与学生）访问 /kp/nodes & /kp/edges → 404', async () => {
+    // 跨租户教师
     await request(http)
       .get('/api/v1/kp/nodes')
       .query({ graphId: mathGraphId })
@@ -658,17 +659,52 @@ describe('Stage 2 · C-1《53知识清单》图谱扩展 & C-2 FSRS 记忆调度
       .set(auth(teacher2Token))
       .expect(404);
 
-    await request(http).get('/api/v1/kp/graphs').set(auth(s1Token)).expect(403);
+    // 本机构学生只读放行（智学工坊交互式图谱）
+    const stuGraphs = (
+      await request(http).get('/api/v1/kp/graphs').set(auth(s1Token)).expect(200)
+    ).body.data as KpGraphDto[];
+    expect(stuGraphs.some((g) => g.code === 'math_junior_kb53_v2')).toBe(true);
+    expect(stuGraphs.some((g) => g.code === 'physics_junior_kb53_v2')).toBe(true);
+
+    const stuNodes = (
+      await request(http)
+        .get('/api/v1/kp/nodes')
+        .query({ graphId: mathGraphId })
+        .set(auth(s1Token))
+        .expect(200)
+    ).body.data as KpNodeDto[];
+    expect(stuNodes).toHaveLength(3);
+
+    const stuEdges = (
+      await request(http)
+        .get('/api/v1/kp/edges')
+        .query({ graphId: phyGraphId })
+        .set(auth(s1Token))
+        .expect(200)
+    ).body.data as KpEdgeDto[];
+    expect(stuEdges).toHaveLength(1);
+    expect(stuEdges[0]).toMatchObject({
+      fromNodeId: Number(mathNode1Id),
+      toNodeId: Number(phyNode1Id),
+      crossSubject: true,
+    });
+
+    // 跨租户学生：/kp/graphs 不泄露他机构图谱，查他机构 graphId 均 404
+    const org2Graphs = (
+      await request(http).get('/api/v1/kp/graphs').set(auth(sOrg2Token)).expect(200)
+    ).body.data as KpGraphDto[];
+    expect(org2Graphs).toEqual([]);
+
     await request(http)
       .get('/api/v1/kp/nodes')
       .query({ graphId: mathGraphId })
-      .set(auth(s1Token))
-      .expect(403);
+      .set(auth(sOrg2Token))
+      .expect(404);
     await request(http)
       .get('/api/v1/kp/edges')
       .query({ graphId: phyGraphId })
-      .set(auth(s1Token))
-      .expect(403);
+      .set(auth(sOrg2Token))
+      .expect(404);
   });
 
   // ================= C-2 & D-6 & D-7: 闪卡冷启动扩展、CAS 幂等与防刷 =================

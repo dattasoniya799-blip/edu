@@ -125,7 +125,7 @@ export function StudentFormModal({ open, initial, courses, onClose, onSaved }: S
           </div>
         </div>
         {!initial && (
-          <RoleNote>创建后请为学生设置初始登录密码并当面告知;学生用「学号 + 密码」在平板登录。</RoleNote>
+          <RoleNote>创建后请为学生设置初始登录密码并当面告知;学生用「学号 + 密码」在电脑网页或平板登录。</RoleNote>
         )}
       </div>
     </Modal>

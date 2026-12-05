@@ -79,11 +79,11 @@ export const FEATURE_CATALOG: FeatureCatalogItem[] = [
   {
     key: FEATURE_GRAPH_DIAGNOSIS,
     name: 'Graph-CAT 自适应诊断',
-    description: '沿《53》先修 DAG 有向回溯裁剪与在线 BKT 更新的知识断点快速诊断。',
+    description: '沿学科知识图谱先修 DAG 有向回溯裁剪与在线 BKT 更新的知识断点快速诊断。',
     audienceRole: 'student',
     defaultStage: 'ga',
     knownIssues: [],
-    acceptance: ['真实《53》图谱章节范围与未测态隔离模拟验收通过'],
+    acceptance: ['真实学科图谱章节范围与未测态隔离模拟验收通过'],
   },
   {
     key: FEATURE_HANDOUT_TYPST,
@@ -92,7 +92,7 @@ export const FEATURE_CATALOG: FeatureCatalogItem[] = [
     audienceRole: 'teacher',
     defaultStage: 'ga',
     knownIssues: [],
-    acceptance: ['《53》全库 7,840 字段公式转换回归、题图嵌入与 CJK 字体编译通过'],
+    acceptance: ['全库数理化 7,840 字段公式转换回归、题图嵌入与 CJK 字体编译通过'],
   },
 ];
 

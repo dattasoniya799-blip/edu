@@ -32,11 +32,11 @@ describe('双轨(2026-09-19):graphTrack / pickKnowledgeGraph(track)', () => {
     expect(pickKnowledgeGraph(graphs, '化学', 'exam')?.id).toBe(4);
     expect(pickKnowledgeGraph([g(1, 'math_junior_pep_v1')], '数学', 'textbook')?.id).toBe(1);
   });
-  it('《53知识清单》统一主干(kb53):教材轨默认优先选中,并标识清晰,旧图谱保留可切换', () => {
+  it('标准课程主干(kb53):教材轨默认优先选中,并标识清晰,旧图谱保留可切换', () => {
     const withKb53 = [...graphs, g(5, 'math_junior_kb53_v2')];
     expect(pickKnowledgeGraph(withKb53, '数学', 'textbook')?.id).toBe(5);
-    expect(graphTrackLabel({ code: 'math_junior_kb53_v2' })).toBe('《53知识清单》统一主干');
-    expect(graphOptionLabel({ code: 'math_junior_kb53_v2' })).toBe('《53知识清单》统一主干');
+    expect(graphTrackLabel({ code: 'math_junior_kb53_v2' })).toBe('标准课程主干');
+    expect(graphOptionLabel({ code: 'math_junior_kb53_v2' })).toBe('标准课程主干');
     expect(curriculumGraphsForSubject(withKb53, '数学').map((x) => x.id)).toEqual([5, 1, 2, 3]);
   });
 });

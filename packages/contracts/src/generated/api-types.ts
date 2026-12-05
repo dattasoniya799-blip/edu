@@ -1609,7 +1609,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 图谱列表(教材/能力/策略) [teacher/admin] */
+        /** 图谱列表(教材/能力/策略) [student/teacher/admin] */
         get: {
             parameters: {
                 query?: never;
@@ -1650,7 +1650,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 节点查询(按图谱/年级/章节/关键词) [teacher/admin] */
+        /** 节点查询(按图谱/年级/章节/关键词) [student/teacher/admin] */
         get: {
             parameters: {
                 query: {
@@ -1696,7 +1696,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 图谱关系边查询(先修/用到/跨学科先修) [teacher/admin] */
+        /** 图谱关系边查询(先修/用到/跨学科先修) [student/teacher/admin] */
         get: {
             parameters: {
                 query: {

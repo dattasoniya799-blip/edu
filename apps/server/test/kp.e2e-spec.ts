@@ -3,7 +3,7 @@
  * - /kp/graphs 三类图谱节点数与 IMPORT_REPORT.md 对账一致
  * - /kp/nodes?graphId=教材&chapter=一次函数 数量与导入报告(源文件)对账一致
  * - grade 过滤数量与报告"年级分布"一致;keyword 过滤;graphId 必填(400)
- * - 角色门禁(student 403 / 无 token 401);跨租户 graphId → 404(宪法 §7)
+ * - 角色门禁(student 可只读本机构图谱 200 且跨租户 graphId → 404 / 无 token 401);跨租户 graphId → 404(宪法 §7)
  */
 import { INestApplication } from '@nestjs/common';
 import { readFileSync } from 'fs';
@@ -147,8 +147,42 @@ describe('知识图谱只读(A3)', () => {
       .expect(404);
   });
 
-  it('角色门禁:student → 403;无 token → 401', async () => {
-    await request(http).get('/api/v1/kp/graphs').set('Authorization', `Bearer ${studentAt}`).expect(403);
+  it('角色门禁:student 可只读本机构图谱/节点/边(200)且跨租户 404;无 token → 401', async () => {
+    const stuGraphs = await request(http)
+      .get('/api/v1/kp/graphs')
+      .set('Authorization', `Bearer ${studentAt}`)
+      .expect(200);
+    expect(stuGraphs.body.data.map((g: any) => g.code).sort()).toEqual(['a3_ability_mini', 'a3_pep_mini']);
+
+    const stuNodes = await request(http)
+      .get('/api/v1/kp/nodes')
+      .query({ graphId: Number(fx.pepGraphId) })
+      .set('Authorization', `Bearer ${studentAt}`)
+      .expect(200);
+    expect(stuNodes.body.data).toHaveLength(fx.pepNodeIds.length);
+
+    const stuEdges = await request(http)
+      .get('/api/v1/kp/edges')
+      .query({ graphId: Number(fx.pepGraphId) })
+      .set('Authorization', `Bearer ${studentAt}`)
+      .expect(200);
+    expect(Array.isArray(stuEdges.body.data)).toBe(true);
+
+    // 跨租户隔离:student 查他 org 的 graphId → 404(不泄露节点与关系边)
+    await request(http)
+      .get('/api/v1/kp/nodes')
+      .query({ graphId: graphsByCode['math_junior_pep_v1'].id })
+      .set('Authorization', `Bearer ${studentAt}`)
+      .expect(404);
+    await request(http)
+      .get('/api/v1/kp/edges')
+      .query({ graphId: graphsByCode['math_junior_pep_v1'].id })
+      .set('Authorization', `Bearer ${studentAt}`)
+      .expect(404);
+
+    // 未登录仍 401
     await request(http).get('/api/v1/kp/graphs').expect(401);
+    await request(http).get('/api/v1/kp/nodes').query({ graphId: Number(fx.pepGraphId) }).expect(401);
+    await request(http).get('/api/v1/kp/edges').query({ graphId: Number(fx.pepGraphId) }).expect(401);
   });
 });

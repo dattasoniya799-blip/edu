@@ -43,7 +43,7 @@ export function SummarySegment({ state, pendingTasks, onOpenTask, onExit, preGra
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         {/* 本堂知识掌握 */}
         <div className="rounded-lg border border-line bg-card p-4 shadow-card">
           <h4 className="mb-3 text-[13.5px] font-bold">本堂知识掌握</h4>
@@ -73,7 +73,7 @@ export function SummarySegment({ state, pendingTasks, onOpenTask, onExit, preGra
 
         {/* 课后任务 */}
         <div className="rounded-lg border border-line bg-card p-4 shadow-card">
-          <h4 className="mb-3 text-[13.5px] font-bold">课后任务 · 已推送到你的平板</h4>
+          <h4 className="mb-3 text-[13.5px] font-bold">课后任务 · 已同步到你的学习空间</h4>
           {pendingTasks == null ? (
             <Skeleton className="h-16" lines={2} />
           ) : pendingTasks.length === 0 ? (

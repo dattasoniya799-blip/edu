@@ -236,7 +236,7 @@ describe('Stage 3 · 教师端同源双模工坊、学生视角预览、题库�
     expect(dialog.textContent).toContain('当前为教师以学生视角预览模式（含未发布草稿）');
     expect(dialog.textContent).toContain('未发布草稿（仅预览可见）');
     expect(dialog.querySelector('[data-testid="dual-mode-lesson-player"]')).toBeTruthy();
-    expect(dialog.textContent).toContain('《53》直观导读与教材精要');
+    expect(dialog.textContent).toContain('直观导读与教材精要');
     expect(dialog.textContent).toContain('前置知识掌握链与侧栏提示');
     expect(dialog.textContent).toContain('关联典例自测');
 

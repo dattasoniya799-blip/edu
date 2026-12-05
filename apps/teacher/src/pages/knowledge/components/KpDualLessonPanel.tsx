@@ -685,10 +685,10 @@ export function KpDualLessonPanel({ node }: { node: KpNodeDto }) {
               )}
             </div>
 
-            {/* 《53》直观导读与侧栏 */}
+            {/* 直观导读与侧栏 */}
             <div className="grid gap-3 md:grid-cols-2">
               <div className="flex flex-col gap-2.5 rounded-md border border-line bg-card p-3.5">
-                <b className="text-[13.5px] text-ink">💡 《53》直观导读与教材精要</b>
+                <b className="text-[13.5px] text-ink">💡 直观导读与教材精要</b>
                 {hub.node.meta?.aiIntuition && (
                   <div className="rounded-md bg-primary-soft px-3 py-2 text-[13px] leading-[1.75] text-ink">
                     <TexText src={hub.node.meta.aiIntuition} />

@@ -1,6 +1,6 @@
 /**
- * 登录页 · 视觉=原型 v0.4 登录页(login-brand 渐变品牌区 + login-card 三角色 Tab)
- * 本端为 PC 端:管理员/教师 Tab 提供账密表单(角色不符给出指引);学生 Tab 提示前往平板学生端。
+ * 教师端登录页 · login-brand 渐变品牌区 + login-card 三角色 Tab
+ * 管理员/教师 Tab 提供账密表单(角色不符给出指引);学生 Tab 引导前往电脑网页与平板通用的学生端。
  */
 import type { FormEvent } from 'react';
 import { useState } from 'react';
@@ -10,9 +10,9 @@ import { Button } from '@jingyun/ui';
 import { APP_ROLE, ROLE_LABEL, useAuth } from '../auth/AuthProvider';
 
 const ROLE_NOTES: Record<Role, string> = {
-  admin: '管理员使用电脑浏览器登录,管理机构内的教师与学生账号。',
-  teacher: '教师使用电脑浏览器登录,维护题库、课件并发布作业。',
-  student: '学生端为平板设计,使用学号 + 密码即可在 iPad / 安卓平板登录。',
+  admin: '管理员登录机构后台，统筹教务排课、AI 模型网关与教学运行看板。',
+  teacher: '教师登录智能教学工作台，开展 AI 双模备授课、实时控场与学情追踪。',
+  student: '学生端支持电脑浏览器与平板双端访问，使用学号 + 密码即可登录。',
 };
 const APP_PORTS: Record<Role, string> = { admin: '5173', teacher: '5174', student: '5175' };
 
@@ -29,9 +29,9 @@ export function rolePortalHref(target: Role, isDev = import.meta.env.DEV): strin
 }
 
 const BRAND_POINTS = [
-  { ic: '✎', t: '专业题库,教师主导', s: 'LaTeX 公式录题、题干配图,支持初高中数理化全学科' },
-  { ic: '▣', t: '课件与作业一体化', s: '课件推送到平板,作业自动批改、错题自动归档' },
-  { ic: '✦', t: 'AI 学情与引导式答疑', s: '错题归因到知识点,AI 助教只引导、不报答案' },
+  { ic: '🎬', t: 'AI 同源双模智慧课堂', s: '八大动态互动母版与 AI 演算白板一键切换，网页与平板全班实时同屏控场' },
+  { ic: '🧭', t: '知识图谱自适应诊断', s: '沿先修依赖链路精准溯源薄弱断点，自动生成分层讲义与个性化靶向处方' },
+  { ic: '✦', t: '启发式伴学与记忆闭环', s: 'AI 助教苏格拉底式引导答疑，融合科学间隔记忆让每一次练习真正内化' },
 ];
 
 export function LoginPage({ isDev = import.meta.env.DEV }: { isDev?: boolean } = {}) {
@@ -63,13 +63,18 @@ export function LoginPage({ isDev = import.meta.env.DEV }: { isDev?: boolean } =
       <div className="relative hidden flex-[1.15] flex-col justify-center overflow-hidden bg-gradient-to-br from-primary-deep via-primary to-primary px-[76px] py-16 text-card lg:flex">
         <div className="absolute -right-[100px] -top-[120px] h-[380px] w-[380px] rounded-pill bg-card/10" />
         <div className="absolute -bottom-20 -left-[60px] h-60 w-60 rounded-pill bg-card/[0.06]" />
-        <h1 className="relative text-[38px] font-extrabold leading-[1.4]">
-          老师精心出好每道题,
+        <div className="relative mb-4 inline-flex w-fit items-center gap-2 rounded-pill bg-card/15 px-3.5 py-1 text-xs font-bold tracking-wide text-card">
+          <span>鲸云 AI 教育平台</span>
+          <span className="opacity-70">·</span>
+          <span>新一代名师 + AI 双驱教学系统</span>
+        </div>
+        <h1 className="relative text-[38px] font-extrabold leading-[1.38]">
+          名师智慧重塑互动课堂，
           <br />
-          AI 帮学生<em className="rounded-[10px] bg-card/20 px-2.5 not-italic">学透</em>每道题
+          AI 引擎驱动<em className="rounded-[10px] bg-card/20 px-2.5 not-italic">因材施教</em>闭环
         </h1>
-        <p className="relative mt-[18px] max-w-[440px] text-[15px] text-card/85">
-          面向课外辅导机构的 AI 办学平台:教师编排课堂、维护题库与课件,学生在平板上由 AI 带着完成「学 → 练 → 错题 → 报告」闭环。
+        <p className="relative mt-[18px] max-w-[460px] text-[15px] leading-relaxed text-card/85">
+          集「AI 双模备授课 · 课堂实时控场 · 图谱自适应诊断 · 启发式伴学答疑」于一体，全面适配电脑网页与平板双端学习场景。
         </p>
         <div className="relative mt-[42px] flex flex-col gap-[15px]">
           {BRAND_POINTS.map((p) => (
@@ -85,8 +90,8 @@ export function LoginPage({ isDev = import.meta.env.DEV }: { isDev?: boolean } =
       </div>
 
       {/* 登录卡(原型 login-panel / login-card) */}
-      <div className="flex flex-1 items-center justify-center bg-card p-10">
-        <div className="w-[400px]">
+      <div className="flex flex-1 items-center justify-center bg-card p-6 sm:p-10">
+        <div className="w-full max-w-[400px]">
           <h2 className="text-2xl font-extrabold">登录</h2>
           <p className="mb-6 mt-1.5 text-[13px] text-ink-2">选择你的身份进入对应工作台</p>
           <div className="mb-5 flex rounded-md bg-bg p-1" role="tablist">
@@ -111,7 +116,7 @@ export function LoginPage({ isDev = import.meta.env.DEV }: { isDev?: boolean } =
 
           {role === 'student' ? (
             <div className="rounded-md border border-line bg-bg/50 px-4 py-5 text-center text-[13px] leading-relaxed text-ink-2">
-              <div>请在平板上打开学生端,使用学号 + 密码登录。</div>
+              <div>学生端支持电脑浏览器与平板双端打开，使用学号 + 密码登录。</div>
               <a
                 href={rolePortalHref('student', isDev)}
                 className="mt-2.5 inline-flex items-center font-semibold text-primary hover:underline"

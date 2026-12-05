@@ -599,9 +599,9 @@ export class LectureScriptBuilder {
     };
   }
 
-  // ---------------- 确定性《53》知识点双模课生成器 ----------------
+  // ---------------- 确定性知识点双模课生成器 ----------------
 
-  private buildDeterministicKpLesson(input: KpLessonBuildInput): UnifiedLessonScriptDto {
+  public buildDeterministicKpLesson(input: KpLessonBuildInput): UnifiedLessonScriptDto {
     const { node, prereqs, checkpointQuestion, defaultSkin, focusNote } = input;
     const meta = node.meta ?? {};
     const textPool = [node.summary, node.content, meta.imageSummary, meta.aiIntuition]
@@ -1191,7 +1191,7 @@ export class LectureScriptBuilder {
 
   // ---------------- 确定性讲题双模剧本生成器 ----------------
 
-  private buildDeterministicQuestionExplainer(input: QuestionExplainerBuildInput): UnifiedLessonScriptDto {
+  public buildDeterministicQuestionExplainer(input: QuestionExplainerBuildInput): UnifiedLessonScriptDto {
     const { question, defaultSkin } = input;
     const { dataMarks, keyMarks, hiddenMarks, allMarks } = this.extractThreeColorMarks(
       question.stemLatex,
